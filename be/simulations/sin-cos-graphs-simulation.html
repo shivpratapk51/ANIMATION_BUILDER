@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sine & Cosine Unit Circle Simulation</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Open+Sans:wght@400;600&display=swap');
+
+        :root {
+            --phet-blue: #007bff;
+            --phet-light-blue: #e0f2ff;
+            --phet-green: #28a745;
+            --phet-red: #dc3545;
+            --phet-yellow: #ffc107;
+            --phet-dark-gray: #343a40;
+            --phet-medium-gray: #6c757d;
+            --phet-light-gray: #f8f9fa;
+            --canvas-bg: #ffffff;
+            --control-bg: #e9ecef;
+            --border-color: #dee2e6;
+            --text-color: #212529;
+            --highlight-color: #00bcd4; /* A vibrant teal */
+            --sine-color: #007bff; /* Blue */
+            --cosine-color: #dc3545; /* Red */
+        }
+
+        body {
+            font-family: 'Lato', 'Open Sans', sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: var(--phet-light-gray);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            overflow-y: auto;
+        }
+
+        #app-container {
+            display: flex;
+            flex-direction: row;
+            width: 100%;
+            max-width: 1400px; /* Increased max-width for more space */
+            background-color: var(--canvas-bg);
+            border-radius: 12px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            margin: 20px;
+            min-height: 800px; /* Ensure enough height */
+        }
+
+        #simulation-area {
+            flex: 3;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            background-color: var(--canvas-bg);
+            gap: 15px;
+        }
+
+        #control-panel {
+            flex: 1.2; /* Slightly wider control panel */
+            background-color: var(--control-bg);
+            padding: 25px;
+            border-left: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            min-width: 300px;
+            box-sizing: border-box;
+        }
+
+        h1 {
+            font-size: 1.8em;
+            color: var(--phet-dark-gray);
+            margin-top: 0;
+            margin-bottom: 20px;
+            text-align: center;
+            font-family: 'Lato', sans-serif;
+        }
+        h2 {
+            font-size: 1.5em;
+            color: var(--phet-dark-gray);
+            margin-top: 0;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        h3 {
+            font-size: 1.1em;
+            color: var(--phet-medium-gray);
+            margin-top: 0;
+            margin-bottom: 8px;
+            text-align: center;
+        }
+
+        canvas {
+            background-color: var(--canvas-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+            display: block; /* Remove extra space below canvas */
+        }
+
+        #unit-circle-canvas {
+            width: 100%; /* Make unit circle take available width */
+            min-height: 350px; /* Minimum height for consistency */
+            max-width: 450px; /* Max size for unit circle */
+            max-height: 450px;
+            align-self: center; /* Center the unit circle */
+        }
+
+        #graph-canvases {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            flex-grow: 1; /* Allow graphs to take remaining space */
+        }
+
+        #sine-graph-canvas, #cosine-graph-canvas {
+            width: 100%;
+            height: 50%; /* Each graph takes half the remaining vertical space */
+        }
+
+        .control-group {
+            margin-bottom: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .control-group label {
+            font-weight: 600;
+            margin-bottom: 4px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.95em;
+        }
+
+        .control-group input[type="range"] {
+            width: 100%;
+            -webkit-appearance: none;
+            height: 10px;
+            background: var(--border-color);
+            border-radius: 5px;
+            outline: none;
+            transition: opacity .2s;
+            cursor: pointer;
+        }
+
+        .control-group input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: var(--phet-blue);
+            cursor: grab;
+            border: 2px solid var(--canvas-bg);
+            box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+        }
+
+        .control-group input[type="range"]::-moz-range-thumb {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: var(--phet-blue);
+            cursor: grab;
+            border: 2px solid var(--canvas-bg);
+            box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+        }
+
+        .control-value {
+            font-weight: 700;
+            color: var(--phet-blue);
+            min-width: 60px;
+            text-align: right;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        button {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: 600;
+            transition: background-color 0.2s, transform 0.1s;
+            flex-grow: 1;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        button.primary {
+            background-color: var(--phet-green);
+            color: white;
+        }
+        button.primary:hover {
+            background-color: #218838;
+            transform: translateY(-1px);
+        }
+        button.primary:active {
+            transform: translateY(0);
+        }
+
+        button.secondary {
+            background-color: var(--phet-medium-gray);
+            color: white;
+        }
+        button.secondary:hover {
+            background-color: #5a6268;
+            transform: translateY(-1px);
+        }
+        button.secondary:active {
+            transform: translateY(0);
+        }
+
+        .toggle-switch-container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            padding: 8px 0;
+            border-bottom: 1px dashed var(--border-color);
+        }
+        .toggle-switch-container:last-of-type {
+            border-bottom: none;
+            margin-bottom: 0;
+        }
+
+        .toggle-switch-container label {
+            font-weight: 600;
+            margin: 0;
+            cursor: pointer;
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 48px;
+            height: 24px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            -webkit-transition: .4s;
+            transition: .4s;
+            border-radius: 24px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            -webkit-transition: .4s;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider {
+            background-color: var(--phet-blue);
+        }
+
+        input:focus + .slider {
+            box-shadow: 0 0 1px var(--phet-blue);
+        }
+
+        input:checked + .slider:before {
+            -webkit-transform: translateX(24px);
+            -ms-transform: translateX(24px);
+            transform: translateX(24px);
+        }
+
+        #current-values, #equation-display {
+            background-color: var(--canvas-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+        }
+
+        #current-values p {
+            margin: 5px 0;
+            font-size: 0.9em;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        #current-values .value-label {
+            font-weight: 600;
+            color: var(--phet-medium-gray);
+        }
+        #current-values .value-display {
+            font-weight: 700;
+            color: var(--phet-dark-gray);
+        }
+
+        #equation-display p {
+            font-family: 'Fira Code', 'Cascadia Code', 'Consolas', monospace; /* Monospaced font for equation */
+            font-size: 1.05em;
+            text-align: center;
+            font-weight: bold;
+            color: var(--phet-dark-gray);
+            margin: 0;
+        }
+        #equation-display p span {
+            color: var(--sine-color); /* Emphasize specific parts */
+        }
+        #equation-display p .cos {
+            color: var(--cosine-color);
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 992px) {
+            #app-container {
+                flex-direction: column;
+                margin: 10px;
+                min-height: unset;
+            }
+            #control-panel {
+                border-left: none;
+                border-top: 1px solid var(--border-color);
+                min-width: unset;
+                order: 2; /* Put controls below simulation on smaller screens */
+            }
+            #simulation-area {
+                order: 1;
+                padding: 15px;
+            }
+            #unit-circle-canvas {
+                max-width: 350px;
+                min-height: 300px;
+            }
+            #graph-canvases {
+                flex-direction: column;
+                min-height: 400px;
+            }
+        }
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 1.5em;
+            }
+            button {
+                padding: 8px 12px;
+                font-size: 0.9em;
+            }
+            .control-group label {
+                font-size: 0.9em;
+            }
+            .control-value {
+                font-size: 0.9em;
+            }
+            #current-values p {
+                font-size: 0.85em;
+            }
+            #equation-display p {
+                font-size: 0.95em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="app-container">
+        <div id="simulation-area">
+            <h1>Unit Circle & Trigonometric Functions</h1>
+            <canvas id="unit-circle-canvas" width="450" height="450"></canvas>
+            <div id="graph-canvases">
+                <canvas id="sine-graph-canvas" width="800" height="250"></canvas>
+                <canvas id="cosine-graph-canvas" width="800" height="250"></canvas>
+            </div>
+        </div>
+
+        <div id="control-panel">
+            <h2>Controls</h2>
+
+            <div class="button-group">
+                <button id="play-pause-btn" class="primary">Play</button>
+                <button id="reset-btn" class="secondary">Reset All</button>
+            </div>
+
+            <div class="control-group">
+                <label for="rotation-speed-slider">Rotation Speed: <span id="rotation-speed-value" class="control-value">0 rad/s</span></label>
+                <input type="range" id="rotation-speed-slider" min="0" max="0.1" step="0.001" value="0.02">
+            </div>
+
+            <div class="control-group">
+                <label for="angle-slider">Angle: <span id="angle-value" class="control-value">0°</span></label>
+                <input type="range" id="angle-slider" min="0" max="720" step="0.1" value="0">
+            </div>
+
+            <div class="toggle-switch-container">
+                <label for="units-toggle">Units (Degrees / Radians)</label>
+                <label class="switch">
+                    <input type="checkbox" id="units-toggle">
+                    <span class="slider round"></span>
+                </label>
+            </div>
+
+            <div class="control-group">
+                <label for="amplitude-slider">Amplitude (Radius): <span id="amplitude-value" class="control-value">1.0</span></label>
+                <input type="range" id="amplitude-slider" min="0.1" max="3" step="0.05" value="1">
+            </div>
+
+            <div class="control-group">
+                <label for="period-factor-slider">Period Factor (B): <span id="period-factor-value" class="control-value">1.0</span></label>
+                <input type="range" id="period-factor-slider" min="0.1" max="5" step="0.05" value="1">
+            </div>
+
+            <div class="control-group">
+                <label for="phase-shift-slider">Phase Shift (C): <span id="phase-shift-value" class="control-value">0°</span></label>
+                <input type="range" id="phase-shift-slider" min="-360" max="360" step="1" value="0">
+            </div>
+
+            <div class="control-group">
+                <label for="vertical-shift-slider">Vertical Shift (D): <span id="vertical-shift-value" class="control-value">0.0</span></label>
+                <input type="range" id="vertical-shift-slider" min="-2" max="2" step="0.1" value="0">
+            </div>
+
+            <div class="toggle-switch-container">
+                <label for="show-triangle-toggle">Show Triangle</label>
+                <label class="switch">
+                    <input type="checkbox" id="show-triangle-toggle">
+                    <span class="slider round"></span>
+                </label>
+            </div>
+            <div class="toggle-switch-container">
+                <label for="show-projections-toggle">Show Projections</label>
+                <label class="switch">
+                    <input type="checkbox" id="show-projections-toggle" checked>
+                    <span class="slider round"></span>
+                </label>
+            </div>
+            <div class="toggle-switch-container">
+                <label for="show-linking-lines-toggle">Show Linking Lines</label>
+                <label class="switch">
+                    <input type="checkbox" id="show-linking-lines-toggle" checked>
+                    <span class="slider round"></span>
+                </label>
+            </div>
+
+            <div id="current-values">
+                <h3>Current Values</h3>
+                <p><span class="value-label">Angle:</span> <span class="value-display" id="display-angle-deg">0.0°</span></p>
+                <p><span class="value-label">Angle:</span> <span class="value-display" id="display-angle-rad">0.0 rad</span></p>
+                <p><span class="value-label">sin(θ):</span> <span class="value-display" id="display-sine-value">0.00</span></p>
+                <p><span class="value-label">cos(θ):</span> <span class="value-display" id="display-cosine-value">1.00</span></p>
+            </div>
+
+            <div id="equation-display">
+                <h3>Current Equation</h3>
+                <p><span class="sine">y</span> = <span id="eq-A-sine">1.00</span> sin(<span id="eq-B-sine">1.00</span>(x - <span id="eq-C-sine">0.00</span>)) + <span id="eq-D-sine">0.00</span></p>
+                <p><span class="cos">y</span> = <span id="eq-A-cos">1.00</span> cos(<span id="eq-B-cos">1.00</span>(x - <span id="eq-C-cos">0.00</span>)) + <span id="eq-D-cos">0.00</span></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Simulation State ---
+        const simState = {
+            angle: 0, // Current angle in radians
+            amplitude: 1, // Radius of the unit circle, A in equation
+            periodFactor: 1, // B in equation (cycles per 2pi)
+            phaseShift: 0, // C in equation (initial angle offset in radians)
+            verticalShift: 0, // D in equation (vertical offset for graphs)
+            rotationSpeed: 0.02, // radians per frame (scaled by deltaTime)
+            isPlaying: false,
+            units: 'degrees', // 'degrees' or 'radians'
+
+            showTriangle: false,
+            showProjections: true,
+            showLinkingLines: true,
+
+            animationId: null,
+            lastFrameTime: 0,
+            graphRange: 4 * Math.PI, // Display 2 full 2PI cycles on the graphs
+        };
+
+        // --- Canvas and Contexts ---
+        const ucCanvas = document.getElementById('unit-circle-canvas');
+        const sineCanvas = document.getElementById('sine-graph-canvas');
+        const cosineCanvas = document.getElementById('cosine-graph-canvas');
+
+        const ucCtx = ucCanvas.getContext('2d');
+        const sineCtx = sineCanvas.getContext('2d');
+        const cosCtx = cosineCanvas.getContext('2d');
+
+        // Canvas dimensions & scaling (initial values, updated on resize)
+        const ucCenter = { x: ucCanvas.width / 2, y: ucCanvas.height / 2 };
+        let ucRadiusScale = Math.min(ucCanvas.width, ucCanvas.height) / 2 * 0.8; // Max radius for unit circle, 80% of half min dimension
+
+        // Graph dimensions & scaling (initial values, updated on resize)
+        const graphPadding = { top: 20, right: 30, bottom: 40, left: 50 };
+        let sineGraphProps = {};
+        let cosGraphProps = {};
+
+        // --- DOM Elements ---
+        const playPauseBtn = document.getElementById('play-pause-btn');
+        const resetBtn = document.getElementById('reset-btn');
+
+        const rotationSpeedSlider = document.getElementById('rotation-speed-slider');
+        const rotationSpeedValue = document.getElementById('rotation-speed-value');
+        const angleSlider = document.getElementById('angle-slider');
+        const angleValue = document.getElementById('angle-value');
+        const unitsToggle = document.getElementById('units-toggle');
+
+        const amplitudeSlider = document.getElementById('amplitude-slider');
+        const amplitudeValue = document.getElementById('amplitude-value');
+        const periodFactorSlider = document.getElementById('period-factor-slider');
+        const periodFactorValue = document.getElementById('period-factor-value');
+        const phaseShiftSlider = document.getElementById('phase-shift-slider');
+        const phaseShiftValue = document.getElementById('phase-shift-value');
+        const verticalShiftSlider = document.getElementById('vertical-shift-slider');
+        const verticalShiftValue = document.getElementById('vertical-shift-value');
+
+        const showTriangleToggle = document.getElementById('show-triangle-toggle');
+        const showProjectionsToggle = document.getElementById('show-projections-toggle');
+        const showLinkingLinesToggle = document.getElementById('show-linking-lines-toggle');
+
+        const displayAngleDeg = document.getElementById('display-angle-deg');
+        const displayAngleRad = document.getElementById('display-angle-rad');
+        const displaySineValue = document.getElementById('display-sine-value');
+        const displayCosineValue = document.getElementById('display-cosine-value');
+
+        const eqASine = document.getElementById('eq-A-sine');
+        const eqBSine = document.getElementById('eq-B-sine');
+        const eqCSine = document.getElementById('eq-C-sine');
+        const eqDSine = document.getElementById('eq-D-sine');
+        const eqACos = document.getElementById('eq-A-cos');
+        const eqBCos = document.getElementById('eq-B-cos');
+        const eqCCos = document.getElementById('eq-C-cos');
+        const eqDCos = document.getElementById('eq-D-cos');
+
+        // --- Helper Functions ---
+        function degreesToRadians(deg) { return deg * Math.PI / 180; }
+        function radiansToDegrees(rad) { return rad * 180 / Math.PI; }
+        function formatValue(value, precision = 2) { return value.toFixed(precision); }
+        function map(value, inMin, inMax, outMin, outMax) {
+            return (value - inMin) * (outMax - outMin) / (inMax - inMin) + outMin;
+        }
+
+        function setupGraphProps(canvas, ctx) {
+            const width = canvas.width;
+            const height = canvas.height;
+            const xMin = graphPadding.left;
+            const xMax = width - graphPadding.right;
+            const yMin = graphPadding.top;
+            const yMax = height - graphPadding.bottom;
+
+            // The Y-axis for the graphs is centered vertically on the canvas
+            const xAxisY = height / 2;
+
+            return {
+                ctx: ctx,
+                width: width,
+                height: height,
+                xMin: xMin,
+                xMax: xMax,
+                yMin: yMin,
+                yMax: yMax,
+                xAxisY: xAxisY,
+                plotWidth: xMax - xMin,
+                plotHeight: yMax - yMin,
+            };
+        }
+
+        function drawGridAndAxes(props, lineColor, majorAxisColor, labelColor, yAxisLabel, maxAmplitude, verticalShift) {
+            props.ctx.clearRect(0, 0, props.width, props.height);
+
+            // Draw grid and axes
+            props.ctx.strokeStyle = lineColor;
+            props.ctx.lineWidth = 1;
+            props.ctx.font = '12px Lato';
+            props.ctx.fillStyle = labelColor;
+            props.ctx.textAlign = 'center';
+            props.ctx.textBaseline = 'middle';
+
+            // X-axis (angle/time)
+            props.ctx.beginPath();
+            props.ctx.moveTo(props.xMin, props.xAxisY);
+            props.ctx.lineTo(props.xMax, props.xAxisY);
+            props.ctx.strokeStyle = majorAxisColor;
+            props.ctx.stroke();
+
+            // Y-axis
+            props.ctx.beginPath();
+            props.ctx.moveTo(props.xMin, props.yMin);
+            props.ctx.lineTo(props.xMin, props.yMax);
+            props.ctx.strokeStyle = majorAxisColor;
+            props.ctx.stroke();
+
+            // Draw Y-axis ticks and labels
+            const displayMaxY = maxAmplitude + Math.abs(verticalShift) + 0.1; // Add buffer for labels
+            const displayMinY = -maxAmplitude - Math.abs(verticalShift) - 0.1;
+
+            const numTicks = 5; // e.g., -A, -A/2, 0, A/2, A
+            for (let i = 0; i <= numTicks; i++) {
+                const value = map(i, 0, numTicks, displayMinY, displayMaxY);
+                const y = map(value, displayMinY, displayMaxY, props.yMax, props.yMin);
+
+                if (y >= props.yMin && y <= props.yMax) {
+                    props.ctx.beginPath();
+                    props.ctx.moveTo(props.xMin - 5, y);
+                    props.ctx.lineTo(props.xMin + 5, y);
+                    props.ctx.stroke();
+                    props.ctx.fillText(formatValue(value), props.xMin - 20, y);
+
+                    // Horizontal grid lines
+                    if (Math.abs(value) > 0.01) { // Avoid drawing line exactly on X-axis again
+                        props.ctx.beginPath();
+                        props.ctx.strokeStyle = '#eee';
+                        props.ctx.moveTo(props.xMin, y);
+                        props.ctx.lineTo(props.xMax, y);
+                        props.ctx.stroke();
+                    }
+                }
+            }
+            props.ctx.fillText(yAxisLabel, props.xMin - 35, props.xAxisY - (props.plotHeight / 2) + 10);
+
+
+            // Draw X-axis ticks and labels (0, pi/2, pi, 3pi/2, 2pi, ... 4pi)
+            const angleMarkers = [0, Math.PI / 2, Math.PI, 3 * Math.PI / 2, 2 * Math.PI, 5 * Math.PI / 2, 3 * Math.PI, 7 * Math.PI / 2, 4 * Math.PI];
+            props.ctx.textAlign = 'center';
+            props.ctx.textBaseline = 'top';
+
+            for (let i = 0; i < angleMarkers.length; i++) {
+                const angleRad = angleMarkers[i];
+                const x = map(angleRad, 0, simState.graphRange, props.xMin, props.xMax);
+
+                if (x >= props.xMin && x <= props.xMax) {
+                    props.ctx.beginPath();
+                    props.ctx.moveTo(x, props.xAxisY - 5);
+                    props.ctx.lineTo(x, props.xAxisY + 5);
+                    props.ctx.stroke();
+
+                    let label;
+                    if (simState.units === 'degrees') {
+                        label = formatValue(radiansToDegrees(angleRad), 0) + '°';
+                    } else {
+                        switch (angleRad) {
+                            case 0: label = '0'; break;
+                            case Math.PI / 2: label = 'π/2'; break;
+                            case Math.PI: label = 'π'; break;
+                            case 3 * Math.PI / 2: label = '3π/2'; break;
+                            case 2 * Math.PI: label = '2π'; break;
+                            case 5 * Math.PI / 2: label = '5π/2'; break;
+                            case 3 * Math.PI: label = '3π'; break;
+                            case 7 * Math.PI / 2: label = '7π/2'; break;
+                            case 4 * Math.PI: label = '4π'; break;
+                            default: label = formatValue(angleRad, 2); break;
+                        }
+                    }
+                    props.ctx.fillText(label, x, props.xAxisY + 10);
+                }
+            }
+            props.ctx.textAlign = 'right';
+            props.ctx.textBaseline = 'bottom';
+            props.ctx.fillText('Angle / Time', props.xMax, props.xAxisY + 30);
+        }
+
+        function drawUnitCircle() {
+            ucCtx.clearRect(0, 0, ucCanvas.width, ucCanvas.height);
+            ucCtx.save();
+            ucCtx.translate(ucCenter.x, ucCenter.y);
+
+            const currentRadius = simState.amplitude * ucRadiusScale;
+
+            // Draw X and Y axes
+            ucCtx.beginPath();
+            ucCtx.strokeStyle = 'var(--phet-dark-gray)';
+            ucCtx.lineWidth = 1;
+            ucCtx.moveTo(-ucCenter.x, 0);
+            ucCtx.lineTo(ucCenter.x, 0);
+            ucCtx.moveTo(0, -ucCenter.y);
+            ucCtx.lineTo(0, ucCenter.y);
+            ucCtx.stroke();
+
+            // Draw Unit Circle
+            ucCtx.beginPath();
+            ucCtx.arc(0, 0, currentRadius, 0, 2 * Math.PI);
+            ucCtx.strokeStyle = 'var(--phet-medium-gray)';
+            ucCtx.lineWidth = 2;
+            ucCtx.stroke();
+
+            // Draw key angle markers
+            ucCtx.font = '14px Lato';
+            ucCtx.fillStyle = 'var(--phet-dark-gray)';
+            ucCtx.textAlign = 'center';
+            ucCtx.textBaseline = 'middle';
+
+            const markerAngles = [0, Math.PI / 2, Math.PI, 3 * Math.PI / 2];
+            markerAngles.forEach(rad => {
+                const x = currentRadius * Math.cos(rad);
+                const y = currentRadius * Math.sin(rad);
+                ucCtx.beginPath();
+                ucCtx.arc(x, y, 4, 0, 2 * Math.PI);
+                ucCtx.fillStyle = 'var(--phet-dark-gray)';
+                ucCtx.fill();
+
+                let labelX = x;
+                let labelY = y;
+                const offset = 20;
+
+                if (rad === 0) { labelX += offset; }
+                else if (rad === Math.PI / 2) { labelY -= offset; }
+                else if (rad === Math.PI) { labelX -= offset; }
+                else if (rad === 3 * Math.PI / 2) { labelY += offset; }
+
+                let label;
+                if (simState.units === 'degrees') {
+                    label = radiansToDegrees(rad).toFixed(0) + '°';
+                } else {
+                    switch (rad) {
+                        case 0: label = '0'; break;
+                        case Math.PI / 2: label = 'π/2'; break;
+                        case Math.PI: label = 'π'; break;
+                        case 3 * Math.PI / 2: label = '3π/2'; break;
+                        default: label = '';
+                    }
+                }
+                ucCtx.fillText(label, labelX, labelY);
+            });
+
+            // Calculate point on circle
+            const currentX = currentRadius * Math.cos(simState.angle);
+            const currentY = currentRadius * Math.sin(simState.angle);
+
+            // Draw line from origin to point
+            ucCtx.beginPath();
+            ucCtx.moveTo(0, 0);
+            ucCtx.lineTo(currentX, currentY);
+            ucCtx.strokeStyle = 'var(--highlight-color)';
+            ucCtx.lineWidth = 2;
+            ucCtx.stroke();
+            
+            // Draw rotating point
+            ucCtx.beginPath();
+            ucCtx.arc(currentX, currentY, 7, 0, 2 * Math.PI);
+            ucCtx.fillStyle = 'var(--highlight-color)';
+            ucCtx.fill();
+            ucCtx.strokeStyle = 'var(--phet-dark-gray)';
+            ucCtx.lineWidth = 1.5;
+            ucCtx.stroke();
+
+            if (simState.showProjections) {
+                // Draw projection lines
+                ucCtx.strokeStyle = 'var(--phet-medium-gray)';
+                ucCtx.lineWidth = 1;
+                ucCtx.setLineDash([5, 5]); // Dashed line
+                ucCtx.beginPath();
+                ucCtx.moveTo(currentX, currentY);
+                ucCtx.lineTo(currentX, 0); // Projection to X-axis (cosine)
+                ucCtx.stroke();
+
+                ucCtx.beginPath();
+                ucCtx.moveTo(currentX, currentY);
+                ucCtx.lineTo(0, currentY); // Projection to Y-axis (sine)
+                ucCtx.stroke();
+                ucCtx.setLineDash([]); // Reset line dash
+            }
+
+            if (simState.showTriangle && simState.amplitude > 0.01) { // Avoid drawing triangle if amplitude is zero
+                // Draw right triangle
+                ucCtx.beginPath();
+                ucCtx.moveTo(0, 0);
+                ucCtx.lineTo(currentX, 0);
+                ucCtx.lineTo(currentX, currentY);
+                ucCtx.closePath();
+                ucCtx.fillStyle = 'rgba(255, 255, 0, 0.3)'; // Semi-transparent yellow
+                ucCtx.fill();
+                ucCtx.strokeStyle = 'var(--phet-dark-gray)';
+                ucCtx.lineWidth = 1;
+                ucCtx.stroke();
+
+                // Label sides
+                ucCtx.font = '12px Lato';
+                ucCtx.fillStyle = 'var(--phet-dark-gray)';
+
+                // Hypotenuse (Amplitude)
+                ucCtx.textAlign = 'center';
+                ucCtx.textBaseline = 'bottom';
+                ucCtx.fillText('A', currentX / 2, currentY / 2);
+
+                // Adjacent (Cosine)
+                ucCtx.textAlign = currentX >= 0 ? 'left' : 'right';
+                ucCtx.textBaseline = currentY >= 0 ? 'bottom' : 'top';
+                ucCtx.fillText('cos(θ)', currentX / 2 + (currentX >= 0 ? 5 : -5), currentY >= 0 ? -5 : 5);
+
+                // Opposite (Sine)
+                ucCtx.textAlign = currentX >= 0 ? 'right' : 'left';
+                ucCtx.textBaseline = 'middle';
+                ucCtx.fillText('sin(θ)', currentX + (currentX >= 0 ? -10 : 10), currentY / 2);
+            }
+
+            ucCtx.restore();
+        }
+
+        function drawGraph(props, func, lineColor, yAxisLabel) {
+            // Determine the maximum absolute value the graph will reach to set y-axis bounds
+            const effectiveMaxAmplitude = simState.amplitude + Math.abs(simState.verticalShift);
+            drawGridAndAxes(props, '#ddd', 'var(--phet-dark-gray)', 'var(--text-color)', yAxisLabel, simState.amplitude, simState.verticalShift);
+
+            props.ctx.beginPath();
+            props.ctx.strokeStyle = lineColor;
+            props.ctx.lineWidth = 2.5;
+
+            let firstPoint = true;
+            for (let xPixel = props.xMin; xPixel <= props.xMax; xPixel += 1) {
+                const angleRad = map(xPixel, props.xMin, props.xMax, 0, simState.graphRange);
+                const value = simState.amplitude * func(simState.periodFactor * (angleRad - simState.phaseShift)) + simState.verticalShift;
+                const yPixel = map(value, -effectiveMaxAmplitude, effectiveMaxAmplitude, props.yMax, props.yMin);
+
+                if (firstPoint) {
+                    props.ctx.moveTo(xPixel, yPixel);
+                    firstPoint = false;
+                } else {
+                    props.ctx.lineTo(xPixel, yPixel);
+                }
+            }
+            props.ctx.stroke();
+
+            // Draw current point
+            // Normalize current angle to the graph's plotting range (0 to graphRange) for position
+            const normalizedAngle = simState.angle % simState.graphRange;
+            const currentXPixel = map(normalizedAngle, 0, simState.graphRange, props.xMin, props.xMax);
+            const currentYValue = simState.amplitude * func(simState.periodFactor * (simState.angle - simState.phaseShift)) + simState.verticalShift;
+            const currentYPixel = map(currentYValue, -effectiveMaxAmplitude, effectiveMaxAmplitude, props.yMax, props.yMin);
+
+            props.ctx.beginPath();
+            props.ctx.arc(currentXPixel, currentYPixel, 6, 0, 2 * Math.PI);
+            props.ctx.fillStyle = 'var(--highlight-color)';
+            props.ctx.fill();
+            props.ctx.strokeStyle = 'var(--phet-dark-gray)';
+            props.ctx.lineWidth = 1.5;
+            props.ctx.stroke();
+
+            // Draw linking line
+            if (simState.showLinkingLines) {
+                props.ctx.strokeStyle = 'var(--highlight-color)';
+                props.ctx.lineWidth = 1.5;
+                props.ctx.setLineDash([3, 3]);
+                props.ctx.beginPath();
+                props.ctx.moveTo(currentXPixel, currentYPixel);
+                props.ctx.lineTo(props.xMin, currentYPixel); // Link horizontally to the Y-axis
+                props.ctx.stroke();
+                props.ctx.setLineDash([]);
+            }
+        }
+
+        function updateDisplayValues() {
+            const currentSine = simState.amplitude * Math.sin(simState.periodFactor * (simState.angle - simState.phaseShift)) + simState.verticalShift;
+            const currentCosine = simState.amplitude * Math.cos(simState.periodFactor * (simState.angle - simState.phaseShift)) + simState.verticalShift;
+
+            const angleInDegrees = radiansToDegrees(simState.angle);
+            const angleInRadians = simState.angle;
+
+            displayAngleDeg.textContent = `${formatValue(angleInDegrees % 360, 1)}°`;
+            displayAngleRad.textContent = `${formatValue(angleInRadians % (2 * Math.PI), 2)} rad`;
+            displaySineValue.textContent = formatValue(currentSine);
+            displayCosineValue.textContent = formatValue(currentCosine);
+
+            rotationSpeedValue.textContent = `${formatValue(simState.rotationSpeed, 3)} rad/s`;
+            amplitudeValue.textContent = formatValue(simState.amplitude);
+            periodFactorValue.textContent = formatValue(simState.periodFactor);
+
+            if (simState.units === 'degrees') {
+                angleValue.textContent = `${formatValue(radiansToDegrees(simState.angle % (2 * Math.PI)), 1)}°`;
+                phaseShiftValue.textContent = `${formatValue(radiansToDegrees(simState.phaseShift), 1)}°`;
+            } else {
+                angleValue.textContent = `${formatValue(simState.angle % (2 * Math.PI), 2)} rad`;
+                phaseShiftValue.textContent = `${formatValue(simState.phaseShift, 2)} rad`;
+            }
+            verticalShiftValue.textContent = formatValue(simState.verticalShift);
+        }
+
+        function updateEquationDisplay() {
+            const A = formatValue(simState.amplitude);
+            const B = formatValue(simState.periodFactor);
+            const C_rad = simState.phaseShift;
+            let C_display;
+            if (simState.units === 'degrees') {
+                C_display = formatValue(radiansToDegrees(C_rad), 1);
+            } else {
+                C_display = formatValue(C_rad, 2);
+            }
+            const D = formatValue(simState.verticalShift);
+
+            // Handle sign of C and D for display clarity
+            const C_sign = parseFloat(C_display) < 0 ? ` + ${formatValue(Math.abs(parseFloat(C_display)))}` : ` - ${C_display}`;
+            const D_sign = parseFloat(D) < 0 ? ` - ${formatValue(Math.abs(parseFloat(D)))}` : ` + ${D}`;
+
+            eqASine.textContent = A;
+            eqBSine.textContent = B;
+            eqCSine.textContent = C_display;
+            eqDSine.textContent = D;
+
+            eqACos.textContent = A;
+            eqBCos.textContent = B;
+            eqCCos.textContent = C_display;
+            eqDCos.textContent = D;
+        }
+
+        function updateSimulation() {
+            drawUnitCircle();
+            drawGraph(sineGraphProps, Math.sin, 'var(--sine-color)', 'Sine Value');
+            drawGraph(cosGraphProps, Math.cos, 'var(--cosine-color)', 'Cosine Value');
+            updateDisplayValues();
+            updateEquationDisplay();
+        }
+
+        // --- Animation Loop ---
+        function animate(currentTime) {
+            if (!simState.lastFrameTime) simState.lastFrameTime = currentTime;
+            const deltaTime = (currentTime - simState.lastFrameTime) / 1000; // in seconds
+            simState.lastFrameTime = currentTime;
+
+            if (simState.isPlaying) {
+                simState.angle += simState.rotationSpeed * deltaTime * (2 * Math.PI); // speed is defined in rad/s, multiply by 2PI for full cycle
+                
+                // Update slider value for visual sync, limited to the slider's max range
+                let sliderAngleValue;
+                if (simState.units === 'degrees') {
+                    sliderAngleValue = radiansToDegrees(simState.angle % (simState.graphRange * (180/Math.PI))); // Clamp to 720 for slider
+                    if (sliderAngleValue < 0) sliderAngleValue += 720; // Keep positive
+                } else {
+                    sliderAngleValue = simState.angle % simState.graphRange; // Clamp to 4pi for slider
+                    if (sliderAngleValue < 0) sliderAngleValue += simState.graphRange; // Keep positive
+                }
+                angleSlider.value = sliderAngleValue;
+            }
+            updateSimulation();
+            simState.animationId = requestAnimationFrame(animate);
+        }
+
+        function togglePlayPause() {
+            simState.isPlaying = !simState.isPlaying;
+            if (simState.isPlaying) {
+                playPauseBtn.textContent = 'Pause';
+                playPauseBtn.classList.remove('primary');
+                playPauseBtn.classList.add('secondary');
+                simState.lastFrameTime = performance.now(); // Reset lastFrameTime on play to prevent jump
+                cancelAnimationFrame(simState.animationId); // Cancel any previous loop
+                animate(performance.now());
+            } else {
+                playPauseBtn.textContent = 'Play';
+                playPauseBtn.classList.remove('secondary');
+                playPauseBtn.classList.add('primary');
+                cancelAnimationFrame(simState.animationId);
+            }
+        }
+
+        function resetSimulation() {
+            Object.assign(simState, {
+                angle: 0,
+                amplitude: 1,
+                periodFactor: 1,
+                phaseShift: 0,
+                verticalShift: 0,
+                rotationSpeed: 0.02,
+                isPlaying: false,
+                units: 'degrees',
+                showTriangle: false,
+                showProjections: true,
+                showLinkingLines: true,
+            });
+
+            // Update UI elements to reflect reset state
+            rotationSpeedSlider.value = simState.rotationSpeed;
+            
+            unitsToggle.checked = false; // 'degrees' is default
+            // Manually trigger units toggle logic to reset slider ranges
+            const originalUnits = simState.units; // Temporarily store
+            simState.units = originalUnits === 'degrees' ? 'radians' : 'degrees'; // Force toggle
+            unitsToggle.dispatchEvent(new Event('change')); // Trigger event
+            simState.units = originalUnits; // Restore original unit after ranges are set
+            unitsToggle.checked = false; // Ensure it's off
+
+            angleSlider.value = radiansToDegrees(simState.angle); // Default to degrees for slider initial state
+            phaseShiftSlider.value = radiansToDegrees(simState.phaseShift); // Default to degrees for slider initial state
+            
+            amplitudeSlider.value = simState.amplitude;
+            periodFactorSlider.value = simState.periodFactor;
+            verticalShiftSlider.value = simState.verticalShift;
+            showTriangleToggle.checked = simState.showTriangle;
+            showProjectionsToggle.checked = simState.showProjections;
+            showLinkingLinesToggle.checked = simState.showLinkingLines;
+
+            if (simState.isPlaying) togglePlayPause(); // Ensure it's paused
+            playPauseBtn.textContent = 'Play';
+            playPauseBtn.classList.remove('secondary');
+            playPauseBtn.classList.add('primary');
+
+            updateSimulation();
+        }
+
+        // --- Event Listeners ---
+        function initListeners() {
+            playPauseBtn.addEventListener('click', togglePlayPause);
+            resetBtn.addEventListener('click', resetSimulation);
+
+            rotationSpeedSlider.addEventListener('input', () => {
+                simState.rotationSpeed = parseFloat(rotationSpeedSlider.value);
+                updateDisplayValues();
+            });
+
+            angleSlider.addEventListener('input', () => {
+                let angleVal = parseFloat(angleSlider.value);
+                if (simState.units === 'degrees') {
+                    simState.angle = degreesToRadians(angleVal);
+                } else {
+                    simState.angle = angleVal;
+                }
+                if (simState.isPlaying) { // If playing, force pause when manual angle is adjusted
+                    togglePlayPause();
+                }
+                updateSimulation();
+            });
+
+            unitsToggle.addEventListener('change', () => {
+                simState.units = unitsToggle.checked ? 'radians' : 'degrees';
+                // Adjust slider ranges and values based on units
+                if (simState.units === 'radians') {
+                    angleSlider.min = 0;
+                    angleSlider.max = simState.graphRange; // Up to 2 full cycles in radians
+                    angleSlider.step = 0.01;
+                    angleSlider.value = simState.angle % simState.graphRange; // Keep current angle, but display in radians
+                    if (angleSlider.value < 0) angleSlider.value += simState.graphRange;
+
+                    phaseShiftSlider.min = -2 * Math.PI;
+                    phaseShiftSlider.max = 2 * Math.PI;
+                    phaseShiftSlider.step = 0.01;
+                    phaseShiftSlider.value = simState.phaseShift;
+                } else { // Degrees
+                    angleSlider.min = 0;
+                    angleSlider.max = radiansToDegrees(simState.graphRange); // Up to 2 full cycles in degrees (720)
+                    angleSlider.step = 0.1;
+                    angleSlider.value = radiansToDegrees(simState.angle % simState.graphRange);
+                    if (angleSlider.value < 0) angleSlider.value += radiansToDegrees(simState.graphRange);
+
+                    phaseShiftSlider.min = -360;
+                    phaseShiftSlider.max = 360;
+                    phaseShiftSlider.step = 1;
+                    phaseShiftSlider.value = radiansToDegrees(simState.phaseShift);
+                }
+                updateSimulation();
+            });
+
+            amplitudeSlider.addEventListener('input', () => {
+                simState.amplitude = parseFloat(amplitudeSlider.value);
+                updateSimulation();
+            });
+
+            periodFactorSlider.addEventListener('input', () => {
+                simState.periodFactor = parseFloat(periodFactorSlider.value);
+                updateSimulation();
+            });
+
+            phaseShiftSlider.addEventListener('input', () => {
+                let phaseVal = parseFloat(phaseShiftSlider.value);
+                if (simState.units === 'degrees') {
+                    simState.phaseShift = degreesToRadians(phaseVal);
+                } else {
+                    simState.phaseShift = phaseVal;
+                }
+                updateSimulation();
+            });
+
+            verticalShiftSlider.addEventListener('input', () => {
+                simState.verticalShift = parseFloat(verticalShiftSlider.value);
+                updateSimulation();
+            });
+
+            showTriangleToggle.addEventListener('change', () => {
+                simState.showTriangle = showTriangleToggle.checked;
+                updateSimulation();
+            });
+
+            showProjectionsToggle.addEventListener('change', () => {
+                simState.showProjections = showProjectionsToggle.checked;
+                updateSimulation();
+            });
+
+            showLinkingLinesToggle.addEventListener('change', () => {
+                simState.showLinkingLines = showLinkingLinesToggle.checked;
+                updateSimulation();
+            });
+
+            // Handle window resize for canvas scaling (simple approach)
+            window.addEventListener('resize', () => {
+                // Recalculate center and radius scale based on current computed size of canvas
+                ucCenter.x = ucCanvas.width / 2; // These are fixed by HTML attributes, but re-evaluating for clarity
+                ucCenter.y = ucCanvas.height / 2;
+                ucRadiusScale = Math.min(ucCanvas.offsetWidth, ucCanvas.offsetHeight) / 2 * 0.8; // Use offsetWidth/Height for actual rendered size
+
+                sineGraphProps = setupGraphProps(sineCanvas, sineCtx);
+                cosGraphProps = setupGraphProps(cosineCanvas, cosCtx);
+                updateSimulation();
+            });
+        }
+
+        // --- Initialization ---
+        function init() {
+            // Initial setup of graph properties based on default canvas sizes
+            sineGraphProps = setupGraphProps(sineCanvas, sineCtx);
+            cosGraphProps = setupGraphProps(cosineCanvas, cosCtx);
+
+            initListeners();
+            resetSimulation(); // Set initial state and draw everything
+            animate(performance.now()); // Start animation loop, but it will be paused initially
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>

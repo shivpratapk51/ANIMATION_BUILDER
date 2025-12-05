@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Surface Tension Phenomena Simulator</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            background-color: #f4f4f9;
+            margin: 0;
+            padding: 10px;
+        }
+        #controls {
+            width: 300px;
+            padding: 15px;
+            background-color: #fff;
+            box-shadow: 2px 0 5px rgba(0,0,0,0.1);
+            overflow-y: auto;
+            max-height: calc(100vh - 20px);
+        }
+        #simulation-area {
+            flex-grow: 1;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+        }
+        .control-group {
+            margin-bottom: 20px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            background-color: #fafafa;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+        input[type="range"] {
+            width: 100%;
+        }
+        select {
+            width: 100%;
+            padding: 5px;
+            margin-top: 5px;
+        }
+        #feedback-panel {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 10px;
+            background-color: #e9e9ee;
+            padding: 10px;
+            border-radius: 5px;
+            text-align: center;
+        }
+        .feedback-item {
+            flex-basis: 30%;
+        }
+        #simulation-canvas {
+            border: 2px solid #333;
+            background-color: #e0f7fa; /* Light blue for air/background */
+        }
+        h3 {
+            margin-top: 0;
+            color: #333;
+            border-bottom: 2px solid #ccc;
+            padding-bottom: 5px;
+            margin-bottom: 10px;
+        }
+        #microscopic-view {
+            height: 150px;
+            border: 1px dashed #666;
+            margin-bottom: 10px;
+            padding: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8em;
+            background-color: #fff;
+            border-radius: 5px;
+            position: relative;
+        }
+        .micro-molecule {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: blue;
+            transition: background-color 0.5s;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="controls">
+        <h2>Interactive Variables</h2>
+
+        <div class="control-group">
+            <label for="liquid-type">Liquid Type (Intrinsic Cohesion)</label>
+            <select id="liquid-type">
+                <option value="Water">Water (High Cohesion - H-bonds)</option>
+                <option value="Ethanol">Ethanol (Medium Cohesion)</option>
+                <option value="Oil">Oil (Low Cohesion - Nonpolar)</option>
+                <option value="Mercury">Mercury (Very High Cohesion - Metallic)</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label for="temperature">Temperature: <span id="temp-val">20</span> °C</label>
+            <input type="range" id="temperature" min="0" max="100" value="20" step="5">
+        </div>
+
+        <div class="control-group">
+            <label for="surfactant-concentration">Surfactant Concentration: <span id="surf-val">0</span> %</label>
+            <input type="range" id="surfactant-concentration" min="0" max="100" value="0" step="1">
+        </div>
+
+        <div class="control-group">
+            <label for="gravity-strength">Gravity Strength: <span id="gravity-val">9.8</span> m/s²</label>
+            <input type="range" id="gravity-strength" min="0" max="20" value="9.8" step="0.1">
+            <button onclick="document.getElementById('gravity-strength').value = 9.8; updateSimulation();">Earth (9.8)</button>
+            <button onclick="document.getElementById('gravity-strength').value = 1.62; updateSimulation();">Moon (1.62)</button>
+            <button onclick="document.getElementById('gravity-strength').value = 0; updateSimulation();">Zero-G (0)</button>
+        </div>
+
+        <div class="control-group">
+            <label for="surface-material">Surface Material (Adhesion)</label>
+            <select id="surface-material">
+                <option value="Hydrophilic Glass">Hydrophilic Glass (High Adhesion)</option>
+                <option value="Hydrophobic Wax">Hydrophobic Wax (Low Adhesion)</option>
+                <option value="Impermeable Metal">Impermeable Metal (Varies)</option>
+            </select>
+        </div>
+
+    </div>
+
+    <div id="simulation-area">
+        <div id="feedback-panel">
+            <div class="feedback-item">
+                <h3>Surface Tension ($\gamma$)</h3>
+                <span id="st-display" style="font-size: 1.5em; color: #007bff;">0.00 mN/m</span>
+            </div>
+            <div class="feedback-item">
+                <h3>Contact Angle ($\theta$)</h3>
+                <span id="ca-display" style="font-size: 1.5em; color: #28a745;">0.0 °</span>
+            </div>
+            <div class="feedback-item">
+                <h3>Capillary Length ($L_c$)</h3>
+                <span id="lc-display" style="font-size: 1.5em; color: #ffc107;">0.0 mm</span>
+            </div>
+        </div>
+
+        <h3>Microscopic View: Cohesive Forces at Interface</h3>
+        <div id="microscopic-view">
+            <canvas id="micro-canvas" width="400" height="140" style="border: 1px solid #ccc;"></canvas>
+        </div>
+        
+        <h3>Macroscopic View Scenarios</h3>
+        <canvas id="simulation-canvas" width="800" height="400"></canvas>
+        
+        <h3>Energy Diagram (Conceptual)</h3>
+        <canvas id="energy-canvas" width="800" height="50"></canvas>
+    </div>
+
+    <script>
+        // --- Core Physics Constants and Properties (Simplified) ---
+        const LIQUID_PROPS = {
+            'Water': { color: 'rgba(0, 150, 255, 0.7)', rho: 1000, gamma0: 72.8, k_T: 0.002, k_S: 0.6, k_C_max: 0.1 }, // mN/m @ 20°C
+            'Ethanol': { color: 'rgba(150, 0, 255, 0.7)', rho: 789, gamma0: 22.3, k_T: 0.003, k_S: 0.8, k_C_max: 0.05 },
+            'Oil': { color: 'rgba(255, 165, 0, 0.7)', rho: 900, gamma0: 30.0, k_T: 0.001, k_S: 0.95, k_C_max: 0.02 },
+            'Mercury': { color: 'rgba(192, 192, 192, 0.9)', rho: 13534, gamma0: 486.5, k_T: 0.0005, k_S: 0.05, k_C_max: 0.5 }
+        };
+
+        const SURFACE_PROPS = {
+            'Hydrophilic Glass': { adhesionFactor: 1.2, baseAngle: 30, color: '#aaa' }, // Low contact angle (Water spreads)
+            'Hydrophobic Wax': { adhesionFactor: 0.2, baseAngle: 120, color: '#f7d794' }, // High contact angle (Water beads)
+            'Impermeable Metal': { adhesionFactor: 0.8, baseAngle: 90, color: '#c0c0c0' }
+        };
+
+        // DOM elements
+        const controls = {
+            liquidType: document.getElementById('liquid-type'),
+            temperature: document.getElementById('temperature'),
+            surfactantConcentration: document.getElementById('surfactant-concentration'),
+            gravityStrength: document.getElementById('gravity-strength'),
+            surfaceMaterial: document.getElementById('surface-material'),
+            tempVal: document.getElementById('temp-val'),
+            surfVal: document.getElementById('surf-val'),
+            gravityVal: document.getElementById('gravity-val')
+        };
+        const canvas = document.getElementById('simulation-canvas');
+        const ctx = canvas.getContext('2d');
+        const microCanvas = document.getElementById('micro-canvas');
+        const microCtx = microCanvas.getContext('2d');
+        const energyCanvas = document.getElementById('energy-canvas');
+        const energyCtx = energyCanvas.getContext('2d');
+
+        // Initial state
+        let currentProps = {};
+        let currentValues = {};
+
+        // --- Core Calculation Functions ---
+
+        /**
+         * Calculates the dynamic surface tension (gamma).
+         * Uses simplified linear temp dependence and a modified Langmuir-like surfactant model.
+         */
+        function calculateSurfaceTension(gamma0, k_T, k_S, temp, surfC) {
+            // Temperature factor: linear decrease from 20°C reference
+            const T_ref = 20;
+            const deltaT = temp - T_ref;
+            const tempFactor = Math.max(0, 1 - (k_T * deltaT)); // Clamp at 0
+
+            // Surfactant factor: decreases tension non-linearly
+            // C_surf is in [0, 100]. Normalizing C_surf and using a simple Langmuir model.
+            const C_norm = surfC / 100;
+            // A simple model: reduction is significant but caps out
+            const surfReduction = k_S * (C_norm / (0.1 + C_norm));
+            const surfFactor = Math.max(0.01, 1 - surfReduction); // Minimum 1% of gamma0 (Edge Case)
+
+            return gamma0 * tempFactor * surfFactor;
+        }
+
+        /**
+         * Calculates the dynamic contact angle (theta).
+         * Models the Young's Equation outcome: cos(theta) = (gamma_SV - gamma_SL) / gamma_LV
+         * Simplified by relating adhesionFactor to the relative magnitude of gamma_SV vs gamma_SL.
+         */
+        function calculateContactAngle(gamma, baseAngle, adhesionFactor) {
+            const liquid = controls.liquidType.value;
+            // Mercury is an edge case: High cohesion, low adhesion to most.
+            if (liquid === 'Mercury') {
+                return 150; // Always highly non-wetting
+            }
+
+            // High adhesion (hydrophilic) -> low angle
+            // Low adhesion (hydrophobic) -> high angle
+            
+            // Adjust base angle based on the *current* surface tension (cohesion).
+            // Lower cohesion (lower gamma) means the liquid is less "firm" and adhesion (surface factor) dominates more, pulling it flatter.
+            const gamma_ref = LIQUID_PROPS[liquid].gamma0;
+            const gammaRatio = gamma / gamma_ref; // 1.0 at reference state
+
+            let angle = baseAngle;
+            
+            // If gamma is very low (high temp/surf), angle approaches zero (spreads completely)
+            if (gamma < 5) {
+                 return 5; 
+            }
+
+            // Adjust angle: low gamma makes the liquid spread more (lower angle)
+            angle = baseAngle * Math.pow(gammaRatio, 0.5) * adhesionFactor; 
+
+            // Clamp: 5 degrees (spreads) to 175 degrees (highly beads)
+            return Math.min(175, Math.max(5, angle));
+        }
+
+        /**
+         * Calculates the Capillary Length (Lc), the characteristic length scale for surface tension phenomena.
+         */
+        function calculateCapillaryLength(gamma, rho, g) {
+            // Lc = sqrt(gamma / (rho * g))
+            // Units: gamma in N/m (mN/m / 1000), rho in kg/m^3, g in m/s^2. Lc in meters.
+            if (g === 0) return Infinity; // Zero-G edge case
+            return Math.sqrt((gamma / 1000) / (rho * g));
+        }
+
+
+        // --- Rendering Functions ---
+
+        function drawMicroscopicView(gamma, liquidProps) {
+            const w = microCanvas.width;
+            const h = microCanvas.height;
+            microCtx.clearRect(0, 0, w, h);
+            
+            // Draw Bulk Molecules
+            for (let i = 0; i < 50; i++) {
+                const x = Math.random() * w;
+                const y = Math.random() * h;
+                if (y > 50) { // Below surface line
+                    drawMolecule(microCtx, x, y, liquidProps.color, false, gamma);
+                }
+            }
+            
+            // Draw Surface Line
+            microCtx.fillStyle = liquidProps.color.replace('0.7', '1.0');
+            microCtx.fillRect(0, 70, w, h - 70);
+            microCtx.strokeStyle = '#000';
+            microCtx.lineWidth = 2;
+            microCtx.beginPath();
+            microCtx.moveTo(0, 70);
+            microCtx.lineTo(w, 70);
+            microCtx.stroke();
+            
+            // Draw Surface Molecules and Forces
+            microCtx.font = '10px Arial';
+            microCtx.fillStyle = '#000';
+            microCtx.fillText('Liquid-Air Interface', w / 2 - 40, 60);
+
+            // Cohesion strength visualization
+            const forceStrength = Math.min(1, gamma / liquidProps.gamma0); // 0 to 1
+            const numSurfMol = 8;
+            for (let i = 0; i < numSurfMol; i++) {
+                const x = w / (numSurfMol + 1) * (i + 1);
+                const y = 70;
+                drawMolecule(microCtx, x, y, liquidProps.color.replace('0.7', '1.0'), true, forceStrength);
+            }
+
+            // Explanation Text
+            microCtx.fillStyle = '#333';
+            microCtx.font = '12px Arial';
+            microCtx.fillText('Cohesion ↑', 10, 20);
+            microCtx.fillText('Temperature/Surfactant ↓', 10, 35);
+        }
+
+        function drawMolecule(ctx, x, y, color, isSurface, forceStrength) {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(x, y, 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (isSurface) {
+                // Draw Net Downward Force Arrow
+                ctx.strokeStyle = `rgba(255, 0, 0, ${forceStrength})`;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(x, y - 4);
+                ctx.lineTo(x, y + 4 + forceStrength * 20); // Longer for higher force
+                ctx.stroke();
+                
+                ctx.fillStyle = `rgba(255, 0, 0, ${forceStrength})`;
+                ctx.beginPath();
+                ctx.moveTo(x, y + 4 + forceStrength * 20);
+                ctx.lineTo(x - 3, y + forceStrength * 20 + 2);
+                ctx.lineTo(x + 3, y + forceStrength * 20 + 2);
+                ctx.fill();
+
+                ctx.font = '10px Arial';
+                ctx.fillStyle = '#f00';
+                ctx.fillText('Net Downward Pull', x - 45, y + 35);
+            }
+        }
+
+        function drawMacroscopicScenarios(gamma, angleRad, rho, Lc, g, liquidColor, surfaceColor) {
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+            ctx.fillStyle = surfaceColor;
+
+            // --- 1. Droplet Formation ---
+            const dropX = 150;
+            const dropY = 300;
+            const baseW = 150; // Droplet spread width
+            const surfaceH = 320;
+            
+            // Draw surface
+            ctx.fillRect(0, surfaceH, w / 4 + 100, h - surfaceH);
+            ctx.font = '14px Arial';
+            ctx.fillStyle = '#000';
+            ctx.fillText('Droplet Formation (Adhesion/Cohesion)', 10, surfaceH - 5);
+
+            // Droplet calculation (simplified arc for shape)
+            const R_sphere = 50; // Ideal sphere radius
+            let h_drop;
+            
+            if (g === 0 || Lc > 0.5) { // Zero-G or very high ST (Edge Case)
+                h_drop = R_sphere * 2;
+                ctx.beginPath();
+                ctx.arc(dropX, dropY, R_sphere, 0, Math.PI * 2);
+            } else if (angleRad < Math.PI / 2) { // Wetting (small angle)
+                // Flattened/spread droplet
+                const ratio = Math.cos(angleRad) * 0.8 + 0.2; // 1 for 0deg, 0.2 for 90deg
+                h_drop = R_sphere * ratio * (1 - currentValues.gravityStrength/20);
+                
+                ctx.beginPath();
+                // Model as a segment of a large circle
+                const radius = (baseW*baseW + h_drop*h_drop) / (2*h_drop);
+                const cy = surfaceH + radius - h_drop;
+                const startAngle = Math.PI - Math.asin(baseW/2 / radius);
+                const endAngle = Math.asin(baseW/2 / radius);
+                
+                ctx.arc(dropX, cy, radius, startAngle, endAngle);
+            } else { // Non-wetting (large angle)
+                // Beaded/spherical droplet
+                const ratio = Math.sin(angleRad - Math.PI/2) * 0.8 + 0.2; // 1 for 180deg, 0.2 for 90deg
+                h_drop = R_sphere * ratio * (1 + currentValues.gravityStrength/20);
+
+                ctx.beginPath();
+                const radius = (baseW*baseW + h_drop*h_drop) / (2*h_drop);
+                const cy = surfaceH + radius - h_drop;
+                const startAngle = Math.PI - Math.asin(baseW/2 / radius);
+                const endAngle = Math.asin(baseW/2 / radius);
+                
+                ctx.arc(dropX, cy, radius, startAngle, endAngle, true);
+            }
+            
+            ctx.fillStyle = liquidColor;
+            ctx.fill();
+            ctx.strokeStyle = liquidColor.replace('0.7', '1.0');
+            ctx.stroke();
+
+            // Contact Angle Measurement Tool Overlay
+            if (angleRad > 0) {
+                const angleDeg = angleRad * 180 / Math.PI;
+                ctx.strokeStyle = '#f00';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(dropX, surfaceH);
+                ctx.lineTo(dropX + Math.cos(angleRad) * 40, surfaceH - Math.sin(angleRad) * 40);
+                ctx.stroke();
+
+                ctx.fillStyle = '#f00';
+                ctx.font = '10px Arial';
+                ctx.fillText(`${angleDeg.toFixed(1)}°`, dropX + 15, surfaceH - 15);
+            }
+            
+            // --- 2. Floating Objects ---
+            const floatX = 350;
+            ctx.fillStyle = '#000';
+            ctx.fillText('Floating Objects (ST Support)', 300, 20);
+
+            // Water surface line
+            const waterLevel = 250;
+            ctx.fillStyle = liquidColor;
+            ctx.fillRect(300, waterLevel, 200, h - waterLevel);
+            ctx.strokeStyle = liquidColor.replace('0.7', '1.0');
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(300, waterLevel);
+            ctx.lineTo(500, waterLevel);
+            ctx.stroke();
+
+            // Paperclip (small, dense object)
+            const clipW = 50;
+            const clipH = 5;
+            const objectWeight = 0.001 * currentValues.gravityStrength; // Weight depends on gravity
+            const maxSupportForce = 2 * gamma * clipW / 1000; // Simplified ST force
+
+            let sinkDepth = 0;
+            if (objectWeight > maxSupportForce || currentValues.surfactantConcentration > 95) {
+                // Sinks (Edge Case: high surf, low ST)
+                ctx.fillStyle = 'rgba(100, 100, 100, 0.5)';
+                sinkDepth = 20;
+            } else {
+                // Floats, creating a depression
+                ctx.fillStyle = 'rgba(100, 100, 100, 1.0)';
+                // Depression depth proportional to weight and inverse ST
+                sinkDepth = objectWeight / maxSupportForce * 15;
+            }
+            
+            // Draw deformed surface (meniscus)
+            ctx.strokeStyle = 'rgba(0, 0, 255, 0.8)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(floatX - clipW/2 - 10, waterLevel);
+            ctx.bezierCurveTo(
+                floatX - clipW/2, waterLevel + sinkDepth * 2,
+                floatX + clipW/2, waterLevel + sinkDepth * 2,
+                floatX + clipW/2 + 10, waterLevel
+            );
+            ctx.stroke();
+
+            // Draw object
+            ctx.fillRect(floatX - clipW/2, waterLevel + sinkDepth - clipH/2, clipW, clipH);
+
+
+            // --- 3. Capillary Action ---
+            const capX = 550;
+            const capY = 320;
+            ctx.fillStyle = '#000';
+            ctx.fillText('Capillary Action (Tubes)', 550, 20);
+            
+            // Base liquid reservoir
+            ctx.fillStyle = liquidColor;
+            ctx.fillRect(550, capY, 230, h - capY);
+            
+            const tubeRadii = [5, 15, 30]; // radii in pixels/scale
+            const tubeY = capY - 150;
+
+            tubeRadii.forEach((r, i) => {
+                const x_center = capX + 30 + i * 80;
+                
+                // Capillary rise h = (2*gamma*cos(theta)) / (rho*g*r)
+                // Need to scale r for calculation. Let 1 pixel = 0.1 mm = 0.0001 m
+                const r_m = r * 0.0001; 
+                let h_m;
+                
+                if (g === 0) { // Zero-G edge case: just a flat meniscus
+                    h_m = 0;
+                } else if (gamma < 5) { // Near zero ST: no rise/depression
+                    h_m = 0;
+                } else {
+                    h_m = (2 * (gamma / 1000) * Math.cos(angleRad)) / (rho * g * r_m);
+                }
+                
+                const h_px = h_m / 0.0001; // Back to pixel scale
+
+                // Draw Tube Walls
+                ctx.strokeStyle = '#333';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(x_center - r, capY);
+                ctx.lineTo(x_center - r, tubeY);
+                ctx.moveTo(x_center + r, capY);
+                ctx.lineTo(x_center + r, tubeY);
+                ctx.stroke();
+
+                // Draw Liquid in Tube
+                ctx.fillStyle = liquidColor;
+                ctx.fillRect(x_center - r, capY, r * 2, h_px);
+                
+                // Draw Meniscus
+                const meniscusY = capY - h_px;
+                const meniscusStartAngle = Math.PI;
+                const meniscusEndAngle = 0;
+
+                ctx.strokeStyle = liquidColor.replace('0.7', '1.0');
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                if (h_px > 0) { // Concave Meniscus (Rise)
+                    ctx.arc(x_center, meniscusY, r, meniscusStartAngle, meniscusEndAngle, false);
+                } else if (h_px < 0) { // Convex Meniscus (Depression - Mercury)
+                    ctx.arc(x_center, meniscusY, r, meniscusStartAngle, meniscusEndAngle, true);
+                } else { // Flat
+                    ctx.moveTo(x_center - r, meniscusY);
+                    ctx.lineTo(x_center + r, meniscusY);
+                }
+                ctx.stroke();
+                ctx.closePath();
+
+                // Height/Depression Annotation
+                ctx.fillStyle = '#00f';
+                ctx.font = '10px Arial';
+                ctx.fillText(`h: ${h_m * 1000} mm`, x_center - 20, meniscusY - 5);
+                ctx.fillText(`r: ${r_m * 1000} mm`, x_center - 20, capY + 15);
+            });
+            
+            // --- 4. Marangoni Effect (Conceptual) ---
+            ctx.fillStyle = '#000';
+            ctx.fillText('Marangoni Effect (Gradient)', 550, 200);
+            
+            // Base surface
+            const maranY = 250;
+            ctx.fillStyle = liquidColor;
+            ctx.fillRect(550, maranY, 230, 20);
+
+            // "Boat" position and size
+            const boatX = 650;
+            const boatY = maranY - 10;
+            const boatW = 40;
+            const boatH = 10;
+            
+            ctx.fillStyle = '#654321';
+            ctx.fillRect(boatX - boatW/2, boatY, boatW, boatH);
+
+            // Surfactant 'pellet' at the back
+            ctx.fillStyle = 'white';
+            ctx.beginPath();
+            ctx.arc(boatX - boatW/2, boatY + boatH/2, 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Marangoni Force (gradient) visualization
+            // Left (low ST): near the surfactant pellet
+            // Right (high ST): undisturbed liquid
+            const gradientScale = 1 - currentValues.surfactantConcentration / 100; // Strongest gradient when base surfC is low
+            const forceMag = Math.min(20, gamma * gradientScale / 5);
+
+            if (forceMag > 1) {
+                // Force arrow (low ST -> high ST)
+                ctx.strokeStyle = '#f00';
+                ctx.lineWidth = 3;
+                
+                // Arrow 1: Pushing from the left (low ST side)
+                drawArrow(ctx, boatX - boatW/2 - 10, maranY - 20, boatX - boatW/2 + forceMag*2, maranY - 20, 5, 5, 'Low ST');
+                
+                // Arrow 2: Pulling from the right (high ST side)
+                drawArrow(ctx, boatX + boatW/2 + 10 + forceMag*2, maranY - 20, boatX + boatW/2 + 10, maranY - 20, 5, 5, 'High ST');
+                
+                // Movement direction
+                ctx.fillStyle = '#00f';
+                ctx.font = '12px Arial';
+                ctx.fillText('Propulsion →', boatX + boatW/2 + 20, boatY + boatH/2);
+            } else {
+                ctx.fillStyle = '#999';
+                ctx.font = '12px Arial';
+                ctx.fillText('No significant gradient/propulsion.', boatX - 50, boatY + boatH/2);
+            }
+        }
+        
+        // Helper function for drawing arrows
+        function drawArrow(ctx, fromX, fromY, toX, toY, headLength, lineWidth, text) {
+            const dx = toX - fromX;
+            const dy = toY - fromY;
+            const angle = Math.atan2(dy, dx);
+            ctx.beginPath();
+            ctx.moveTo(fromX, fromY);
+            ctx.lineTo(toX, toY);
+            ctx.stroke();
+
+            // Arrow head
+            ctx.beginPath();
+            ctx.moveTo(toX, toY);
+            ctx.lineTo(toX - headLength * Math.cos(angle - Math.PI / 6), toY - headLength * Math.sin(angle - Math.PI / 6));
+            ctx.moveTo(toX, toY);
+            ctx.lineTo(toX - headLength * Math.cos(angle + Math.PI / 6), toY - headLength * Math.sin(angle + Math.PI / 6));
+            ctx.stroke();
+            
+            ctx.fillStyle = '#333';
+            ctx.font = '10px Arial';
+            ctx.fillText(text, fromX, fromY - 10);
+        }
+
+        function drawEnergyDiagram(gamma, rho, g) {
+            const w = energyCanvas.width;
+            const h = energyCanvas.height;
+            energyCtx.clearRect(0, 0, w, h);
+            
+            // Conceptual energy values based on the state
+            const liquidVol = 0.01; // Arbitrary volume
+            const surfaceArea = 0.1; // Arbitrary surface area (depends on droplet shape)
+            
+            // Surface Free Energy: E_S = gamma * Area (proportional)
+            const E_S_base = 50; // Reference value
+            const E_S = E_S_base * (gamma / LIQUID_PROPS['Water'].gamma0);
+            
+            // Gravitational Potential Energy: E_G = mgh (proportional)
+            const E_G_base = 30;
+            const E_G = E_G_base * (rho / LIQUID_PROPS['Water'].rho) * (g / 9.8);
+            
+            // Kinetic Energy: Conceptual, related to temperature
+            const E_K_base = 20;
+            const E_K = E_K_base * (currentValues.temperature / 100);
+
+            const totalE = E_S + E_G + E_K;
+            
+            const barW = 150;
+            const barH = 30;
+            const startX = (w - 3 * barW) / 4;
+            let currentX = startX;
+
+            // Draw E_S
+            energyCtx.fillStyle = '#007bff';
+            energyCtx.fillRect(currentX, 10, E_S * (barW / totalE), barH);
+            energyCtx.fillStyle = '#000';
+            energyCtx.fillText(`Surface Free Energy (${E_S.toFixed(1)}): ST & Area`, currentX, 5);
+            currentX += barW + startX;
+
+            // Draw E_G
+            energyCtx.fillStyle = '#28a745';
+            energyCtx.fillRect(currentX, 10, E_G * (barW / totalE), barH);
+            energyCtx.fillStyle = '#000';
+            energyCtx.fillText(`Gravitational PE (${E_G.toFixed(1)}): Rho & G`, currentX, 5);
+            currentX += barW + startX;
+
+            // Draw E_K
+            energyCtx.fillStyle = '#ffc107';
+            energyCtx.fillRect(currentX, 10, E_K * (barW / totalE), barH);
+            energyCtx.fillStyle = '#000';
+            energyCtx.fillText(`Kinetic Energy (${E_K.toFixed(1)}): Temp`, currentX, 5);
+        }
+
+
+        // --- Update and Initialization ---
+
+        function updateSimulation() {
+            // 1. Read Inputs
+            currentValues.liquidType = controls.liquidType.value;
+            currentValues.temperature = parseFloat(controls.temperature.value);
+            currentValues.surfactantConcentration = parseFloat(controls.surfactantConcentration.value);
+            currentValues.gravityStrength = parseFloat(controls.gravityStrength.value);
+            currentValues.surfaceMaterial = controls.surfaceMaterial.value;
+
+            // Update display values
+            controls.tempVal.textContent = currentValues.temperature.toFixed(0);
+            controls.surfVal.textContent = currentValues.surfactantConcentration.toFixed(0);
+            controls.gravityVal.textContent = currentValues.gravityStrength.toFixed(1);
+
+            // 2. Load Properties
+            const liquidProps = LIQUID_PROPS[currentValues.liquidType];
+            const surfaceProps = SURFACE_PROPS[currentValues.surfaceMaterial];
+
+            // 3. Calculate Core Physics
+            const gamma = calculateSurfaceTension(
+                liquidProps.gamma0, 
+                liquidProps.k_T, 
+                liquidProps.k_S, 
+                currentValues.temperature, 
+                currentValues.surfactantConcentration
+            );
+
+            const angleDeg = calculateContactAngle(
+                gamma, 
+                surfaceProps.baseAngle, 
+                surfaceProps.adhesionFactor
+            );
+            const angleRad = angleDeg * Math.PI / 180;
+            
+            const Lc = calculateCapillaryLength(
+                gamma, 
+                liquidProps.rho, 
+                currentValues.gravityStrength
+            );
+
+            // 4. Update Feedback Displays
+            document.getElementById('st-display').textContent = `${gamma.toFixed(1)} mN/m`;
+            document.getElementById('ca-display').textContent = `${angleDeg.toFixed(1)} °`;
+            document.getElementById('lc-display').textContent = `${(Lc * 1000).toFixed(2)} mm`; // Display in mm
+
+            // 5. Redraw Visualizations
+            drawMicroscopicView(gamma, liquidProps);
+            drawMacroscopicScenarios(
+                gamma, 
+                angleRad, 
+                liquidProps.rho, 
+                Lc, 
+                currentValues.gravityStrength, 
+                liquidProps.color, 
+                surfaceProps.color
+            );
+            drawEnergyDiagram(gamma, liquidProps.rho, currentValues.gravityStrength);
+        }
+
+        // Add event listeners to all interactive controls
+        Object.values(controls).forEach(control => {
+            if (control.tagName === 'INPUT' || control.tagName === 'SELECT') {
+                control.addEventListener('input', updateSimulation);
+            }
+        });
+
+        // Initialize the simulation on page load
+        window.onload = updateSimulation;
+    </script>
+</body>
+</html>

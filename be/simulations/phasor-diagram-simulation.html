@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phasor Diagram RLC Circuit Simulation</title>
+    <!-- Tailwind CSS CDN for a clean, PhET-like UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f0f4f8;
+            overflow: hidden; /* Prevent body scroll */
+        }
+        .container {
+            display: flex;
+            height: 100vh;
+            max-height: 100vh;
+        }
+        .control-panel {
+            width: 300px;
+            background-color: #e2e8f0;
+            padding: 20px;
+            box-shadow: 2px 0 5px rgba(0,0,0,0.1);
+            overflow-y: auto; /* Allow scrolling for controls */
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .main-stage {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            background-color: #ffffff;
+        }
+        .canvas-container {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: row;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .canvas-wrapper {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        canvas {
+            background-color: #ffffff;
+            border: 1px solid #cbd5e0;
+            margin: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.05);
+        }
+        .info-panel {
+            background-color: #f8fafc;
+            padding: 15px;
+            border-top: 1px solid #cbd5e0;
+            flex-shrink: 0;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px 20px;
+        }
+        .info-item span:first-child {
+            font-weight: 600;
+            color: #4a5568;
+        }
+        .info-item span:last-child {
+            color: #2d3748;
+            font-family: 'Courier New', monospace;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #2d3748;
+        }
+        input[type="range"] {
+            width: 100%;
+            -webkit-appearance: none;
+            height: 8px;
+            background: #cbd5e0;
+            border-radius: 5px;
+            outline: none;
+            transition: opacity .2s;
+            margin-top: 8px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: grab;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.4);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: grab;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.4);
+        }
+        button, .toggle-switch {
+            background-color: #3b82f6;
+            color: white;
+            padding: 10px 15px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+        button:hover, .toggle-switch:hover {
+            background-color: #2563eb;
+        }
+        .input-group {
+            margin-bottom: 15px;
+        }
+        .value-display {
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+            color: #4a5568;
+            margin-left: 10px;
+        }
+        .radio-group label {
+            display: inline-flex;
+            align-items: center;
+            margin-right: 15px;
+            font-weight: normal;
+        }
+        .radio-group input[type="radio"] {
+            margin-right: 5px;
+        }
+
+        .toggle-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 40px;
+            height: 20px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider-round {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            -webkit-transition: .4s;
+            transition: .4s;
+            border-radius: 20px;
+        }
+
+        .slider-round:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 2px;
+            bottom: 2px;
+            background-color: white;
+            -webkit-transition: .4s;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider-round {
+            background-color: #3b82f6;
+        }
+
+        input:focus + .slider-round {
+            box-shadow: 0 0 1px #3b82f6;
+        }
+
+        input:checked + .slider-round:before {
+            -webkit-transform: translateX(20px);
+            -ms-transform: translateX(20px);
+            transform: translateX(20px);
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 1024px) {
+            .container {
+                flex-direction: column;
+                height: auto;
+            }
+            .control-panel {
+                width: 100%;
+                max-height: 40vh; /* Adjust as needed for smaller screens */
+                box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            }
+            .main-stage {
+                height: 60vh; /* Remaining height */
+            }
+            .canvas-container {
+                flex-direction: column;
+            }
+            .info-panel {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <div class="container">
+        <div class="control-panel">
+            <h2 class="text-xl font-bold text-gray-900 mb-4">RLC Circuit Controls</h2>
+
+            <div class="input-group">
+                <label for="resistance">Resistance (R): <span id="rValue" class="value-display"></span> Ω</label>
+                <input type="range" id="resistance" min="1" max="1000" value="100" step="1">
+            </div>
+
+            <div class="input-group">
+                <label for="inductance">Inductance (L): <span id="lValue" class="value-display"></span> H</label>
+                <input type="range" id="inductance" min="0.0001" max="1" value="0.1" step="0.0001">
+            </div>
+
+            <div class="input-group">
+                <label for="capacitance">Capacitance (C): <span id="cValue" class="value-display"></span> F</label>
+                <input type="range" id="capacitance" min="0.000000001" max="0.0001" value="0.000001" step="0.000000001">
+            </div>
+
+            <div class="input-group">
+                <label for="voltageAmplitude">Voltage Amplitude (V_peak): <span id="vPeakValue" class="value-display"></span> V</label>
+                <input type="range" id="voltageAmplitude" min="1" max="200" value="100" step="1">
+            </div>
+
+            <div class="input-group">
+                <label for="frequency">Frequency (f): <span id="fValue" class="value-display"></span> Hz</label>
+                <input type="range" id="frequency" min="0.01" max="10000" value="50" step="0.01">
+            </div>
+
+            <div class="flex items-center justify-between mt-2">
+                <div class="toggle-container">
+                    <label class="text-gray-900">Animation:</label>
+                    <label class="switch">
+                        <input type="checkbox" id="playPauseToggle" checked>
+                        <span class="slider-round"></span>
+                    </label>
+                </div>
+                <div class="input-group mb-0 w-1/2">
+                    <label for="animationSpeed" class="flex items-center text-gray-900 mb-0">Speed: <span id="speedValue" class="value-display"></span>x</label>
+                    <input type="range" id="animationSpeed" min="0.1" max="5" value="1" step="0.1" class="mt-2">
+                </div>
+            </div>
+
+            <div class="input-group">
+                <label class="text-gray-900 mb-2">Phasor Display Mode:</label>
+                <div class="radio-group">
+                    <label><input type="radio" name="phasorMode" value="voltage" checked> Voltage Phasors</label>
+                    <label><input type="radio" name="phasorMode" value="impedance"> Impedance Phasors</label>
+                </div>
+            </div>
+
+            <div class="input-group">
+                <label class="text-gray-900 mb-2">Phasor Reference:</label>
+                <div class="radio-group">
+                    <label><input type="radio" name="phasorReference" value="voltage" checked> Total Voltage (V_total)</label>
+                    <label><input type="radio" name="phasorReference" value="current"> Total Current (I_total)</label>
+                </div>
+            </div>
+
+            <button id="resetButton" class="mt-4 bg-red-500 hover:bg-red-600">Reset All</button>
+        </div>
+
+        <div class="main-stage">
+            <div class="canvas-container">
+                <div class="canvas-wrapper">
+                    <h3 class="text-lg font-semibold text-gray-700 mb-2">Phasor Diagram</h3>
+                    <canvas id="phasorCanvas" width="500" height="500"></canvas>
+                </div>
+                <div class="canvas-wrapper">
+                    <h3 class="text-lg font-semibold text-gray-700 mb-2">Time-Domain Waveforms</h3>
+                    <canvas id="waveformCanvas" width="500" height="500"></canvas>
+                </div>
+            </div>
+            <div class="info-panel">
+                <div class="info-item"><span class="text-blue-600">ω:</span> <span id="infoOmega"></span> rad/s</div>
+                <div class="info-item"><span class="text-blue-600">XL:</span> <span id="infoXL"></span> Ω</div>
+                <div class="info-item"><span class="text-blue-600">XC:</span> <span id="infoXC"></span> Ω</div>
+                <div class="info-item"><span class="text-blue-600">Z:</span> <span id="infoZ"></span> Ω</div>
+                <div class="info-item"><span class="text-blue-600">I_total:</span> <span id="infoITotal"></span> A (peak)</div>
+                <div class="info-item"><span class="text-blue-600">Phase (φ):</span> <span id="infoPhi"></span> °</div>
+                <div class="info-item"><span class="text-blue-600">Power Factor:</span> <span id="infoPowerFactor"></span></div>
+                <div class="info-item"><span class="text-green-600">Resonant f:</span> <span id="infoResonantF"></span> Hz</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Simulation State ---
+        const simState = {
+            R: 100, // Ohms
+            L: 0.1, // Henries
+            C: 0.000001, // Farads (1 microfarad)
+            V_peak: 100, // Volts
+            f: 50, // Hertz
+            omega: 0, // Angular frequency (2*PI*f)
+
+            XL: 0, // Inductive Reactance
+            XC: 0, // Capacitive Reactance
+            Z: 0, // Total Impedance
+            I_total: 0, // Total Current (peak)
+            phi: 0, // Phase angle (current relative to voltage)
+            powerFactor: 0,
+            fr: 0, // Resonant frequency
+
+            // Phasor specific values (magnitudes and angles relative to chosen reference)
+            V_R_mag: 0, V_L_mag: 0, V_C_mag: 0, V_total_mag: 0, I_total_mag: 0,
+            V_R_angle: 0, V_L_angle: 0, V_C_angle: 0, V_total_angle: 0, I_total_angle: 0,
+
+            // Display modes
+            phasorDisplayMode: 'voltage', // 'voltage' or 'impedance'
+            phasorReference: 'voltage', // 'voltage' or 'current'
+
+            // Animation control
+            time: 0, // Current time for animation
+            lastTimestamp: 0,
+            isPlaying: true,
+            animationSpeed: 1, // Multiplier for animation speed
+            animationFrameId: null,
+
+            // Canvas sizes (will be set dynamically)
+            phasorCanvasSize: 500,
+            waveformCanvasSize: 500,
+        };
+
+        // --- Constants ---
+        const PI = Math.PI;
+        const TWO_PI = 2 * PI;
+        const RAD_TO_DEG = 180 / PI;
+        const DEG_TO_RAD = PI / 180;
+        const EPSILON = 1e-9; // For floating point comparisons
+
+        // --- DOM Elements ---
+        const rSlider = document.getElementById('resistance');
+        const lSlider = document.getElementById('inductance');
+        const cSlider = document.getElementById('capacitance');
+        const vPeakSlider = document.getElementById('voltageAmplitude');
+        const fSlider = document.getElementById('frequency');
+        const animationSpeedSlider = document.getElementById('animationSpeed');
+        const playPauseToggle = document.getElementById('playPauseToggle');
+        const resetButton = document.getElementById('resetButton');
+        const phasorModeRadios = document.querySelectorAll('input[name="phasorMode"]');
+        const phasorReferenceRadios = document.querySelectorAll('input[name="phasorReference"]');
+
+        const rValueSpan = document.getElementById('rValue');
+        const lValueSpan = document.getElementById('lValue');
+        const cValueSpan = document.getElementById('cValue');
+        const vPeakValueSpan = document.getElementById('vPeakValue');
+        const fValueSpan = document.getElementById('fValue');
+        const speedValueSpan = document.getElementById('speedValue');
+
+        const infoOmega = document.getElementById('infoOmega');
+        const infoXL = document.getElementById('infoXL');
+        const infoXC = document.getElementById('infoXC');
+        const infoZ = document.getElementById('infoZ');
+        const infoITotal = document.getElementById('infoITotal');
+        const infoPhi = document.getElementById('infoPhi');
+        const infoPowerFactor = document.getElementById('infoPowerFactor');
+        const infoResonantF = document.getElementById('infoResonantF');
+
+        const phasorCanvas = document.getElementById('phasorCanvas');
+        const waveformCanvas = document.getElementById('waveformCanvas');
+        const ctxPhasor = phasorCanvas.getContext('2d');
+        const ctxWaveform = waveformCanvas.getContext('2d');
+
+        // --- Initialization and Event Listeners ---
+        function init() {
+            // Set initial slider values and update displays
+            rSlider.value = simState.R;
+            lSlider.value = simState.L;
+            cSlider.value = simState.C;
+            vPeakSlider.value = simState.V_peak;
+            fSlider.value = simState.f;
+            animationSpeedSlider.value = simState.animationSpeed;
+            playPauseToggle.checked = simState.isPlaying;
+
+            updateSliderDisplays();
+
+            // Attach event listeners
+            rSlider.addEventListener('input', (e) => { simState.R = parseFloat(e.target.value); updateAll(); });
+            lSlider.addEventListener('input', (e) => { simState.L = parseFloat(e.target.value); updateAll(); });
+            cSlider.addEventListener('input', (e) => { simState.C = parseFloat(e.target.value); updateAll(); });
+            vPeakSlider.addEventListener('input', (e) => { simState.V_peak = parseFloat(e.target.value); updateAll(); });
+            fSlider.addEventListener('input', (e) => { simState.f = parseFloat(e.target.value); updateAll(); });
+            animationSpeedSlider.addEventListener('input', (e) => { simState.animationSpeed = parseFloat(e.target.value); updateAll(); });
+            playPauseToggle.addEventListener('change', (e) => { simState.isPlaying = e.target.checked; if (simState.isPlaying) startAnimation(); else stopAnimation(); });
+            resetButton.addEventListener('click', resetSimulation);
+
+            phasorModeRadios.forEach(radio => {
+                radio.addEventListener('change', (e) => { simState.phasorDisplayMode = e.target.value; updateAll(); });
+            });
+            phasorReferenceRadios.forEach(radio => {
+                radio.addEventListener('change', (e) => { simState.phasorReference = e.target.value; updateAll(); });
+            });
+
+            // Initial calculations and draw
+            updateAll();
+            startAnimation();
+
+            // Responsive canvas sizing
+            window.addEventListener('resize', resizeCanvases);
+            resizeCanvases();
+        }
+
+        function resizeCanvases() {
+            const phasorWrapper = document.getElementById('phasorCanvas').parentElement;
+            const waveformWrapper = document.getElementById('waveformCanvas').parentElement;
+
+            let size = Math.min(phasorWrapper.clientWidth, phasorWrapper.clientHeight, 600); // Max size
+            size = Math.max(size, 200); // Min size
+
+            phasorCanvas.width = size;
+            phasorCanvas.height = size;
+            waveformCanvas.width = size;
+            waveformCanvas.height = size;
+
+            simState.phasorCanvasSize = size;
+            simState.waveformCanvasSize = size;
+            updateAll(); // Redraw with new sizes
+        }
+
+        function updateSliderDisplays() {
+            rValueSpan.textContent = simState.R.toFixed(0);
+            lValueSpan.textContent = simState.L.toFixed(4);
+            cValueSpan.textContent = (simState.C * 1e6).toFixed(3) + " µ"; // Display in microfarads
+            vPeakValueSpan.textContent = simState.V_peak.toFixed(0);
+            fValueSpan.textContent = simState.f.toFixed(2);
+            speedValueSpan.textContent = simState.animationSpeed.toFixed(1);
+        }
+
+        function resetSimulation() {
+            simState.R = 100;
+            simState.L = 0.1;
+            simState.C = 0.000001; // 1 µF
+            simState.V_peak = 100;
+            simState.f = 50;
+            simState.animationSpeed = 1;
+            simState.isPlaying = true;
+            simState.time = 0;
+            simState.phasorDisplayMode = 'voltage';
+            simState.phasorReference = 'voltage';
+
+            rSlider.value = simState.R;
+            lSlider.value = simState.L;
+            cSlider.value = simState.C;
+            vPeakSlider.value = simState.V_peak;
+            fSlider.value = simState.f;
+            animationSpeedSlider.value = simState.animationSpeed;
+            playPauseToggle.checked = simState.isPlaying;
+            document.querySelector('input[name="phasorMode"][value="voltage"]').checked = true;
+            document.querySelector('input[name="phasorReference"][value="voltage"]').checked = true;
+
+            updateAll();
+            startAnimation();
+        }
+
+        // --- Circuit Calculation Logic ---
+        function updateCircuitCalculations() {
+            simState.omega = TWO_PI * simState.f;
+
+            // Handle L = 0 (short circuit for inductor) or C = 0 (open circuit for capacitor)
+            simState.XL = simState.L === 0 ? 0 : simState.omega * simState.L;
+            simState.XC = simState.C === 0 ? Infinity : 1 / (simState.omega * simState.C);
+
+            // Special case for f=0 (DC behavior)
+            if (simState.f === 0) {
+                simState.XL = 0; // Inductor acts as a short circuit
+                simState.XC = Infinity; // Capacitor acts as an open circuit
+            }
+
+            const R_val = simState.R;
+            const XL_val = simState.XL;
+            const XC_val = simState.XC;
+
+            const Z_real = R_val;
+            const Z_imag = XL_val - XC_val;
+
+            simState.Z = Math.sqrt(Z_real * Z_real + Z_imag * Z_imag);
+
+            // Handle Z = 0 (short circuit) or Z = Infinity (open circuit)
+            if (Math.abs(simState.Z) < EPSILON) {
+                simState.I_total = Infinity; // Short circuit current
+            } else if (simState.Z === Infinity) {
+                simState.I_total = 0; // Open circuit current
+            } else {
+                simState.I_total = simState.V_peak / simState.Z;
+            }
+
+            simState.phi = Math.atan2(Z_imag, Z_real); // Phase angle of Z (voltage leads current by phi)
+            simState.powerFactor = Math.cos(simState.phi);
+
+            // Resonant frequency calculation
+            if (simState.L > EPSILON && simState.C > EPSILON) {
+                simState.fr = 1 / (TWO_PI * Math.sqrt(simState.L * simState.C));
+            } else {
+                simState.fr = 0; // No resonance if L or C is missing
+            }
+
+            // Update individual phasor magnitudes
+            simState.V_total_mag = simState.V_peak;
+            simState.I_total_mag = simState.I_total;
+            simState.V_R_mag = simState.I_total * simState.R;
+            simState.V_L_mag = simState.I_total * simState.XL;
+            simState.V_C_mag = simState.I_total * simState.XC;
+
+            // Update phasor angles based on reference
+            if (simState.phasorReference === 'voltage') {
+                simState.V_total_angle = 0;
+                simState.I_total_angle = -simState.phi;
+                simState.V_R_angle = -simState.phi; // In phase with current
+                simState.V_L_angle = -simState.phi + PI / 2; // Leads current by 90
+                simState.V_C_angle = -simState.phi - PI / 2; // Lags current by 90
+            } else { // Current reference
+                simState.I_total_angle = 0;
+                simState.V_total_angle = simState.phi;
+                simState.V_R_angle = 0; // In phase with current
+                simState.V_L_angle = PI / 2; // Leads current by 90
+                simState.V_C_angle = -PI / 2; // Lags current by 90
+            }
+        }
+
+        // --- UI Update Logic ---
+        function updateInfoPanel() {
+            infoOmega.textContent = simState.omega.toFixed(2);
+            infoXL.textContent = simState.XL === Infinity ? "∞" : simState.XL.toFixed(2);
+            infoXC.textContent = simState.XC === Infinity ? "∞" : simState.XC.toFixed(2);
+            infoZ.textContent = simState.Z === Infinity ? "∞" : simState.Z.toFixed(2);
+            infoITotal.textContent = simState.I_total === Infinity ? "∞" : simState.I_total.toFixed(3);
+            infoPhi.textContent = (simState.phi * RAD_TO_DEG).toFixed(2);
+            infoPowerFactor.textContent = simState.powerFactor.toFixed(3);
+            infoResonantF.textContent = simState.fr > 0 ? simState.fr.toFixed(2) : "N/A";
+
+            updateSliderDisplays();
+        }
+
+        function updateAll() {
+            updateCircuitCalculations();
+            updateInfoPanel();
+            drawPhasorDiagram();
+            // Waveforms are drawn in the animation loop
+        }
+
+        // --- Drawing Logic ---
+        function drawPhasorDiagram() {
+            const ctx = ctxPhasor;
+            const size = simState.phasorCanvasSize;
+            const centerX = size / 2;
+            const centerY = size / 2;
+            const maxPhasorLength = size * 0.4; // Max length for any phasor
+
+            ctx.clearRect(0, 0, size, size);
+
+            // Draw grid and axes
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, centerY); ctx.lineTo(size, centerY); // X-axis
+            ctx.moveTo(centerX, 0); ctx.lineTo(centerX, size); // Y-axis
+            ctx.stroke();
+
+            // Draw central origin dot
+            ctx.fillStyle = '#64748b';
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 3, 0, TWO_PI);
+            ctx.fill();
+
+            let scaleFactor;
+            if (simState.phasorDisplayMode === 'voltage') {
+                scaleFactor = maxPhasorLength / simState.V_peak; // Scale based on max voltage
+                if (simState.V_peak < EPSILON) scaleFactor = 0; // Prevent div by zero
+            } else { // Impedance mode
+                const maxImpedance = Math.max(simState.R, simState.XL, simState.XC, simState.Z);
+                scaleFactor = maxPhasorLength / maxImpedance;
+                if (maxImpedance < EPSILON) scaleFactor = 0;
+            }
+
+            const currentAnimationAngle = simState.isPlaying ? simState.time * simState.omega * simState.animationSpeed : 0;
+
+            if (simState.phasorDisplayMode === 'voltage') {
+                // Voltage Phasors
+                drawPhasor(ctx, centerX, centerY, simState.V_R_mag * scaleFactor, simState.V_R_angle + currentAnimationAngle, 'V_R', '#ef4444');
+                drawPhasor(ctx, centerX, centerY, simState.V_L_mag * scaleFactor, simState.V_L_angle + currentAnimationAngle, 'V_L', '#3b82f6');
+                drawPhasor(ctx, centerX, centerY, simState.V_C_mag * scaleFactor, simState.V_C_angle + currentAnimationAngle, 'V_C', '#22c55e');
+                drawPhasor(ctx, centerX, centerY, simState.V_total_mag * scaleFactor, simState.V_total_angle + currentAnimationAngle, 'V_total', '#9333ea', 3);
+                if (simState.I_total_mag > EPSILON) {
+                     drawPhasor(ctx, centerX, centerY, simState.I_total_mag * scaleFactor * simState.R / simState.V_peak * simState.V_peak, simState.I_total_angle + currentAnimationAngle, 'I_total', '#f59e0b', 2, true);
+                }
+
+
+                // Add vector sum visually (parallelogram method for V_L, V_C, V_R)
+                if (simState.V_R_mag > EPSILON || simState.V_L_mag > EPSILON || simState.V_C_mag > EPSILON) {
+                    const VR_end = {
+                        x: centerX + simState.V_R_mag * scaleFactor * Math.cos(simState.V_R_angle + currentAnimationAngle),
+                        y: centerY - simState.V_R_mag * scaleFactor * Math.sin(simState.V_R_angle + currentAnimationAngle)
+                    };
+                    const VL_end = {
+                        x: centerX + simState.V_L_mag * scaleFactor * Math.cos(simState.V_L_angle + currentAnimationAngle),
+                        y: centerY - simState.V_L_mag * scaleFactor * Math.sin(simState.V_L_angle + currentAnimationAngle)
+                    };
+                    const VC_end = {
+                        x: centerX + simState.V_C_mag * scaleFactor * Math.cos(simState.V_C_angle + currentAnimationAngle),
+                        y: centerY - simState.V_C_mag * scaleFactor * Math.sin(simState.V_C_angle + currentAnimationAngle)
+                    };
+
+                    // Draw the sum of VL and VC (V_LC) from origin
+                    const VLC_x = VL_end.x - centerX + VC_end.x - centerX;
+                    const VLC_y = VL_end.y - centerY + VC_end.y - centerY;
+
+                    ctx.strokeStyle = '#6ee7b7'; // light green for V_LC
+                    ctx.lineWidth = 1;
+                    ctx.setLineDash([5, 5]);
+                    ctx.beginPath();
+                    ctx.moveTo(centerX, centerY);
+                    ctx.lineTo(centerX + VLC_x, centerY + VLC_y);
+                    ctx.stroke();
+                    // Optional: Label V_LC
+                    const VLC_mag = Math.sqrt(VLC_x*VLC_x + VLC_y*VLC_y) / scaleFactor;
+                    if (VLC_mag > EPSILON * 10 && (simState.V_L_mag > EPSILON || simState.V_C_mag > EPSILON)) { // only label if relevant
+                        ctx.save();
+                        ctx.translate(centerX + VLC_x, centerY + VLC_y);
+                        ctx.rotate(Math.atan2(-VLC_y, VLC_x)); // Rotate text to align with phasor
+                        ctx.fillStyle = '#6ee7b7';
+                        ctx.font = '12px Arial';
+                        ctx.textAlign = 'left';
+                        ctx.fillText(`V_LC (${VLC_mag.toFixed(2)}V)`, 10, -5);
+                        ctx.restore();
+                    }
+
+
+                    // Draw the final sum: V_R + V_LC
+                    const V_sum_x = (VR_end.x - centerX) + VLC_x;
+                    const V_sum_y = (VR_end.y - centerY) + VLC_y;
+
+                    // Draw dashed lines for parallelogram construction
+                    ctx.strokeStyle = '#cbd5e0';
+                    ctx.lineWidth = 1;
+                    ctx.setLineDash([2, 2]);
+
+                    // From VR_end to VLC_end's component
+                    ctx.beginPath();
+                    ctx.moveTo(VR_end.x, VR_end.y);
+                    ctx.lineTo(VR_end.x + VLC_x, VR_end.y + VLC_y); // Should end at V_total_end
+                    ctx.stroke();
+
+                    // From VLC_end's component to V_total_end
+                    ctx.beginPath();
+                    ctx.moveTo(centerX + VLC_x, centerY + VLC_y);
+                    ctx.lineTo(centerX + VLC_x + (VR_end.x - centerX), centerY + VLC_y + (VR_end.y - centerY));
+                    ctx.stroke();
+
+                    ctx.setLineDash([]); // Reset dash
+                }
+
+            } else { // Impedance Phasors
+                // R is purely real
+                drawPhasor(ctx, centerX, centerY, simState.R * scaleFactor, 0, 'R', '#ef4444');
+                // XL is purely imaginary positive (leading)
+                drawPhasor(ctx, centerX, centerY, simState.XL * scaleFactor, PI / 2, 'jXL', '#3b82f6');
+                // XC is purely imaginary negative (lagging)
+                drawPhasor(ctx, centerX, centerY, simState.XC * scaleFactor, -PI / 2, '-jXC', '#22c55e');
+
+                // Z is the resultant
+                const Z_angle_ref = 0; // For impedance diagram, Z is usually shown relative to R on real axis
+                const Z_length = simState.Z * scaleFactor;
+                const Z_angle = simState.phi;
+                drawPhasor(ctx, centerX, centerY, Z_length, Z_angle, 'Z_total', '#9333ea', 3);
+
+                 // Draw vector sum lines for impedance
+                const R_end_x = centerX + simState.R * scaleFactor;
+                const R_end_y = centerY;
+
+                const jXL_end_x = centerX;
+                const jXL_end_y = centerY - simState.XL * scaleFactor;
+
+                const neg_jXC_end_x = centerX;
+                const neg_jXC_end_y = centerY + simState.XC * scaleFactor;
+
+                const jX_end_x = centerX;
+                const jX_end_y = centerY - (simState.XL - simState.XC) * scaleFactor; // Combined reactance
+
+                ctx.strokeStyle = '#cbd5e0';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([2, 2]);
+
+                // From R_end to Z_end
+                ctx.beginPath();
+                ctx.moveTo(R_end_x, R_end_y);
+                ctx.lineTo(R_end_x, jX_end_y);
+                ctx.stroke();
+
+                // From jX_end to Z_end
+                ctx.beginPath();
+                ctx.moveTo(centerX, jX_end_y);
+                ctx.lineTo(R_end_x, jX_end_y);
+                ctx.stroke();
+                ctx.setLineDash([]); // Reset dash
+
+                 // Draw total reactance phasor
+                const X_mag = Math.abs(simState.XL - simState.XC);
+                if (X_mag > EPSILON) {
+                    drawPhasor(ctx, centerX, centerY, X_mag * scaleFactor, Math.atan2(simState.XL - simState.XC, 0), 'jX_total', '#6ee7b7', 2);
+                }
+            }
+
+            // Resonance highlight
+            if (Math.abs(simState.XL - simState.XC) < simState.R * 0.05 && simState.f > EPSILON && simState.L > EPSILON && simState.C > EPSILON) {
+                ctx.fillStyle = 'rgba(0, 150, 0, 0.1)';
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, maxPhasorLength * 0.9, 0, TWO_PI);
+                ctx.fill();
+                ctx.strokeStyle = '#008000';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.fillStyle = '#008000';
+                ctx.font = 'bold 16px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('RESONANCE!', centerX, 20);
+            }
+        }
+
+        function drawPhasor(ctx, x_origin, y_origin, length, angle, label, color, lineWidth = 2, isCurrent = false) {
+            if (length < EPSILON * 10) return; // Don't draw tiny phasors
+
+            const x_end = x_origin + length * Math.cos(angle);
+            const y_end = y_origin - length * Math.sin(angle); // Y-axis is inverted in canvas
+
+            ctx.strokeStyle = color;
+            ctx.lineWidth = lineWidth;
+            ctx.beginPath();
+            ctx.moveTo(x_origin, y_origin);
+            ctx.lineTo(x_end, y_end);
+            ctx.stroke();
+
+            // Draw arrowhead
+            const headlen = 10; // length of head in pixels
+            const arrowAngle = Math.atan2(y_origin - y_end, x_origin - x_end);
+            ctx.beginPath();
+            ctx.moveTo(x_end, y_end);
+            ctx.lineTo(x_end + headlen * Math.cos(arrowAngle - PI / 7), y_end + headlen * Math.sin(arrowAngle - PI / 7));
+            ctx.lineTo(x_end + headlen * Math.cos(arrowAngle + PI / 7), y_end + headlen * Math.sin(arrowAngle + PI / 7));
+            ctx.closePath();
+            ctx.fillStyle = color;
+            ctx.fill();
+
+            // Draw label
+            ctx.fillStyle = color;
+            ctx.font = 'bold 12px Arial';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+
+            let textOffset = 15;
+            let textX = x_end;
+            let textY = y_end;
+
+            // Adjust text position slightly to avoid overlap
+            if (angle > PI / 4 && angle < 3 * PI / 4) { // Top-left quadrant
+                textX -= textOffset;
+                textY -= textOffset;
+                ctx.textAlign = 'right';
+            } else if (angle >= 3 * PI / 4 && angle < 5 * PI / 4) { // Bottom-left quadrant
+                textX -= textOffset;
+                textY += textOffset;
+                ctx.textAlign = 'right';
+            } else if (angle >= 5 * PI / 4 && angle < 7 * PI / 4) { // Bottom-right quadrant
+                textX += textOffset;
+                textY += textOffset;
+                ctx.textAlign = 'left';
+            } else { // Top-right (or near x-axis)
+                textX += textOffset;
+                textY -= textOffset;
+                ctx.textAlign = 'left';
+            }
+            if (isCurrent) { // Special label for current
+                 ctx.fillText(`${label} (${simState.I_total.toFixed(2)}A)`, textX, textY);
+            } else if (simState.phasorDisplayMode === 'voltage') {
+                const mag = { 'V_R': simState.V_R_mag, 'V_L': simState.V_L_mag, 'V_C': simState.V_C_mag, 'V_total': simState.V_total_mag }[label];
+                if (mag !== undefined) ctx.fillText(`${label} (${mag.toFixed(2)}V)`, textX, textY);
+                else ctx.fillText(label, textX, textY);
+            } else { // Impedance mode
+                const mag = { 'R': simState.R, 'jXL': simState.XL, '-jXC': simState.XC, 'Z_total': simState.Z, 'jX_total': Math.abs(simState.XL - simState.XC) }[label];
+                if (mag !== undefined) ctx.fillText(`${label} (${mag.toFixed(2)}Ω)`, textX, textY);
+                else ctx.fillText(label, textX, textY);
+            }
+        }
+
+        function drawWaveforms(currentTime) {
+            const ctx = ctxWaveform;
+            const size = simState.waveformCanvasSize;
+            const padding = 30; // Padding for labels
+            const graphWidth = size - 2 * padding;
+            const graphHeight = size - 2 * padding;
+            const originX = padding;
+            const originY = size / 2;
+
+            ctx.clearRect(0, 0, size, size);
+
+            // Draw axes
+            ctx.strokeStyle = '#cbd5e0';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(originX, originY); ctx.lineTo(originX + graphWidth, originY); // Time axis
+            ctx.moveTo(originX, padding); ctx.lineTo(originX, size - padding); // Amplitude axis
+            ctx.stroke();
+
+            // Label axes
+            ctx.fillStyle = '#4a5568';
+            ctx.font = '12px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('Time (s)', originX + graphWidth / 2, size - padding + 20);
+            ctx.save();
+            ctx.translate(originX - 20, originY);
+            ctx.rotate(-PI / 2);
+            ctx.fillText('Amplitude', 0, 0);
+            ctx.restore();
+
+            // Determine max amplitude for scaling
+            const maxAmplitude = Math.max(simState.V_total_mag, simState.V_R_mag, simState.V_L_mag, simState.V_C_mag, simState.I_total_mag * simState.R); // Scale current by R for visualization
+            let ampScale = graphHeight / 2 / (maxAmplitude > EPSILON ? maxAmplitude : 1);
+
+            // Time scaling: Show 2 periods of the lowest frequency. If f is very low, cap the display time.
+            const displayPeriod = 1 / simState.f;
+            const displayTimeRange = 2 * displayPeriod;
+            let timeScale = graphWidth / displayTimeRange;
+            if (simState.f < 0.1) { // For very low frequencies, show a fixed time window
+                timeScale = graphWidth / 10; // Show 10 seconds
+            }
+
+            // Helper to draw a single waveform
+            function drawSineWave(ctx, amplitude, phase_rad, color, label, lineThickness = 1) {
+                if (amplitude < EPSILON) return; // Don't draw if amplitude is zero
+
+                ctx.strokeStyle = color;
+                ctx.lineWidth = lineThickness;
+                ctx.beginPath();
+                for (let i = 0; i <= graphWidth; i++) {
+                    const t = i / timeScale;
+                    const y = amplitude * Math.sin(simState.omega * t + phase_rad);
+                    const plotY = originY - y * ampScale;
+                    if (i === 0) ctx.moveTo(originX + i, plotY);
+                    else ctx.lineTo(originX + i, plotY);
+                }
+                ctx.stroke();
+
+                // Draw a small circle at the current time snapshot
+                const snapshotT = currentTime;
+                const snapshotY = amplitude * Math.sin(simState.omega * snapshotT + phase_rad);
+                const snapshotX_plot = originX + (snapshotT % displayTimeRange) * timeScale;
+                const snapshotY_plot = originY - snapshotY * ampScale;
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                ctx.arc(snapshotX_plot, snapshotY_plot, 4, 0, TWO_PI);
+                ctx.fill();
+
+                // Label the waveform at its peak within the visible range (or near the end)
+                ctx.fillStyle = color;
+                ctx.font = '10px Arial';
+                ctx.textAlign = 'left';
+                let labelX = originX + graphWidth + 5; // Near the end of the graph
+                let labelY = originY - amplitude * ampScale + 5; // Near the peak
+                if (labelY < padding) labelY = padding;
+                if (labelY > size - padding) labelY = size - padding;
+                ctx.fillText(label, labelX, labelY);
+            }
+
+            // Determine actual angles for drawing waveforms (relative to a fixed 0 reference for all)
+            let V_ref_angle = 0;
+            let I_ref_angle = -simState.phi;
+
+            if (simState.phasorReference === 'current') {
+                V_ref_angle = simState.phi;
+                I_ref_angle = 0;
+            }
+
+            // Draw waveforms (all relative to a common 0 for simplicity in this view)
+            drawSineWave(ctx, simState.V_total_mag, V_ref_angle, '#9333ea', 'V_total', 3);
+            drawSineWave(ctx, simState.V_R_mag, I_ref_angle, '#ef4444', 'V_R');
+            drawSineWave(ctx, simState.V_L_mag, I_ref_angle + PI / 2, '#3b82f6', 'V_L');
+            drawSineWave(ctx, simState.V_C_mag, I_ref_angle - PI / 2, '#22c55e', 'V_C');
+            // Scale current amplitude for visualization relative to voltages if needed
+            drawSineWave(ctx, simState.I_total_mag * (simState.V_peak / simState.I_total), I_ref_angle, '#f59e0b', 'I_total', 2);
+
+
+            // Draw current time marker line
+            ctx.strokeStyle = '#64748b';
+            ctx.setLineDash([2, 5]);
+            ctx.lineWidth = 1;
+            const snapshotX = originX + (currentTime % displayTimeRange) * timeScale;
+            ctx.beginPath();
+            ctx.moveTo(snapshotX, padding);
+            ctx.lineTo(snapshotX, size - padding);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        // --- Animation Loop ---
+        function animate(timestamp) {
+            if (!simState.isPlaying) {
+                simState.lastTimestamp = timestamp; // Keep lastTimestamp updated even when paused
+                simState.animationFrameId = requestAnimationFrame(animate);
+                return;
+            }
+
+            const deltaTime = (timestamp - simState.lastTimestamp) / 1000 || 0; // seconds
+            simState.lastTimestamp = timestamp;
+
+            simState.time += deltaTime * simState.animationSpeed;
+
+            drawPhasorDiagram();
+            drawWaveforms(simState.time);
+
+            simState.animationFrameId = requestAnimationFrame(animate);
+        }
+
+        function startAnimation() {
+            if (!simState.animationFrameId) {
+                simState.lastTimestamp = performance.now(); // Reset timestamp on start/resume
+                simState.animationFrameId = requestAnimationFrame(animate);
+            }
+        }
+
+        function stopAnimation() {
+            if (simState.animationFrameId) {
+                cancelAnimationFrame(simState.animationFrameId);
+                simState.animationFrameId = null;
+            }
+        }
+
+        // Initialize simulation
+        init();
+    </script>
+</body>
+</html>

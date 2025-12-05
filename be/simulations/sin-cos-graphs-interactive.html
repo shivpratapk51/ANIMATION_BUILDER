@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sine & Cosine Demystifier</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f0f0f0;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start; /* Align to top */
+            min-height: 100vh;
+        }
+        #app-container {
+            display: flex;
+            flex-direction: row; /* Controls on right, sim on left */
+            width: 100%;
+            max-width: 1400px; /* Max width for the entire app */
+            background-color: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            margin: 20px;
+        }
+        #simulation-stage {
+            flex-grow: 1;
+            background-color: #fcfcfc;
+            border-right: 1px solid #eee;
+        }
+        #controls-panel {
+            width: 350px;
+            min-width: 300px; /* Ensure controls don't get too small */
+            padding: 20px;
+            background-color: #f8f8f8;
+            border-left: 1px solid #e0e0e0;
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem; /* Tailwind gap-5 */
+        }
+        canvas {
+            display: block;
+            width: 100%; /* Make canvas responsive within its container */
+            height: auto; /* Maintain aspect ratio */
+            background-color: #fff;
+        }
+        .control-group {
+            margin-bottom: 5px;
+        }
+        .control-label {
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.95rem;
+        }
+        input[type="range"] {
+            width: 100%;
+            height: 8px;
+            -webkit-appearance: none;
+            background: #e0e0e0;
+            border-radius: 5px;
+            outline: none;
+            transition: opacity .2s;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #2563eb; /* Blue-700 */
+            cursor: pointer;
+            border: 2px solid #fff;
+            box-shadow: 0 0 2px rgba(0,0,0,0.3);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #2563eb;
+            cursor: pointer;
+            border: 2px solid #fff;
+            box-shadow: 0 0 2px rgba(0,0,0,0.3);
+        }
+        .btn {
+            padding: 8px 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background-color 0.2s, box-shadow 0.2s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            font-size: 0.9rem;
+        }
+        .btn-primary {
+            background-color: #2563eb; /* Blue-700 */
+            color: white;
+        }
+        .btn-primary:hover {
+            background-color: #1d4ed8; /* Blue-800 */
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+        }
+        .btn-secondary {
+            background-color: #e0e7ff; /* Blue-100 */
+            color: #2563eb;
+        }
+        .btn-secondary:hover {
+            background-color: #c7d2fe; /* Blue-200 */
+            box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+        }
+        .btn-outline {
+            background-color: transparent;
+            border: 1px solid #2563eb;
+            color: #2563eb;
+        }
+        .btn-outline:hover {
+            background-color: #e0e7ff;
+        }
+        .flex-row-center {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .value-display {
+            font-size: 0.85rem;
+            color: #555;
+            min-width: 60px; /* Ensure space for values */
+            text-align: right;
+        }
+        .radio-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 5px;
+        }
+        .radio-group label {
+            background-color: #f0f4ff; /* Blue-50 */
+            border: 1px solid #bfdbfe; /* Blue-200 */
+            color: #1e40af; /* Blue-800 */
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background-color 0.2s, border-color 0.2s;
+            font-size: 0.85rem;
+        }
+        .radio-group input[type="radio"] {
+            display: none;
+        }
+        .radio-group input[type="radio"]:checked + label {
+            background-color: #2563eb; /* Blue-700 */
+            color: white;
+            border-color: #2563eb;
+            font-weight: 600;
+        }
+
+        #numerical-readouts {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #eef2ff; /* Blue-50 */
+            border-radius: 8px;
+            font-size: 0.9rem;
+            color: #1e40af;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            border: 1px solid #d3dcfc;
+        }
+        #numerical-readouts div strong {
+            color: #1c3d8a;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-start justify-center min-h-screen p-4">
+    <div id="app-container" class="bg-white rounded-xl shadow-lg flex max-w-7xl w-full">
+        <div id="simulation-stage" class="flex-grow">
+            <canvas id="simCanvas" width="900" height="600"></canvas>
+        </div>
+
+        <div id="controls-panel" class="w-80 p-5 bg-gray-50 flex flex-col gap-5 border-l border-gray-200">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">Sine & Cosine Lab</h2>
+
+            <div class="control-group">
+                <div class="control-label">
+                    <span>Radius (Amplitude)</span>
+                    <span id="radiusValue" class="value-display">100</span>
+                </div>
+                <input type="range" id="radiusSlider" min="10" max="150" value="100">
+            </div>
+
+            <div class="control-group">
+                <div class="control-label">
+                    <span>Angular Velocity</span>
+                    <span id="angularVelocityValue" class="value-display">0.02 rad/f</span>
+                </div>
+                <input type="range" id="angularVelocitySlider" min="0" max="0.1" step="0.001" value="0.02">
+            </div>
+
+            <div class="control-group">
+                <div class="control-label">
+                    <span>Starting Angle</span>
+                    <span id="startAngleValue" class="value-display">0°</span>
+                </div>
+                <input type="range" id="startAngleSlider" min="0" max="360" value="0">
+            </div>
+            
+            <div class="control-group">
+                <div class="control-label">
+                    <span>Vertical Shift (Y-offset)</span>
+                    <span id="verticalShiftValue" class="value-display">0</span>
+                </div>
+                <input type="range" id="verticalShiftSlider" min="-100" max="100" value="0">
+            </div>
+
+            <div class="control-group">
+                <div class="control-label">
+                    <span>Horizontal Shift (Wave)</span>
+                    <span id="horizontalShiftValue" class="value-display">0</span>
+                </div>
+                <input type="range" id="horizontalShiftSlider" min="-200" max="200" value="0">
+            </div>
+
+            <div class="control-group">
+                <div class="control-label">
+                    <span>Angle Units</span>
+                </div>
+                <div class="radio-group">
+                    <input type="radio" id="unitDegrees" name="angleUnit" value="degrees" checked>
+                    <label for="unitDegrees">Degrees</label>
+                    <input type="radio" id="unitRadians" name="angleUnit" value="radians">
+                    <label for="unitRadians">Radians</label>
+                </div>
+            </div>
+
+            <div class="flex gap-3 mt-4">
+                <button id="playPauseBtn" class="btn btn-primary flex-1">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path></svg>
+                    Play
+                </button>
+                <button id="stepBtn" class="btn btn-secondary flex-1">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M10.293 15.707a1 1 0 010-1.414L14.586 10l-4.293-4.293a1 1 0 111.414-1.414l5 5a1 1 0 010 1.414l-5 5a1 1 0 01-1.414 0z" clip-rule="evenodd"></path><path fill-rule="evenodd" d="M4.293 15.707a1 1 0 010-1.414L8.586 10 4.293 5.707a1 1 0 011.414-1.414l5 5a1 1 0 010 1.414l-5 5a1 1 0 01-1.414 0z" clip-rule="evenodd"></path></svg>
+                    Step
+                </button>
+            </div>
+            <button id="resetBtn" class="btn btn-outline w-full mt-2">
+                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm14 0a1 1 0 011 1v2.101a7.002 7.002 0 01-11.601 2.566 1 1 0 111.885.666A5.002 5.002 0 0014.001 7H11a1 1 0 110 2h5a1 1 0 011-1V3a1 1 0 011-1z" clip-rule="evenodd"></path></svg>
+                Reset All
+            </button>
+
+            <div id="numerical-readouts">
+                <div><strong>θ:</strong> <span id="currentTheta">0°</span></div>
+                <div><strong>sin(θ):</strong> <span id="currentSine">0.00</span></div>
+                <div><strong>cos(θ):</strong> <span id="currentCosine">1.00</span></div>
+                <div><strong>Amplitude:</strong> <span id="currentAmplitude">100</span></div>
+                <div><strong>Period:</strong> <span id="currentPeriod">~2π</span></div>
+                <div><strong>Frequency:</strong> <span id="currentFrequency">~1</span></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // UI Elements
+        const radiusSlider = document.getElementById('radiusSlider');
+        const radiusValueDisplay = document.getElementById('radiusValue');
+        const angularVelocitySlider = document.getElementById('angularVelocitySlider');
+        const angularVelocityValueDisplay = document.getElementById('angularVelocityValue');
+        const startAngleSlider = document.getElementById('startAngleSlider');
+        const startAngleValueDisplay = document.getElementById('startAngleValue');
+        const verticalShiftSlider = document.getElementById('verticalShiftSlider');
+        const verticalShiftValueDisplay = document.getElementById('verticalShiftValue');
+        const horizontalShiftSlider = document.getElementById('horizontalShiftSlider');
+        const horizontalShiftValueDisplay = document.getElementById('horizontalShiftValue');
+        const unitDegreesRadio = document.getElementById('unitDegrees');
+        const unitRadiansRadio = document.getElementById('unitRadians');
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const stepBtn = document.getElementById('stepBtn');
+        const resetBtn = document.getElementById('resetBtn');
+
+        const currentThetaDisplay = document.getElementById('currentTheta');
+        const currentSineDisplay = document.getElementById('currentSine');
+        const currentCosineDisplay = document.getElementById('currentCosine');
+        const currentAmplitudeDisplay = document.getElementById('currentAmplitude');
+        const currentPeriodDisplay = document.getElementById('currentPeriod');
+        const currentFrequencyDisplay = document.getElementById('currentFrequency');
+
+        const CANVAS_WIDTH = canvas.width;
+        const CANVAS_HEIGHT = canvas.height;
+
+        // Simulation State
+        let simState = {
+            radius: parseFloat(radiusSlider.value),
+            angularVelocity: parseFloat(angularVelocitySlider.value), // rad/frame
+            startAngle: parseFloat(startAngleSlider.value), // in degrees
+            verticalShift: parseFloat(verticalShiftSlider.value),
+            horizontalShift: parseFloat(horizontalShiftSlider.value), // pixels to shift wave graph
+            unitMode: unitDegreesRadio.checked ? 'degrees' : 'radians',
+            isPlaying: false,
+            currentAngleElapsedRad: 0, // Angle accumulated over time from animation start
+            animationFrameId: null,
+            wavePointsSine: [], // Stores {angle: elapsed_angle_rad, value: sin(theta)}
+            wavePointsCosine: [], // Stores {angle: elapsed_angle_rad, value: cos(theta)}
+            maxWavePoints: 600, // Number of points to keep in the wave trace
+            waveYScale: 70, // How many pixels represent an amplitude of 1 for the wave graphs
+        };
+
+        // Canvas Layout & Dimensions (relative to canvas dimensions)
+        const PADDING = 20;
+
+        const CIRCLE_AREA_X = 0;
+        const CIRCLE_AREA_Y = 0;
+        const CIRCLE_AREA_WIDTH = CANVAS_WIDTH / 2;
+        const CIRCLE_AREA_HEIGHT = CANVAS_HEIGHT / 2;
+        const CIRCLE_CENTER_X = CIRCLE_AREA_X + CIRCLE_AREA_WIDTH / 2;
+        const CIRCLE_CENTER_Y = CIRCLE_AREA_Y + CIRCLE_AREA_HEIGHT / 2;
+
+        const SINE_GRAPH_AREA_X = CANVAS_WIDTH / 2;
+        const SINE_GRAPH_AREA_Y = 0;
+        const SINE_GRAPH_AREA_WIDTH = CANVAS_WIDTH / 2;
+        const SINE_GRAPH_AREA_HEIGHT = CANVAS_HEIGHT / 2;
+        const SINE_GRAPH_ORIGIN_X = SINE_GRAPH_AREA_X; // Left edge of sine graph's content
+        const SINE_GRAPH_ORIGIN_Y = SINE_GRAPH_AREA_Y + SINE_GRAPH_AREA_HEIGHT / 2; // Center Y of sine graph
+
+        const COSINE_GRAPH_AREA_X = 0;
+        const COSINE_GRAPH_AREA_Y = CANVAS_HEIGHT / 2;
+        const COSINE_GRAPH_AREA_WIDTH = CANVAS_WIDTH;
+        const COSINE_GRAPH_AREA_HEIGHT = CANVAS_HEIGHT / 2;
+        const COSINE_GRAPH_ORIGIN_X = COSINE_GRAPH_AREA_X; // Left edge of cosine graph's content
+        const COSINE_GRAPH_ORIGIN_Y = COSINE_GRAPH_AREA_Y + COSINE_GRAPH_AREA_HEIGHT / 2; // Center Y of cosine graph
+
+        // Helper Functions
+        function degToRad(degrees) {
+            return degrees * Math.PI / 180;
+        }
+
+        function radToDeg(radians) {
+            return radians * 180 / Math.PI;
+        }
+
+        // The angle that truly determines sin/cos values on the circle, combines start angle and elapsed angle
+        function getEffectiveAngleRad() {
+            return degToRad(simState.startAngle) + simState.currentAngleElapsedRad;
+        }
+
+        function formatAngleDisplay(angleRad) {
+            const angleVal = (radToDeg(angleRad) % 360 + 360) % 360; // Ensure positive angle for display
+            if (simState.unitMode === 'degrees') {
+                return angleVal.toFixed(0) + '°';
+            } else {
+                return (angleRad % (2 * Math.PI)).toFixed(2) + ' rad';
+            }
+        }
+
+        function resetWaveTraces() {
+            simState.wavePointsSine = [];
+            simState.wavePointsCosine = [];
+            simState.currentAngleElapsedRad = 0; // Reset internal angle tracking
+
+            // Add initial points based on starting angle
+            const initialEffectiveAngle = degToRad(simState.startAngle);
+            simState.wavePointsSine.push({
+                angle: 0, // This corresponds to currentAngleElapsedRad
+                value: Math.sin(initialEffectiveAngle)
+            });
+            simState.wavePointsCosine.push({
+                angle: 0,
+                value: Math.cos(initialEffectiveAngle)
+            });
+        }
+
+        // Drawing Functions
+        function drawGrid(areaX, areaY, areaWidth, areaHeight, originX, originY, pixelsPerRadian, isCircle = false) {
+            ctx.strokeStyle = '#eee';
+            ctx.lineWidth = 0.5;
+
+            // X-axis (main horizontal line)
+            ctx.beginPath();
+            ctx.moveTo(areaX, originY);
+            ctx.lineTo(areaX + areaWidth, originY);
+            ctx.stroke();
+
+            // Y-axis (main vertical line)
+            ctx.beginPath();
+            ctx.moveTo(originX, areaY);
+            ctx.lineTo(originX, areaY + areaHeight);
+            ctx.stroke();
+
+            if (!isCircle) { // Grid for wave graphs
+                // Vertical lines (for angle, every PI/2 radians)
+                // Determine the range of angles visible on the graph
+                const graphContentWidth = areaWidth - 2 * PADDING;
+                const rightEdgeAngle = simState.currentAngleElapsedRad; // This maps to the right edge of the graph
+                const leftEdgeAngle = rightEdgeAngle - graphContentWidth / pixelsPerRadian;
+
+                for (let angle = Math.floor(leftEdgeAngle / (Math.PI / 2)) * (Math.PI / 2); angle <= rightEdgeAngle + Math.PI / 2; angle += Math.PI / 2) {
+                    let x = areaX + PADDING + graphContentWidth - (rightEdgeAngle - angle) * pixelsPerRadian + simState.horizontalShift;
+                    if (x >= areaX + PADDING && x <= areaX + areaWidth - PADDING) {
+                        ctx.beginPath();
+                        ctx.moveTo(x, areaY + PADDING);
+                        ctx.lineTo(x, areaY + areaHeight - PADDING);
+                        ctx.stroke();
+                        // Angle labels
+                        if (angle % Math.PI < 0.01) { // Label at full Pi intervals
+                            ctx.fillStyle = '#666';
+                            ctx.font = '10px Arial';
+                            ctx.fillText(formatAngleDisplay(angle), x + 5, originY + 15);
+                        }
+                    }
+                }
+                // Horizontal lines (for value, every 0.5 amplitude)
+                for (let val = -1; val <= 1; val += 0.5) {
+                    const y = originY - val * simState.waveYScale;
+                    if (y >= areaY + PADDING && y <= areaY + areaHeight - PADDING) {
+                        ctx.beginPath();
+                        ctx.moveTo(areaX + PADDING, y);
+                        ctx.lineTo(areaX + areaWidth - PADDING, y);
+                        ctx.stroke();
+                        ctx.fillStyle = '#666';
+                        ctx.font = '10px Arial';
+                        ctx.fillText(val.toFixed(1), areaX + PADDING - 25, y + 3);
+                    }
+                }
+            } else { // Grid for circle
+                ctx.beginPath();
+                ctx.moveTo(originX - CIRCLE_AREA_WIDTH/2 + PADDING, originY);
+                ctx.lineTo(originX + CIRCLE_AREA_WIDTH/2 - PADDING, originY);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(originX, originY - CIRCLE_AREA_HEIGHT/2 + PADDING);
+                ctx.lineTo(originX, originY + CIRCLE_AREA_HEIGHT/2 - PADDING);
+                ctx.stroke();
+            }
+        }
+
+        function drawCircleSection() {
+            const currentRadius = simState.radius;
+            const effectiveAngle = getEffectiveAngleRad();
+            const x = currentRadius * Math.cos(effectiveAngle);
+            const y = currentRadius * Math.sin(effectiveAngle);
+
+            // Draw grid and axes
+            drawGrid(CIRCLE_AREA_X, CIRCLE_AREA_Y, CIRCLE_AREA_WIDTH, CIRCLE_AREA_HEIGHT, CIRCLE_CENTER_X, CIRCLE_CENTER_Y, 0, true);
+
+            // Origin dot
+            ctx.fillStyle = '#333';
+            ctx.beginPath();
+            ctx.arc(CIRCLE_CENTER_X, CIRCLE_CENTER_Y, 3, 0, 2 * Math.PI);
+            ctx.fill();
+
+            // Circle
+            ctx.beginPath();
+            ctx.arc(CIRCLE_CENTER_X, CIRCLE_CENTER_Y, currentRadius, 0, 2 * Math.PI);
+            ctx.strokeStyle = '#888';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Radius line
+            ctx.beginPath();
+            ctx.moveTo(CIRCLE_CENTER_X, CIRCLE_CENTER_Y);
+            ctx.lineTo(CIRCLE_CENTER_X + x, CIRCLE_CENTER_Y - y); // Y-axis is inverted in canvas
+            ctx.strokeStyle = '#2563eb'; // Blue
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Point on circle
+            ctx.fillStyle = '#ef4444'; // Red
+            ctx.beginPath();
+            ctx.arc(CIRCLE_CENTER_X + x, CIRCLE_CENTER_Y - y, 6, 0, 2 * Math.PI);
+            ctx.fill();
+
+            // X-projection (cosine)
+            ctx.strokeStyle = '#22c55e'; // Green
+            ctx.setLineDash([5, 5]); // Dashed line
+            ctx.beginPath();
+            ctx.moveTo(CIRCLE_CENTER_X + x, CIRCLE_CENTER_Y - y);
+            ctx.lineTo(CIRCLE_CENTER_X + x, CIRCLE_CENTER_Y);
+            ctx.stroke();
+            ctx.setLineDash([]); // Reset line dash
+
+            // Y-projection (sine)
+            ctx.strokeStyle = '#f97316'; // Orange
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(CIRCLE_CENTER_X + x, CIRCLE_CENTER_Y - y);
+            ctx.lineTo(CIRCLE_CENTER_X, CIRCLE_CENTER_Y - y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Angle arc
+            ctx.beginPath();
+            // Start at 0 radians (right horizontal), sweep counter-clockwise (negative angle for canvas)
+            ctx.arc(CIRCLE_CENTER_X, CIRCLE_CENTER_Y, currentRadius * 0.3, 0, -effectiveAngle, true); 
+            ctx.strokeStyle = '#aaa';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.fillStyle = '#333';
+            ctx.font = '14px Arial';
+            // Position label more centrally on the arc
+            const midAngle = -effectiveAngle / 2;
+            ctx.fillText('θ', CIRCLE_CENTER_X + currentRadius * 0.3 * Math.cos(midAngle) + 5, CIRCLE_CENTER_Y - currentRadius * 0.3 * Math.sin(midAngle) - 5);
+        }
+
+        function drawWaveGraph(areaX, areaY, areaWidth, areaHeight, originX, originY, wavePoints, valueType, color, label) {
+            const currentRadius = simState.radius;
+            const currentVerticalShift = simState.verticalShift;
+            const graphContentWidth = areaWidth - 2 * PADDING;
+            const pixelsPerRadian = graphContentWidth / (4 * Math.PI); // Show ~2 full periods
+
+            // Draw grid
+            drawGrid(areaX, areaY, areaWidth, areaHeight, areaX + PADDING, originY, pixelsPerRadian, false);
+
+            // Draw X-axis label
+            ctx.fillStyle = '#333';
+            ctx.font = '12px Arial';
+            ctx.fillText('Angle (θ)', originX + graphContentWidth / 2, originY + areaHeight / 2 - 5);
+            ctx.fillText('Value', areaX + PADDING - 25, areaY + PADDING + 5);
+
+            // Plot wave
+            ctx.beginPath();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 3;
+
+            if (wavePoints.length > 0) {
+                const rightEdgeAngle = simState.currentAngleElapsedRad; // The angle at the right edge of the graph's content area
+
+                // Find the first visible point
+                let firstVisibleIndex = -1;
+                for(let i = 0; i < wavePoints.length; i++) {
+                    const point = wavePoints[i];
+                    let xPos = areaX + PADDING + graphContentWidth - (rightEdgeAngle - point.angle) * pixelsPerRadian + simState.horizontalShift;
+                    if (xPos >= areaX + PADDING - 5) { // A little buffer
+                        firstVisibleIndex = i;
+                        break;
+                    }
+                }
+
+                if (firstVisibleIndex !== -1) {
+                    const firstPoint = wavePoints[firstVisibleIndex];
+                    let startX = areaX + PADDING + graphContentWidth - (rightEdgeAngle - firstPoint.angle) * pixelsPerRadian + simState.horizontalShift;
+                    let startY = originY - (firstPoint.value * currentRadius + currentVerticalShift);
+                    
+                    ctx.moveTo(startX, startY);
+
+                    for (let i = firstVisibleIndex + 1; i < wavePoints.length; i++) {
+                        const point = wavePoints[i];
+                        let xPos = areaX + PADDING + graphContentWidth - (rightEdgeAngle - point.angle) * pixelsPerRadian + simState.horizontalShift;
+                        const yPos = originY - (point.value * currentRadius + currentVerticalShift);
+
+                        if (xPos <= areaX + areaWidth - PADDING + 5) { // A little buffer
+                             ctx.lineTo(xPos, yPos);
+                        } else {
+                            break; // Stop if we've gone past the right edge
+                        }
+                    }
+                }
+            }
+            ctx.stroke();
+
+            // Draw current point on wave (should be the rightmost point we are tracing)
+            if (wavePoints.length > 0) {
+                const latestPoint = wavePoints[wavePoints.length - 1];
+                const rightEdgeAngle = simState.currentAngleElapsedRad;
+                let xPos = areaX + PADDING + graphContentWidth - (rightEdgeAngle - latestPoint.angle) * pixelsPerRadian + simState.horizontalShift;
+                const yPos = originY - (latestPoint.value * currentRadius + currentVerticalShift);
+                
+                // Only draw the connecting line if the point is visible on the graph
+                if (xPos >= areaX + PADDING && xPos <= areaX + areaWidth - PADDING) {
+                    ctx.setLineDash([3, 3]);
+                    ctx.strokeStyle = color; // Use wave color for projection lines
+
+                    if (valueType === 'sine') {
+                        // Project from Y-axis of circle to wave graph
+                        ctx.beginPath();
+                        ctx.moveTo(CIRCLE_AREA_X + PADDING + currentRadius * 0.5, CIRCLE_CENTER_Y - currentRadius * Math.sin(getEffectiveAngleRad()));
+                        ctx.lineTo(SINE_GRAPH_ORIGIN_X + PADDING + graphContentWidth, CIRCLE_CENTER_Y - currentRadius * Math.sin(getEffectiveAngleRad())); // Horizontal to graph
+                        ctx.lineTo(xPos, yPos); // Vertical down to wave
+                        ctx.stroke();
+                    } else { // Cosine graph
+                        // Project from X-axis of circle to wave graph
+                        ctx.beginPath();
+                        ctx.moveTo(CIRCLE_CENTER_X + currentRadius * Math.cos(getEffectiveAngleRad()), CIRCLE_AREA_Y + PADDING + currentRadius * 0.5);
+                        // Vertical line from cosine projection on circle X-axis to the cosine graph
+                        ctx.lineTo(xPos, COSINE_GRAPH_ORIGIN_Y); // Point on the central axis of the cosine graph
+                        ctx.lineTo(xPos, yPos); // Down to the wave point
+                        ctx.stroke();
+                    }
+                    ctx.setLineDash([]);
+                }
+                
+                ctx.fillStyle = '#ef4444'; // Red dot for current point
+                ctx.beginPath();
+                ctx.arc(xPos, yPos, 5, 0, 2 * Math.PI);
+                ctx.fill();
+            }
+
+            // Label for the wave
+            ctx.fillStyle = color;
+            ctx.font = 'bold 16px Arial';
+            ctx.fillText(label, areaX + PADDING + 10, areaY + PADDING + 20);
+        }
+
+        function updateDisplayValues() {
+            const effectiveAngle = getEffectiveAngleRad();
+            currentThetaDisplay.textContent = formatAngleDisplay(effectiveAngle);
+            currentSineDisplay.textContent = Math.sin(effectiveAngle).toFixed(2);
+            currentCosineDisplay.textContent = Math.cos(effectiveAngle).toFixed(2);
+            currentAmplitudeDisplay.textContent = simState.radius.toFixed(0);
+
+            // Period and Frequency based on angular velocity (rad/frame)
+            if (simState.angularVelocity === 0) {
+                currentPeriodDisplay.textContent = '∞';
+                currentFrequencyDisplay.textContent = '0';
+            } else {
+                // If 1 frame = 1/60th second
+                const framesPerPeriod = (2 * Math.PI) / simState.angularVelocity;
+                const secondsPerPeriod = framesPerPeriod / 60; // Assuming 60 fps
+                const frequencyHz = 1 / secondsPerPeriod;
+
+                currentPeriodDisplay.textContent = `~${secondsPerPeriod.toFixed(2)} s`; 
+                currentFrequencyDisplay.textContent = `~${frequencyHz.toFixed(2)} Hz`;
+            }
+
+            radiusValueDisplay.textContent = simState.radius.toFixed(0);
+            angularVelocityValueDisplay.textContent = `${simState.angularVelocity.toFixed(3)} rad/f`;
+            if (simState.unitMode === 'degrees') {
+                startAngleValueDisplay.textContent = `${simState.startAngle.toFixed(0)}°`;
+            } else {
+                startAngleValueDisplay.textContent = `${degToRad(simState.startAngle).toFixed(2)} rad`;
+            }
+            verticalShiftValueDisplay.textContent = simState.verticalShift.toFixed(0);
+            horizontalShiftValueDisplay.textContent = simState.horizontalShift.toFixed(0);
+        }
+
+        // Main Drawing & Update Loop
+        function draw() {
+            ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            ctx.fillStyle = '#fcfcfc';
+            ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            // Dividers
+            ctx.strokeStyle = '#e0e0e0';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(CANVAS_WIDTH / 2, 0);
+            ctx.lineTo(CANVAS_WIDTH / 2, CANVAS_HEIGHT);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(0, CANVAS_HEIGHT / 2);
+            ctx.lineTo(CANVAS_WIDTH, CANVAS_HEIGHT / 2);
+            ctx.stroke();
+
+            // Draw Sections
+            drawCircleSection();
+            drawWaveGraph(SINE_GRAPH_AREA_X, SINE_GRAPH_AREA_Y, SINE_GRAPH_AREA_WIDTH, SINE_GRAPH_AREA_HEIGHT, SINE_GRAPH_ORIGIN_X + PADDING, SINE_GRAPH_ORIGIN_Y, simState.wavePointsSine, 'sine', '#f97316', 'y = sin(θ)');
+            drawWaveGraph(COSINE_GRAPH_AREA_X, COSINE_GRAPH_AREA_Y, COSINE_GRAPH_AREA_WIDTH, COSINE_GRAPH_AREA_HEIGHT, COSINE_GRAPH_ORIGIN_X + PADDING, COSINE_GRAPH_ORIGIN_Y, simState.wavePointsCosine, 'cosine', '#22c55e', 'y = cos(θ)');
+
+            updateDisplayValues();
+        }
+
+        function updateSimulation() {
+            if (!simState.isPlaying) return;
+
+            simState.currentAngleElapsedRad += simState.angularVelocity;
+            
+            const effectiveAngle = getEffectiveAngleRad();
+            const sinVal = Math.sin(effectiveAngle);
+            const cosVal = Math.cos(effectiveAngle);
+
+            // Add new points to wave traces
+            simState.wavePointsSine.push({
+                angle: simState.currentAngleElapsedRad, // X-axis on graph
+                value: sinVal
+            });
+            simState.wavePointsCosine.push({
+                angle: simState.currentAngleElapsedRad,
+                value: cosVal
+            });
+
+            // Trim old points to keep trace size manageable
+            if (simState.wavePointsSine.length > simState.maxWavePoints) {
+                simState.wavePointsSine.shift();
+                simState.wavePointsCosine.shift();
+            }
+        }
+
+        function animate() {
+            updateSimulation();
+            draw();
+            simState.animationFrameId = requestAnimationFrame(animate);
+        }
+
+        // Event Listeners
+        radiusSlider.addEventListener('input', (e) => {
+            simState.radius = parseFloat(e.target.value);
+            draw();
+        });
+
+        angularVelocitySlider.addEventListener('input', (e) => {
+            simState.angularVelocity = parseFloat(e.target.value);
+            // If angular velocity changes, period/frequency changes, so reset traces to ensure smooth new tracing
+            resetWaveTraces();
+            draw();
+        });
+
+        startAngleSlider.addEventListener('input', (e) => {
+            simState.startAngle = parseFloat(e.target.value);
+            // When start angle changes, the phase of the wave changes, so clear and re-start trace
+            resetWaveTraces(); 
+            draw();
+        });
+        
+        verticalShiftSlider.addEventListener('input', (e) => {
+            simState.verticalShift = parseFloat(e.target.value);
+            draw();
+        });
+
+        horizontalShiftSlider.addEventListener('input', (e) => {
+            simState.horizontalShift = parseFloat(e.target.value);
+            draw(); // Only a visual shift, no need to reset trace data
+        });
+
+        unitDegreesRadio.addEventListener('change', () => {
+            simState.unitMode = 'degrees';
+            updateDisplayValues();
+            draw();
+        });
+
+        unitRadiansRadio.addEventListener('change', () => {
+            simState.unitMode = 'radians';
+            updateDisplayValues();
+            draw();
+        });
+
+        playPauseBtn.addEventListener('click', () => {
+            simState.isPlaying = !simState.isPlaying;
+            if (simState.isPlaying) {
+                playPauseBtn.innerHTML = `<svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"></path></svg> Pause`;
+                if (!simState.animationFrameId) { 
+                    animate(); // Start animation loop
+                }
+            } else {
+                playPauseBtn.innerHTML = `<svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path></svg> Play`;
+            }
+        });
+
+        stepBtn.addEventListener('click', () => {
+            if (!simState.isPlaying) { // Only step if paused
+                simState.currentAngleElapsedRad += degToRad(1); // Step by 1 degree
+                
+                const effectiveAngle = getEffectiveAngleRad();
+                const sinVal = Math.sin(effectiveAngle);
+                const cosVal = Math.cos(effectiveAngle);
+
+                simState.wavePointsSine.push({
+                    angle: simState.currentAngleElapsedRad,
+                    value: sinVal
+                });
+                simState.wavePointsCosine.push({
+                    angle: simState.currentAngleElapsedRad,
+                    value: cosVal
+                });
+
+                if (simState.wavePointsSine.length > simState.maxWavePoints) {
+                    simState.wavePointsSine.shift();
+                    simState.wavePointsCosine.shift();
+                }
+                draw();
+            }
+        });
+
+        resetBtn.addEventListener('click', () => {
+            // Reset sliders to initial values
+            radiusSlider.value = 100;
+            angularVelocitySlider.value = 0.02;
+            startAngleSlider.value = 0;
+            verticalShiftSlider.value = 0;
+            horizontalShiftSlider.value = 0;
+            unitDegreesRadio.checked = true;
+
+            // Update simState
+            simState.radius = parseFloat(radiusSlider.value);
+            simState.angularVelocity = parseFloat(angularVelocitySlider.value);
+            simState.startAngle = parseFloat(startAngleSlider.value);
+            simState.verticalShift = parseFloat(verticalShiftSlider.value);
+            simState.horizontalShift = parseFloat(horizontalShiftSlider.value);
+            simState.unitMode = 'degrees';
+            simState.isPlaying = false;
+            
+            resetWaveTraces(); // Clear and reinitialize wave traces
+            draw(); // Redraw everything
+
+            playPauseBtn.innerHTML = `<svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path></svg> Play`;
+        });
+
+        // Initialize
+        function init() {
+            resetWaveTraces(); // Initialize wave traces on load
+            animate(); // Start the animation loop (it will pause if isPlaying is false, but keep requesting frames)
+            draw(); // Initial draw to render static state
+        }
+
+        init();
+    </script>
+</body>
+</html>

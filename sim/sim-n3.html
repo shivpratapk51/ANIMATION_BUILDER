@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Newton's Third Law Simulation</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --accent: #3498db;
+            --text: #ecf0f1;
+            --panel-bg: #f4f4f4;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            background-color: #333;
+            color: #333;
+        }
+
+        /* Layout */
+        .main-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .canvas-area {
+            flex: 2;
+            display: flex;
+            flex-direction: column;
+            background: #222;
+            position: relative;
+        }
+
+        canvas {
+            background: #fff;
+            width: 100%;
+            display: block;
+        }
+
+        #simCanvas {
+            height: 60%;
+            border-bottom: 2px solid #ccc;
+        }
+
+        #graphCanvas {
+            height: 40%;
+            background: #f9f9f9;
+        }
+
+        /* Controls */
+        .controls {
+            flex: 1;
+            min-width: 300px;
+            max-width: 400px;
+            background: var(--panel-bg);
+            padding: 20px;
+            overflow-y: auto;
+            box-shadow: -2px 0 5px rgba(0,0,0,0.2);
+        }
+
+        h2, h3 { margin-top: 0; color: var(--primary); }
+        h3 { font-size: 1.1em; border-bottom: 1px solid #ccc; padding-bottom: 5px; margin-top: 15px; }
+
+        .control-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            font-size: 0.9em;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        input[type="range"] { width: 100%; }
+        select { width: 100%; padding: 5px; }
+        
+        .value-display {
+            float: right;
+            font-weight: normal;
+            color: var(--accent);
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 10px;
+        }
+
+        button {
+            flex: 1;
+            padding: 8px;
+            background: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        button:hover { background: #2980b9; }
+        button.preset { background: #7f8c8d; font-size: 0.8em; }
+
+        /* Stats Panel Overlay */
+        .stats-overlay {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(255,255,255,0.9);
+            padding: 10px;
+            border-radius: 5px;
+            font-family: monospace;
+            font-size: 12px;
+            pointer-events: none;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .stat-col { display: flex; flex-direction: column; }
+        .obj-a { color: #d35400; border-right: 1px solid #ccc; padding-right: 10px;}
+        .obj-b { color: #2980b9; }
+
+        .legend {
+            position: absolute;
+            bottom: 42%;
+            right: 10px;
+            background: rgba(255,255,255,0.8);
+            padding: 5px;
+            font-size: 11px;
+            border: 1px solid #ccc;
+        }
+        .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="main-container">
+    <div class="canvas-area">
+        <canvas id="simCanvas"></canvas>
+        <canvas id="graphCanvas"></canvas>
+
+        <div class="stats-overlay">
+            <div class="stat-col obj-a">
+                <strong>Object A (Red)</strong>
+                <span>Mass: <span id="val-mA"></span> kg</span>
+                <span>Vel: <span id="val-vA"></span> m/s</span>
+                <span>Acc: <span id="val-aA"></span> m/s²</span>
+            </div>
+            <div class="stat-col obj-b">
+                <strong>Object B (Blue)</strong>
+                <span>Mass: <span id="val-mB"></span> kg</span>
+                <span>Vel: <span id="val-vB"></span> m/s</span>
+                <span>Acc: <span id="val-aB"></span> m/s²</span>
+            </div>
+            <div style="grid-column: span 2; border-top: 1px solid #ccc; margin-top:5px; padding-top:5px; text-align:center;">
+                <strong>Interaction Force (N)</strong><br>
+                <span style="color:red">A on B: <span id="val-Fab"></span></span> | 
+                <span style="color:blue">B on A: <span id="val-Fba"></span></span>
+            </div>
+        </div>
+
+        <div class="legend">
+            <div><span class="dot" style="background:red"></span>Force A on B</div>
+            <div><span class="dot" style="background:blue"></span>Force B on A</div>
+            <div><span class="dot" style="background:green"></span>Velocity</div>
+            <div><span class="dot" style="background:orange"></span>Acceleration</div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <h2>Settings</h2>
+        
+        <div class="btn-group">
+            <button onclick="sim.reset()">Reset / Restart</button>
+            <button onclick="sim.togglePause()">Pause / Play</button>
+        </div>
+
+        <h3>Environment</h3>
+        <div class="btn-group">
+            <button class="preset" onclick="ui.setPreset('earth')">Earth</button>
+            <button class="preset" onclick="ui.setPreset('ice')">Ice</button>
+            <button class="preset" onclick="ui.setPreset('space')">Space</button>
+        </div>
+        <div class="control-group">
+            <label>Surface Friction Coef: <span id="disp-friction" class="value-display">0.3</span></label>
+            <input type="range" id="friction" min="0" max="1" step="0.01" value="0.3">
+        </div>
+
+        <h3>Interaction Mode</h3>
+        <div class="control-group">
+            <select id="mode">
+                <option value="push">Continuous Push</option>
+                <option value="collision">Collision</option>
+                <option value="rope">Connected (Tug-of-War)</option>
+            </select>
+        </div>
+        <div class="control-group">
+            <label><input type="checkbox" id="stick"> Objects Stick (Inelastic)</label>
+        </div>
+
+        <h3>Object A (Red)</h3>
+        <div class="control-group">
+            <label>Mass: <span id="disp-ma" class="value-display">10 kg</span></label>
+            <input type="range" id="massA" min="1" max="100" value="10">
+        </div>
+        <div class="control-group" id="ctrl-force">
+            <label>Applied Push Force: <span id="disp-force" class="value-display">50 N</span></label>
+            <input type="range" id="applyForce" min="0" max="500" value="50">
+        </div>
+        <div class="control-group" id="ctrl-velA" style="display:none">
+            <label>Initial Velocity: <span id="disp-velA" class="value-display">5 m/s</span></label>
+            <input type="range" id="initVelA" min="-20" max="20" value="5">
+        </div>
+
+        <h3>Object B (Blue)</h3>
+        <div class="control-group">
+            <label>Mass: <span id="disp-mb" class="value-display">10 kg</span></label>
+            <input type="range" id="massB" min="1" max="100" value="10">
+        </div>
+        <div class="control-group" id="ctrl-velB" style="display:none">
+            <label>Initial Velocity: <span id="disp-velB" class="value-display">0 m/s</span></label>
+            <input type="range" id="initVelB" min="-20" max="20" value="0">
+        </div>
+        
+        <h3>Visuals</h3>
+        <div class="control-group">
+            <label><input type="checkbox" id="showInternal" checked> Show Interaction Vectors</label>
+            <label><input type="checkbox" id="showVel" checked> Show Velocity</label>
+            <label><input type="checkbox" id="showAcc" checked> Show Acceleration</label>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * Newton's 3rd Law Simulation
+ * Logic:
+ * 1. Objects interact via a "Spring" penalty method when overlapping (Collision/Push)
+ *    or via distance (Rope).
+ * 2. This generates Force A->B and Force B->A.
+ * 3. These forces are strictly F_ab = -F_ba.
+ * 4. We solve F=ma for each object independently.
+ */
+
+// --- Configuration & State ---
+const canvas = document.getElementById('simCanvas');
+const ctx = canvas.getContext('2d');
+const gCanvas = document.getElementById('graphCanvas');
+const gCtx = gCanvas.getContext('2d');
+
+const state = {
+    running: true,
+    t: 0,
+    dt: 1/60, // Fixed time step
+    gravity: 9.81,
+    scale: 50, // Pixels per meter
+    groundY: 0, // Calculated on resize
+    history: {
+        forceAB: [],
+        forceBA: [],
+        velA: [],
+        velB: [],
+        maxLen: 300 // Frames to keep
+    }
+};
+
+const objA = {
+    x: 0, y: 0, vx: 0, vy: 0, ax: 0, ay: 0,
+    mass: 10, width: 1, height: 1, color: '#e74c3c',
+    appliedForce: 0
+};
+
+const objB = {
+    x: 0, y: 0, vx: 0, vy: 0, ax: 0, ay: 0,
+    mass: 10, width: 1, height: 1, color: '#3498db',
+    appliedForce: 0
+};
+
+// Physics Constants
+const SPRING_K = 3000; // Stiffness of collision/rope
+const DAMPING = 5;     // Damping during collision
+let REST_LENGTH = 3;   // Rope length
+
+// --- UI Handling ---
+const ui = {
+    els: {
+        massA: document.getElementById('massA'),
+        massB: document.getElementById('massB'),
+        friction: document.getElementById('friction'),
+        mode: document.getElementById('mode'),
+        applyForce: document.getElementById('applyForce'),
+        initVelA: document.getElementById('initVelA'),
+        initVelB: document.getElementById('initVelB'),
+        stick: document.getElementById('stick'),
+        // Displays
+        d_mA: document.getElementById('disp-ma'),
+        d_mB: document.getElementById('disp-mb'),
+        d_fric: document.getElementById('disp-friction'),
+        d_force: document.getElementById('disp-force'),
+        d_vA: document.getElementById('disp-velA'),
+        d_vB: document.getElementById('disp-velB'),
+        // Sections
+        c_force: document.getElementById('ctrl-force'),
+        c_vA: document.getElementById('ctrl-velA'),
+        c_vB: document.getElementById('ctrl-velB'),
+    },
+
+    init() {
+        // Attach listeners
+        const updateVal = (el, target, suffix='') => {
+            el.addEventListener('input', (e) => {
+                target.innerText = e.target.value + suffix;
+                sim.updateParams();
+            });
+        };
+
+        updateVal(this.els.massA, this.els.d_mA, ' kg');
+        updateVal(this.els.massB, this.els.d_mB, ' kg');
+        updateVal(this.els.friction, this.els.d_fric);
+        updateVal(this.els.applyForce, this.els.d_force, ' N');
+        updateVal(this.els.initVelA, this.els.d_vA, ' m/s');
+        updateVal(this.els.initVelB, this.els.d_vB, ' m/s');
+
+        this.els.mode.addEventListener('change', () => {
+            sim.reset();
+            this.updateVisibility();
+        });
+        
+        this.els.stick.addEventListener('change', () => sim.updateParams());
+
+        this.updateVisibility();
+    },
+
+    updateVisibility() {
+        const mode = this.els.mode.value;
+        if (mode === 'push') {
+            this.els.c_force.style.display = 'block';
+            this.els.c_vA.style.display = 'none';
+            this.els.c_vB.style.display = 'none';
+        } else if (mode === 'collision') {
+            this.els.c_force.style.display = 'none';
+            this.els.c_vA.style.display = 'block';
+            this.els.c_vB.style.display = 'block';
+        } else if (mode === 'rope') {
+            this.els.c_force.style.display = 'block'; // Used as rope tension initiator or ext force
+            this.els.c_vA.style.display = 'none';
+            this.els.c_vB.style.display = 'none';
+        }
+    },
+
+    setPreset(name) {
+        if(name === 'earth') {
+            this.els.friction.value = 0.3;
+            state.gravity = 9.81;
+        } else if (name === 'ice') {
+            this.els.friction.value = 0.05;
+            state.gravity = 9.81;
+        } else if (name === 'space') {
+            this.els.friction.value = 0;
+            state.gravity = 0;
+        }
+        this.els.d_fric.innerText = this.els.friction.value;
+        sim.updateParams();
+    }
+};
+
+// --- Physics Engine ---
+const sim = {
+    interactionForce: 0, // Positive = Repulsion (A pushes B right), Negative = Attraction
+
+    init() {
+        window.addEventListener('resize', this.resize);
+        this.resize();
+        this.reset();
+        this.loop();
+    },
+
+    resize() {
+        canvas.width = canvas.parentElement.offsetWidth;
+        canvas.height = canvas.parentElement.offsetHeight * 0.6; // 60% height
+        gCanvas.width = canvas.parentElement.offsetWidth;
+        gCanvas.height = canvas.parentElement.offsetHeight * 0.4;
+        state.groundY = canvas.height - 50;
+    },
+
+    reset() {
+        state.t = 0;
+        state.history.forceAB = [];
+        state.history.forceBA = [];
+        state.history.velA = [];
+        state.history.velB = [];
+
+        this.updateParams();
+        
+        // Initial positions based on mode
+        const mode = ui.els.mode.value;
+        const startX = canvas.width / state.scale / 2;
+
+        if (mode === 'push') {
+            objA.x = 2; 
+            objB.x = 3.05; // Slightly separated
+            objA.vx = 0; objB.vx = 0;
+        } else if (mode === 'collision') {
+            objA.x = 2;
+            objB.x = 8;
+            objA.vx = parseFloat(ui.els.initVelA.value);
+            objB.vx = parseFloat(ui.els.initVelB.value);
+        } else if (mode === 'rope') {
+            objA.x = 2;
+            objB.x = 2 + REST_LENGTH;
+            objA.vx = 0; objB.vx = 0;
+        }
+    },
+
+    updateParams() {
+        objA.mass = parseFloat(ui.els.massA.value);
+        objB.mass = parseFloat(ui.els.massB.value);
+        state.frictionCoef = parseFloat(ui.els.friction.value);
+    },
+
+    togglePause() {
+        state.running = !state.running;
+    },
+
+    updatePhysics() {
+        if (!state.running) return;
+
+        const mode = ui.els.mode.value;
+        const stick = ui.els.stick.checked;
+        const appliedF = parseFloat(ui.els.applyForce.value);
+
+        // 1. Determine Interaction Force (Newton's 3rd Law Pair source)
+        // F_interact: Force exerted by A on B. (B exerts -F_interact on A)
+        let F_interact = 0;
+        let dist = objB.x - objA.x;
+        let minDist = (objA.width + objB.width) / 2;
+        let overlap = minDist - dist;
+
+        if (mode === 'rope') {
+            // Spring force (Tension)
+            let extension = dist - REST_LENGTH;
+            if (extension > 0) {
+                // Pulling back
+                F_interact = -SPRING_K * extension; 
+                // Add damping
+                F_interact -= DAMPING * (objB.vx - objA.vx);
+            }
+        } else {
+            // Push or Collision (Contact)
+            if (overlap > 0) {
+                F_interact = SPRING_K * overlap; // Repulsion
+                
+                // Stickiness (Inelastic)
+                if (stick) {
+                   // Highly damped spring to simulate sticking
+                   F_interact += 50 * (objA.vx - objB.vx);
+                }
+            } else {
+                F_interact = 0;
+            }
+        }
+
+        this.interactionForce = F_interact;
+
+        // 2. Sum Forces on A
+        let NetForceA = 0;
+        
+        // External Applied Force
+        if (mode === 'push') NetForceA += appliedF; 
+        if (mode === 'rope') NetForceA -= appliedF; // Pull A left for tug of war tension demo? Or pull A right?
+        // Let's make 'rope' mode: Force pulls A left, B right? Or just external force on A pulls chain?
+        // Let's simplified Rope: External Force pulls A to the left (negative), B resists.
+        if (mode === 'rope') NetForceA = -appliedF; 
+
+        // Newton's 3rd Law: Force of B on A is equal/opposite to A on B
+        let Force_B_on_A = -F_interact; 
+        NetForceA += Force_B_on_A;
+
+        // Friction A
+        let normalA = objA.mass * state.gravity;
+        let frictionA = state.frictionCoef * normalA;
+        if (Math.abs(objA.vx) > 0.01) {
+            NetForceA -= frictionA * Math.sign(objA.vx);
+        } else if (Math.abs(NetForceA) < frictionA) {
+            NetForceA = 0; objA.vx = 0; // Static friction stick
+        }
+
+        // 3. Sum Forces on B
+        let NetForceB = 0;
+        
+        // Newton's 3rd Law: Force of A on B
+        let Force_A_on_B = F_interact;
+        NetForceB += Force_A_on_B;
+
+        // Friction B
+        let normalB = objB.mass * state.gravity;
+        let frictionB = state.frictionCoef * normalB;
+        if (Math.abs(objB.vx) > 0.01) {
+            NetForceB -= frictionB * Math.sign(objB.vx);
+        } else if (Math.abs(NetForceB) < frictionB) {
+            NetForceB = 0; objB.vx = 0;
+        }
+
+        // 4. Integrate (Symplectic Euler)
+        objA.ax = NetForceA / objA.mass;
+        objA.vx += objA.ax * state.dt;
+        objA.x += objA.vx * state.dt;
+
+        objB.ax = NetForceB / objB.mass;
+        objB.vx += objB.ax * state.dt;
+        objB.x += objB.vx * state.dt;
+
+        // Wall limits (optional, keeps them on screen)
+        if (objA.x < 0) { objA.x = 0; objA.vx = 0; }
+        if (objB.x > canvas.width/state.scale) { objB.x = canvas.width/state.scale; objB.vx = 0; }
+
+        // 5. Update Data
+        state.t += state.dt;
+        if (state.t * 60 % 5 < 1) { // Record data every few frames to save perf
+            state.history.forceAB.push(Force_A_on_B);
+            state.history.forceBA.push(Force_B_on_A);
+            state.history.velA.push(objA.vx);
+            state.history.velB.push(objB.vx);
+            
+            if (state.history.forceAB.length > state.history.maxLen) {
+                state.history.forceAB.shift();
+                state.history.forceBA.shift();
+                state.history.velA.shift();
+                state.history.velB.shift();
+            }
+        }
+
+        // Update DOM numbers
+        document.getElementById('val-mA').innerText = objA.mass;
+        document.getElementById('val-vA').innerText = objA.vx.toFixed(2);
+        document.getElementById('val-aA').innerText = objA.ax.toFixed(2);
+        document.getElementById('val-mB').innerText = objB.mass;
+        document.getElementById('val-vB').innerText = objB.vx.toFixed(2);
+        document.getElementById('val-aB').innerText = objB.ax.toFixed(2);
+        
+        document.getElementById('val-Fab').innerText = Force_A_on_B.toFixed(1);
+        document.getElementById('val-Fba').innerText = Force_B_on_A.toFixed(1);
+    },
+
+    drawArrow(x, y, mag, color, label) {
+        if (Math.abs(mag) < 0.1) return;
+        
+        const scale = 2; // pixel per unit
+        const len = mag * scale;
+        const endX = x + len;
+        
+        ctx.beginPath();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3;
+        ctx.moveTo(x, y);
+        ctx.lineTo(endX, y);
+        ctx.stroke();
+
+        // Arrowhead
+        const headSize = 6;
+        const dir = Math.sign(mag);
+        ctx.beginPath();
+        ctx.fillStyle = color;
+        ctx.moveTo(endX, y);
+        ctx.lineTo(endX - headSize*dir, y - headSize/2);
+        ctx.lineTo(endX - headSize*dir, y + headSize/2);
+        ctx.fill();
+
+        if(label) {
+            ctx.fillStyle = color;
+            ctx.font = "12px Arial";
+            ctx.textAlign = "center";
+            ctx.fillText(label, x + len/2, y - 5);
+        }
+    },
+
+    render() {
+        // Clear
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Draw Floor
+        ctx.fillStyle = '#444';
+        ctx.fillRect(0, state.groundY, canvas.width, 2);
+        // Ticks
+        ctx.fillStyle = '#666';
+        for(let i=0; i<canvas.width; i+=state.scale) {
+            ctx.fillRect(i, state.groundY, 1, 5);
+        }
+
+        const drawObj = (obj, label) => {
+            const px = obj.x * state.scale;
+            const py = state.groundY - (obj.height * state.scale);
+            const pw = obj.width * state.scale;
+            const ph = obj.height * state.scale;
+
+            ctx.fillStyle = obj.color;
+            ctx.fillRect(px, py, pw, ph);
+            
+            // Text Label
+            ctx.fillStyle = "#fff";
+            ctx.font = "bold 14px Arial";
+            ctx.textAlign = "center";
+            ctx.fillText(label, px + pw/2, py + ph/2 + 5);
+
+            return { cx: px + pw/2, cy: py + ph/2 };
+        };
+
+        const cA = drawObj(objA, "A");
+        const cB = drawObj(objB, "B");
+
+        // Draw Rope if active
+        if (ui.els.mode.value === 'rope') {
+            ctx.beginPath();
+            ctx.strokeStyle = "#fff";
+            ctx.lineWidth = 2;
+            ctx.moveTo(cA.cx, cA.cy);
+            ctx.lineTo(cB.cx, cB.cy);
+            ctx.stroke();
+        }
+
+        // Draw Vectors
+        const yVec = state.groundY - 60; // Height for force vectors
+
+        // 1. Interaction Forces (Newton's 3rd Law Pair)
+        if (document.getElementById('showInternal').checked) {
+            // Force A on B (Acts on B)
+            this.drawArrow(cB.cx, yVec, this.interactionForce, "red", ""); // Red Arrow on B
+            // Force B on A (Acts on A)
+            this.drawArrow(cA.cx, yVec, -this.interactionForce, "blue", ""); // Blue Arrow on A
+        }
+
+        // 2. Velocity
+        if (document.getElementById('showVel').checked) {
+            this.drawArrow(cA.cx, cA.cy - 30, objA.vx * 10, "#2ecc71", "");
+            this.drawArrow(cB.cx, cB.cy - 30, objB.vx * 10, "#2ecc71", "");
+        }
+
+        // 3. Acceleration
+        if (document.getElementById('showAcc').checked) {
+            this.drawArrow(cA.cx, cA.cy - 50, objA.ax * 5, "orange", "");
+            this.drawArrow(cB.cx, cB.cy - 50, objB.ax * 5, "orange", "");
+        }
+
+        // External Push Force Indicator
+        if (ui.els.mode.value === 'push' && parseFloat(ui.els.applyForce.value) > 0) {
+            // Draw hand or arrow pushing A
+            const forceVal = parseFloat(ui.els.applyForce.value);
+            const startX = (objA.x * state.scale) - 10;
+            this.drawArrow(startX, cA.cy, forceVal/2, "#aaa", "Push");
+        }
+    },
+
+    renderGraphs() {
+        gCtx.clearRect(0,0, gCanvas.width, gCanvas.height);
+        
+        const drawChart = (data1, color1, data2, color2, xOffset, width, height, title, scaleY) => {
+            gCtx.save();
+            gCtx.translate(xOffset, 0);
+            
+            // Background / Axis
+            gCtx.strokeStyle = "#ccc";
+            gCtx.strokeRect(0, 0, width, height);
+            
+            // Zero Line
+            const midY = height / 2;
+            gCtx.beginPath();
+            gCtx.strokeStyle = "#999";
+            gCtx.setLineDash([5, 5]);
+            gCtx.moveTo(0, midY);
+            gCtx.lineTo(width, midY);
+            gCtx.stroke();
+            gCtx.setLineDash([]);
+
+            // Title
+            gCtx.fillStyle = "#333";
+            gCtx.font = "10px sans-serif";
+            gCtx.fillText(title, 5, 15);
+
+            const plotLine = (data, color) => {
+                gCtx.beginPath();
+                gCtx.strokeStyle = color;
+                gCtx.lineWidth = 2;
+                const step = width / state.history.maxLen;
+                
+                for (let i = 0; i < data.length; i++) {
+                    const x = i * step;
+                    const val = data[i];
+                    // simple auto scale or fixed? Fixed is better for comparison
+                    const y = midY - (val * scaleY); 
+                    if (i===0) gCtx.moveTo(x, y);
+                    else gCtx.lineTo(x, y);
+                }
+                gCtx.stroke();
+            };
+
+            if(data1) plotLine(data1, color1);
+            if(data2) plotLine(data2, color2);
+
+            gCtx.restore();
+        };
+
+        const w = gCanvas.width / 2;
+        const h = gCanvas.height;
+        
+        // Force Graph (Crucial for 3rd Law)
+        // Scale factor: divide by max expected force roughly
+        drawChart(state.history.forceAB, "red", state.history.forceBA, "blue", 
+                  0, w, h, "Interaction Forces (Red: A->B, Blue: B->A)", 0.2);
+
+        // Velocity Graph
+        drawChart(state.history.velA, "#e74c3c", state.history.velB, "#3498db", 
+                  w, w, h, "Velocities (Red: A, Blue: B)", 5);
+    },
+
+    loop() {
+        sim.updatePhysics();
+        sim.render();
+        sim.renderGraphs();
+        requestAnimationFrame(sim.loop);
+    }
+};
+
+// Start
+ui.init();
+sim.init();
+
+</script>
+</body>
+</html>

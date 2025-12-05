@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Photoelectric Effect Simulation</title>
+    <!-- Tailwind CSS CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.7.0/dist/chart.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f4f8; /* Light blue-gray background */
+            color: #333;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        .container-wrapper {
+            max-width: 1400px;
+            margin: 20px auto;
+            background-color: #fff;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        @media (min-width: 1024px) {
+            .container-wrapper {
+                flex-direction: row;
+            }
+        }
+        .control-panel {
+            background-color: #e2e8f0; /* Lighter blue-gray for controls */
+            padding: 24px;
+            border-bottom: 1px solid #cbd5e1;
+        }
+        @media (min-width: 1024px) {
+            .control-panel {
+                border-bottom: none;
+                border-right: 1px solid #cbd5e1;
+            }
+        }
+        .simulation-area {
+            flex-grow: 1;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .slider-label {
+            font-weight: 600;
+            color: #4a5568;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        input[type="range"] {
+            width: 100%;
+            -webkit-appearance: none;
+            height: 8px;
+            border-radius: 5px;
+            background: #cbd5e1;
+            outline: none;
+            opacity: 0.7;
+            -webkit-transition: .2s;
+            transition: opacity .2s;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #4299e1; /* PhET blue */
+            cursor: pointer;
+            border: 2px solid #a0aec0;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #4299e1; /* PhET blue */
+            cursor: pointer;
+            border: 2px solid #a0aec0;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+        button {
+            background-color: #4299e1; /* PhET blue */
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: 600;
+            transition: background-color 0.2s;
+        }
+        button:hover {
+            background-color: #3182ce;
+        }
+        select {
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            background-color: #fff;
+        }
+        .display-card {
+            background-color: #f7fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px 16px;
+        }
+        .display-value {
+            font-size: 1.1em;
+            font-weight: 700;
+            color: #2b6cb0; /* Darker PhET blue */
+        }
+        canvas {
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            background-color: #ffffff;
+            width: 100%; /* Make canvas responsive */
+            height: 400px; /* Fixed height for canvas */
+        }
+        .chart-container {
+            background-color: #f7fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 16px;
+            height: 300px; /* Fixed height for charts */
+        }
+    </style>
+</head>
+<body>
+    <div class="container-wrapper">
+        <!-- Control Panel -->
+        <div class="control-panel lg:w-1/4">
+            <h2 class="text-2xl font-bold mb-6 text-center text-blue-700">Photoelectric Effect</h2>
+
+            <div class="mb-6">
+                <label for="materialSelect" class="block text-lg font-semibold text-gray-700 mb-2">Cathode Material</label>
+                <select id="materialSelect" class="w-full text-lg">
+                    <option value="sodium">Sodium (Na)</option>
+                    <option value="potassium">Potassium (K)</option>
+                    <option value="platinum">Platinum (Pt)</option>
+                </select>
+            </div>
+
+            <div class="mb-6">
+                <div class="slider-label">
+                    <span>Light Intensity</span>
+                    <span id="intensityValue" class="display-value">50 %</span>
+                </div>
+                <input type="range" id="intensitySlider" min="0" max="100" value="50">
+            </div>
+
+            <div class="mb-6">
+                <div class="slider-label">
+                    <span>Wavelength</span>
+                    <span id="wavelengthValue" class="display-value">550 nm</span>
+                </div>
+                <input type="range" id="wavelengthSlider" min="300" max="800" value="550">
+            </div>
+
+            <div class="mb-6">
+                <div class="slider-label">
+                    <span>Applied Voltage</span>
+                    <span id="voltageValue" class="display-value">0.00 V</span>
+                </div>
+                <input type="range" id="voltageSlider" min="-500" max="500" value="0">
+            </div>
+
+            <div class="mt-8 flex flex-col gap-4">
+                <button id="resetBtn" class="w-full">Reset All</button>
+                <button id="addKeFreqPointBtn" class="w-full">Add KE-Freq Point</button>
+                <button id="clearKeFreqGraphBtn" class="w-full bg-red-500 hover:bg-red-600">Clear KE-Freq Graph</button>
+            </div>
+
+            <div class="mt-8 space-y-3">
+                <div class="display-card">
+                    <div class="font-medium text-gray-600">Work Function (Φ)</div>
+                    <div id="workFunctionDisplay" class="display-value">0.00 eV</div>
+                </div>
+                <div class="display-card">
+                    <div class="font-medium text-gray-600">Threshold Freq (f₀)</div>
+                    <div id="thresholdFreqDisplay" class="display-value">0.00 Hz</div>
+                </div>
+                <div class="display-card">
+                    <div class="font-medium text-gray-600">Photon Energy (E)</div>
+                    <div id="photonEnergyDisplay" class="display-value">0.00 eV</div>
+                </div>
+                <div class="display-card">
+                    <div class="font-medium text-gray-600">Max Electron KE</div>
+                    <div id="electronKEDisplay" class="display-value">0.00 eV</div>
+                </div>
+                <div class="display-card">
+                    <div class="font-medium text-gray-600">Electron Speed</div>
+                    <div id="electronSpeedDisplay" class="display-value">0.00 m/s</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Simulation Area -->
+        <div class="simulation-area lg:w-3/4">
+            <h2 class="text-2xl font-bold text-center text-blue-700">Simulation Stage</h2>
+            <div class="flex flex-col lg:flex-row gap-4">
+                <div class="flex-1 min-w-0">
+                    <canvas id="photoelectricCanvas" width="800" height="450"></canvas>
+                    <div class="flex justify-between mt-3 text-lg font-semibold text-gray-700">
+                        <div class="display-card flex-1 mr-2">
+                            <span class="font-medium text-gray-600">Ammeter:</span> <span id="ammeterDisplay" class="display-value">0.00 A</span>
+                        </div>
+                        <div class="display-card flex-1 ml-2">
+                            <span class="font-medium text-gray-600">Voltmeter:</span> <span id="voltmeterDisplay" class="display-value">0.00 V</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex-1 grid grid-cols-1 gap-4">
+                    <div class="chart-container">
+                        <canvas id="currentVsVoltageChart"></canvas>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="currentVsIntensityChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="chart-container">
+                <canvas id="keVsFrequencyChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Constants ---
+        const h = 4.135667696e-15; // Planck's constant in eV·s
+        const c = 2.99792458e8;    // Speed of light in m/s
+        const e_charge = 1.602176634e-19; // Electron charge in Coulombs
+        const m_e = 9.1093837015e-31; // Electron mass in kg
+
+        // Work functions in eV
+        const workFunctions = {
+            sodium: 2.3,
+            potassium: 2.2,
+            platinum: 6.35
+        };
+
+        // --- Simulation State ---
+        let simState = {
+            material: 'sodium',
+            workFunction_eV: workFunctions['sodium'],
+            thresholdFrequency_Hz: 0, // Calculated from work function
+            intensity: 50, // %
+            wavelength_nm: 550, // nm
+            frequency_Hz: 0, // Calculated from wavelength
+            appliedVoltage_V: 0, // Volts
+
+            photonEnergy_eV: 0, // Calculated
+            maxElectronKE_eV: 0, // Calculated
+            maxElectronSpeed_mps: 0, // Calculated
+
+            photons: [],
+            electrons: [],
+            electronCountThisFrame: 0, // For calculating current
+            current_A: 0, // Simulated current
+
+            // Chart data
+            currentVsVoltageData: [],
+            currentVsIntensityData: [],
+            keVsFrequencyData: [], // Stores {x: frequency, y: KE}
+        };
+
+        // --- DOM Elements ---
+        const materialSelect = document.getElementById('materialSelect');
+        const intensitySlider = document.getElementById('intensitySlider');
+        const wavelengthSlider = document.getElementById('wavelengthSlider');
+        const voltageSlider = document.getElementById('voltageSlider');
+        const resetBtn = document.getElementById('resetBtn');
+        const addKeFreqPointBtn = document.getElementById('addKeFreqPointBtn');
+        const clearKeFreqGraphBtn = document.getElementById('clearKeFreqGraphBtn');
+
+        const intensityValueDisplay = document.getElementById('intensityValue');
+        const wavelengthValueDisplay = document.getElementById('wavelengthValue');
+        const voltageValueDisplay = document.getElementById('voltageValue');
+        const workFunctionDisplay = document.getElementById('workFunctionDisplay');
+        const thresholdFreqDisplay = document.getElementById('thresholdFreqDisplay');
+        const photonEnergyDisplay = document.getElementById('photonEnergyDisplay');
+        const electronKEDisplay = document.getElementById('electronKEDisplay');
+        const electronSpeedDisplay = document.getElementById('electronSpeedDisplay');
+        const ammeterDisplay = document.getElementById('ammeterDisplay');
+        const voltmeterDisplay = document.getElementById('voltmeterDisplay');
+
+        const canvas = document.getElementById('photoelectricCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // --- Canvas Dimensions & Positions (Logical Pixels) ---
+        const CANVAS_WIDTH = 800;
+        const CANVAS_HEIGHT = 450;
+        const CATHODE_X = CANVAS_WIDTH / 4;
+        const ANODE_X = CANVAS_WIDTH * 3 / 4;
+        const CATHODE_Y = CANVAS_HEIGHT / 2;
+        const CATHODE_WIDTH = 20;
+        const CATHODE_HEIGHT = 150;
+        const ANODE_WIDTH = 10;
+        const ANODE_HEIGHT = 100;
+        const PHOTON_START_X = 0;
+        const PHOTON_START_Y_MIN = CANVAS_HEIGHT / 2 - CATHODE_HEIGHT / 2;
+        const PHOTON_START_Y_MAX = CANVAS_HEIGHT / 2 + CATHODE_HEIGHT / 2;
+
+        canvas.width = CANVAS_WIDTH;
+        canvas.height = CANVAS_HEIGHT;
+
+        // --- Chart Instances ---
+        let currentVsVoltageChart, currentVsIntensityChart, keVsFrequencyChart;
+
+        // --- Utility Functions ---
+        function nmToHz(wavelength_nm) {
+            return c / (wavelength_nm * 1e-9); // Wavelength to meters
+        }
+
+        function eVToJ(eV_val) {
+            return eV_val * e_charge;
+        }
+
+        function JToeV(J_val) {
+            return J_val / e_charge;
+        }
+
+        function getThresholdFreq(workFunction_eV) {
+            // hf_0 = Φ => f_0 = Φ / h
+            return workFunction_eV / h; // h is already in eV·s
+        }
+
+        function getPhotonEnergy(frequency_Hz) {
+            return h * frequency_Hz; // h is in eV·s
+        }
+
+        function calculateElectronSpeed(ke_J) {
+            if (ke_J <= 0) return 0;
+            return Math.sqrt(2 * ke_J / m_e);
+        }
+
+        // --- Initialization and Update Functions ---
+        function updateCalculatedValues() {
+            simState.frequency_Hz = nmToHz(simState.wavelength_nm);
+            simState.photonEnergy_eV = getPhotonEnergy(simState.frequency_Hz);
+            simState.thresholdFrequency_Hz = getThresholdFreq(simState.workFunction_eV);
+
+            if (simState.photonEnergy_eV > simState.workFunction_eV) {
+                simState.maxElectronKE_eV = simState.photonEnergy_eV - simState.workFunction_eV;
+                simState.maxElectronSpeed_mps = calculateElectronSpeed(eVToJ(simState.maxElectronKE_eV));
+            } else {
+                simState.maxElectronKE_eV = 0;
+                simState.maxElectronSpeed_mps = 0;
+            }
+            updateDisplays();
+        }
+
+        function updateDisplays() {
+            intensityValueDisplay.textContent = `${simState.intensity} %`;
+            wavelengthValueDisplay.textContent = `${simState.wavelength_nm} nm`;
+            voltageValueDisplay.textContent = `${simState.appliedVoltage_V.toFixed(2)} V`;
+
+            workFunctionDisplay.textContent = `${simState.workFunction_eV.toFixed(2)} eV`;
+            thresholdFreqDisplay.textContent = `${(simState.thresholdFrequency_Hz / 1e14).toFixed(2)}e14 Hz`; // Display in E+14 for readability
+            photonEnergyDisplay.textContent = `${simState.photonEnergy_eV.toFixed(2)} eV`;
+            electronKEDisplay.textContent = `${simState.maxElectronKE_eV.toFixed(2)} eV`;
+            electronSpeedDisplay.textContent = `${simState.maxElectronSpeed_mps.toExponential(2)} m/s`;
+
+            ammeterDisplay.textContent = `${(simState.current_A * 1e9).toFixed(2)} nA`; // Display in nanoamps
+            voltmeterDisplay.textContent = `${simState.appliedVoltage_V.toFixed(2)} V`;
+        }
+
+        // --- Event Listeners ---
+        materialSelect.addEventListener('change', (event) => {
+            simState.material = event.target.value;
+            simState.workFunction_eV = workFunctions[simState.material];
+            simState.electrons = []; // Clear electrons on material change
+            simState.currentVsVoltageData = []; // Clear graph data
+            simState.currentVsIntensityData = [];
+            currentVsVoltageChart.data.datasets[0].data = [];
+            currentVsIntensityChart.data.datasets[0].data = [];
+            currentVsVoltageChart.update();
+            currentVsIntensityChart.update();
+            updateCalculatedValues();
+        });
+
+        intensitySlider.addEventListener('input', (event) => {
+            simState.intensity = parseInt(event.target.value);
+            intensityValueDisplay.textContent = `${simState.intensity} %`;
+        });
+        intensitySlider.addEventListener('change', (event) => {
+            // Add point to Current vs Intensity graph only if electrons are emitted
+            if (simState.maxElectronKE_eV > 0) {
+                 const current = simState.current_A;
+                 // Keep only one point on the graph
+                simState.currentVsIntensityData = [{ x: simState.intensity, y: current }];
+            } else {
+                simState.currentVsIntensityData = [{ x: simState.intensity, y: 0 }];
+            }
+            currentVsIntensityChart.data.datasets[0].data = simState.currentVsIntensityData;
+            currentVsIntensityChart.update();
+        });
+
+        wavelengthSlider.addEventListener('input', (event) => {
+            simState.wavelength_nm = parseInt(event.target.value);
+            updateCalculatedValues();
+            wavelengthValueDisplay.textContent = `${simState.wavelength_nm} nm`;
+        });
+        wavelengthSlider.addEventListener('change', (event) => {
+             // Update the KE vs Frequency graph data
+            if (simState.maxElectronKE_eV > 0 && !simState.keVsFrequencyData.find(d => d.x === simState.frequency_Hz)) {
+                simState.keVsFrequencyData.push({ x: simState.frequency_Hz / 1e14, y: simState.maxElectronKE_eV });
+                simState.keVsFrequencyData.sort((a,b) => a.x - b.x); // Keep it sorted
+            }
+            keVsFrequencyChart.data.datasets[0].data = simState.keVsFrequencyData;
+            keVsFrequencyChart.update();
+        });
+
+        voltageSlider.addEventListener('input', (event) => {
+            simState.appliedVoltage_V = parseInt(event.target.value) / 100; // Convert mV to V
+            voltageValueDisplay.textContent = `${simState.appliedVoltage_V.toFixed(2)} V`;
+        });
+        voltageSlider.addEventListener('change', (event) => {
+            // Add point to Current vs Voltage graph
+            const current = simState.current_A;
+            // Keep only one point on the graph
+            simState.currentVsVoltageData = [{ x: simState.appliedVoltage_V, y: current }];
+            currentVsVoltageChart.data.datasets[0].data = simState.currentVsVoltageData;
+            currentVsVoltageChart.update();
+        });
+
+        addKeFreqPointBtn.addEventListener('click', () => {
+            if (simState.maxElectronKE_eV > 0 && !simState.keVsFrequencyData.find(d => d.x === simState.frequency_Hz / 1e14)) {
+                simState.keVsFrequencyData.push({ x: simState.frequency_Hz / 1e14, y: simState.maxElectronKE_eV });
+                simState.keVsFrequencyData.sort((a,b) => a.x - b.x); // Keep it sorted
+            }
+            keVsFrequencyChart.data.datasets[0].data = simState.keVsFrequencyData;
+            keVsFrequencyChart.update();
+        });
+
+        clearKeFreqGraphBtn.addEventListener('click', () => {
+            simState.keVsFrequencyData = [];
+            keVsFrequencyChart.data.datasets[0].data = [];
+            keVsFrequencyChart.update();
+        });
+
+        resetBtn.addEventListener('click', resetSimulation);
+
+        // --- Physics and Animation Loop ---
+        let lastTimestamp = 0;
+        const DESIRED_FPS = 60;
+        const FRAME_DURATION = 1000 / DESIRED_FPS; // ms per frame
+
+        function updateSimulation(timestamp) {
+            const deltaTime = timestamp - lastTimestamp;
+            lastTimestamp = timestamp;
+
+            // Only update physics if sufficient time has passed
+            if (deltaTime < FRAME_DURATION) {
+                requestAnimationFrame(updateSimulation);
+                return;
+            }
+
+            const dt_s = deltaTime / 1000; // deltaTime in seconds
+
+            simState.electronCountThisFrame = 0;
+
+            // 1. Generate Photons
+            const photonRate = simState.intensity * 0.05; // Adjust this factor for visual density
+            if (Math.random() < photonRate * dt_s) { // Probabilistic generation
+                simState.photons.push({
+                    x: PHOTON_START_X,
+                    y: PHOTON_START_Y_MIN + Math.random() * (PHOTON_START_Y_MAX - PHOTON_START_Y_MIN),
+                    color: wavelengthToColor(simState.wavelength_nm),
+                    energy: simState.photonEnergy_eV,
+                    speed: 200 // pixels/s
+                });
+            }
+
+            // 2. Update Photons
+            simState.photons = simState.photons.filter(photon => {
+                photon.x += photon.speed * dt_s;
+                // Check for collision with cathode
+                if (photon.x >= CATHODE_X - CATHODE_WIDTH / 2) {
+                    if (photon.energy > simState.workFunction_eV) {
+                        // Emit an electron
+                        const ke_J = eVToJ(simState.maxElectronKE_eV);
+                        if (ke_J > 0) {
+                            const initialSpeed = simState.maxElectronSpeed_mps * 0.1; // Scale speed for canvas pixels
+                            const angle = Math.PI / 2 + (Math.random() - 0.5) * Math.PI / 4; // Mostly towards anode
+                            simState.electrons.push({
+                                x: CATHODE_X + CATHODE_WIDTH / 2,
+                                y: photon.y,
+                                vx: initialSpeed * Math.cos(angle),
+                                vy: initialSpeed * Math.sin(angle),
+                                ke_J: ke_J
+                            });
+                        }
+                    }
+                    return false; // Remove photon after hitting cathode
+                }
+                return photon.x < ANODE_X + 50; // Remove far-travelled photons
+            });
+
+            // 3. Update Electrons
+            simState.electrons = simState.electrons.filter(electron => {
+                const force_N = simState.appliedVoltage_V * e_charge / (ANODE_X - CATHODE_X); // E-field force
+                let acceleration_x = 0;
+
+                // Apply voltage acceleration: force pushes towards negative potential.
+                // If V > 0, field points from Anode to Cathode. Electrons accelerate towards Anode.
+                // If V < 0, field points from Cathode to Anode. Electrons accelerate towards Cathode (retarding).
+                if (simState.appliedVoltage_V !== 0) {
+                    // Force = -qE. E = -dV/dx. So F = q dV/dx. (simplified for uniform field)
+                    // If V_applied is between cathode and anode, then dV/dx is like V_applied / distance.
+                    // Electron (negative charge) moves opposite to E-field.
+                    // If V_applied > 0 (anode positive), electrons attracted to anode. Fx is positive.
+                    // If V_applied < 0 (anode negative), electrons repelled from anode. Fx is negative.
+                    acceleration_x = e_charge * simState.appliedVoltage_V / (m_e * (ANODE_X - CATHODE_X));
+                }
+
+                // If voltage is retarding (V_applied < 0), check if KE is enough to overcome potential.
+                if (simState.appliedVoltage_V < 0) {
+                    const requiredEnergyToReachAnode_J = Math.abs(simState.appliedVoltage_V) * e_charge;
+                    if (electron.ke_J < requiredEnergyToReachAnode_J) {
+                        // Electron is stopped before reaching anode
+                        if (electron.x < ANODE_X) { // Don't let it pass anode if stopped
+                           electron.vx = 0;
+                           electron.x = Math.max(electron.x, CATHODE_X + CATHODE_WIDTH / 2); // Prevent going back into cathode
+                        }
+                    }
+                }
+
+                // Update velocity and position
+                electron.vx += acceleration_x * dt_s;
+                electron.x += electron.vx * dt_s;
+                electron.y += electron.vy * dt_s; // y-velocity usually not affected by x-voltage
+
+                // Check if electron hits anode
+                if (electron.x >= ANODE_X - ANODE_WIDTH / 2 &&
+                    electron.y >= ANODE_Y - ANODE_HEIGHT / 2 &&
+                    electron.y <= ANODE_Y + ANODE_HEIGHT / 2) {
+                    simState.electronCountThisFrame++;
+                    return false; // Remove electron
+                }
+
+                // Remove electrons that go out of bounds (for cleanliness)
+                return electron.x < CANVAS_WIDTH + 20 && electron.x > -20 && electron.y < CANVAS_HEIGHT + 20 && electron.y > -20;
+            });
+
+            // 4. Update Current
+            // A higher intensity and faster frame rate means more electronCountThisFrame
+            // We need to normalize this to a realistic current value.
+            // Let's assume 1 electron / frame corresponds to a certain base current.
+            const BASE_CURRENT_PER_ELECTRON = 1e-12; // A (example base current)
+            simState.current_A = simState.electronCountThisFrame * BASE_CURRENT_PER_ELECTRON / dt_s;
+            updateDisplays(); // Update displays with new current
+            currentVsVoltageChart.data.datasets[0].data[0] = { x: simState.appliedVoltage_V, y: simState.current_A };
+            currentVsVoltageChart.update('none'); // No animation for live update
+
+            currentVsIntensityChart.data.datasets[0].data[0] = { x: simState.intensity, y: simState.current_A };
+            currentVsIntensityChart.update('none');
+
+            drawSimulation();
+            requestAnimationFrame(updateSimulation);
+        }
+
+        function drawSimulation() {
+            ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            // Draw Energy Diagram (simple conceptual)
+            const diagramX = CATHODE_X - 100;
+            const diagramY = 50;
+            const diagramWidth = 80;
+            const diagramHeight = 120;
+
+            ctx.save();
+            ctx.translate(diagramX, diagramY);
+
+            // Draw work function level
+            const workFunctionLevel = diagramHeight * (1 - simState.workFunction_eV / (simState.photonEnergy_eV > simState.workFunction_eV ? simState.photonEnergy_eV + 1 : simState.workFunction_eV + 1));
+            ctx.beginPath();
+            ctx.moveTo(0, diagramHeight);
+            ctx.lineTo(diagramWidth, diagramHeight);
+            ctx.strokeStyle = '#6B7280';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.fillStyle = '#6B7280';
+            ctx.font = '10px Arial';
+            ctx.fillText('Metal', diagramWidth / 2 - 10, diagramHeight + 10);
+            ctx.fillText('E_Fermi', diagramWidth, diagramHeight);
+
+            ctx.beginPath();
+            ctx.moveTo(0, workFunctionLevel);
+            ctx.lineTo(diagramWidth, workFunctionLevel);
+            ctx.strokeStyle = '#3182CE';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.fillStyle = '#3182CE';
+            ctx.fillText('Φ', diagramWidth + 5, workFunctionLevel + 4);
+
+            // Draw incident photon energy
+            const photonEnergyLevel = diagramHeight * (1 - simState.photonEnergy_eV / (simState.photonEnergy_eV > simState.workFunction_eV ? simState.photonEnergy_eV + 1 : simState.workFunction_eV + 1));
+            if (simState.photonEnergy_eV > 0) {
+                ctx.strokeStyle = wavelengthToColor(simState.wavelength_nm);
+                ctx.beginPath();
+                ctx.setLineDash([5, 5]);
+                ctx.moveTo(-20, photonEnergyLevel);
+                ctx.lineTo(diagramWidth, photonEnergyLevel);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.fillStyle = ctx.strokeStyle;
+                ctx.fillText('hf', -30, photonEnergyLevel + 4);
+            }
+
+            // Draw KE_max
+            if (simState.maxElectronKE_eV > 0) {
+                const keLevel = workFunctionLevel - (simState.maxElectronKE_eV / (simState.photonEnergy_eV > simState.workFunction_eV ? simState.photonEnergy_eV + 1 : simState.workFunction_eV + 1)) * diagramHeight;
+                ctx.beginPath();
+                ctx.moveTo(diagramX + diagramWidth / 2, workFunctionLevel);
+                ctx.lineTo(diagramX + diagramWidth / 2, keLevel);
+                ctx.strokeStyle = '#2F855A';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.fillStyle = '#2F855A';
+                ctx.fillText('KE_max', diagramWidth / 2 - 15, keLevel - 5);
+            }
+
+            ctx.restore();
+
+
+            // Draw Cathode
+            ctx.fillStyle = '#94a3b8'; // Gray
+            ctx.fillRect(CATHODE_X - CATHODE_WIDTH / 2, CATHODE_Y - CATHODE_HEIGHT / 2, CATHODE_WIDTH, CATHODE_HEIGHT);
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(CATHODE_X - CATHODE_WIDTH / 2, CATHODE_Y - CATHODE_HEIGHT / 2, CATHODE_WIDTH, CATHODE_HEIGHT);
+
+            // Draw Anode
+            ctx.fillStyle = '#94a3b8'; // Gray
+            ctx.fillRect(ANODE_X - ANODE_WIDTH / 2, CATHODE_Y - ANODE_HEIGHT / 2, ANODE_WIDTH, ANODE_HEIGHT);
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(ANODE_X - ANODE_WIDTH / 2, CATHODE_Y - ANODE_HEIGHT / 2, ANODE_WIDTH, ANODE_HEIGHT);
+
+            // Draw connection wires
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(CATHODE_X, CATHODE_Y + CATHODE_HEIGHT / 2);
+            ctx.lineTo(CATHODE_X, CANVAS_HEIGHT - 30);
+            ctx.lineTo(CANVAS_WIDTH / 2, CANVAS_HEIGHT - 30); // Connect to common ground
+
+            ctx.moveTo(ANODE_X, CATHODE_Y + ANODE_HEIGHT / 2);
+            ctx.lineTo(ANODE_X, CANVAS_HEIGHT - 60);
+            ctx.lineTo(CANVAS_WIDTH / 2 + 50, CANVAS_HEIGHT - 60); // Connect to voltage source
+            ctx.stroke();
+
+            // Draw voltage source / battery indicator (simplified)
+            ctx.beginPath();
+            ctx.moveTo(CANVAS_WIDTH / 2 + 50, CANVAS_HEIGHT - 60);
+            ctx.lineTo(CANVAS_WIDTH / 2 + 70, CANVAS_HEIGHT - 60);
+            ctx.lineTo(CANVAS_WIDTH / 2 + 70, CANVAS_HEIGHT - 50); // Short line
+            ctx.moveTo(CANVAS_WIDTH / 2 + 70, CANVAS_HEIGHT - 70); // Long line
+            ctx.lineTo(CANVAS_WIDTH / 2 + 70, CANVAS_HEIGHT - 60);
+            ctx.lineTo(CANVAS_WIDTH / 2 + 90, CANVAS_HEIGHT - 60);
+            ctx.stroke();
+
+            ctx.fillStyle = '#333';
+            ctx.font = '12px Arial';
+            ctx.fillText('V', CANVAS_WIDTH / 2 + 78, CANVAS_HEIGHT - 45); // Indicate voltmeter
+
+            // Draw Photons
+            simState.photons.forEach(photon => {
+                ctx.beginPath();
+                ctx.arc(photon.x, photon.y, 4, 0, Math.PI * 2);
+                ctx.fillStyle = photon.color;
+                ctx.fill();
+            });
+
+            // Draw Electrons
+            simState.electrons.forEach(electron => {
+                ctx.beginPath();
+                ctx.arc(electron.x, electron.y, 3, 0, Math.PI * 2);
+                ctx.fillStyle = '#2F855A'; // Green for electrons
+                ctx.fill();
+            });
+
+            // Text indicating Cathode/Anode
+            ctx.fillStyle = '#333';
+            ctx.font = '14px Arial';
+            ctx.fillText('Cathode', CATHODE_X - 30, CATHODE_Y - CATHODE_HEIGHT / 2 - 10);
+            ctx.fillText('Anode', ANODE_X - 20, CATHODE_Y - ANODE_HEIGHT / 2 - 10);
+        }
+
+        // Helper for wavelength to color (simple approximation)
+        function wavelengthToColor(nm) {
+            if (nm >= 620 && nm <= 750) return '#FF0000'; // Red
+            if (nm >= 590 && nm < 620) return '#FF9900'; // Orange
+            if (nm >= 570 && nm < 590) return '#FFFF00'; // Yellow
+            if (nm >= 495 && nm < 570) return '#00FF00'; // Green
+            if (nm >= 450 && nm < 495) return '#0000FF'; // Blue
+            if (nm >= 380 && nm < 450) return '#8A2BE2'; // Violet
+            return '#CCC'; // Invisible (UV/IR)
+        }
+
+        function setupCharts() {
+            // Chart.js global defaults
+            Chart.defaults.font.family = 'Segoe UI';
+            Chart.defaults.font.size = 12;
+            Chart.defaults.color = '#4a5568';
+
+            // Current vs Voltage Chart
+            currentVsVoltageChart = new Chart(document.getElementById('currentVsVoltageChart').getContext('2d'), {
+                type: 'line',
+                data: {
+                    datasets: [{
+                        label: 'Photoelectric Current (A)',
+                        data: simState.currentVsVoltageData,
+                        borderColor: '#F6AD55', // Orange
+                        backgroundColor: 'rgba(246, 173, 85, 0.2)',
+                        borderWidth: 2,
+                        pointRadius: 6,
+                        pointBackgroundColor: '#F6AD55',
+                        tension: 0.2,
+                        fill: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: false,
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            title: { display: true, text: 'Applied Voltage (V)' },
+                            min: -5,
+                            max: 5
+                        },
+                        y: {
+                            type: 'linear',
+                            title: { display: true, text: 'Current (A)' },
+                            beginAtZero: true,
+                            // Use scientific notation for y-axis if values are very small
+                            ticks: {
+                                callback: function(value, index, values) {
+                                    return value.toExponential(2);
+                                }
+                            }
+                        }
+                    },
+                    plugins: {
+                        title: { display: true, text: 'Current vs. Voltage' },
+                        legend: { display: false }
+                    }
+                }
+            });
+
+            // Current vs Intensity Chart
+            currentVsIntensityChart = new Chart(document.getElementById('currentVsIntensityChart').getContext('2d'), {
+                type: 'line',
+                data: {
+                    datasets: [{
+                        label: 'Photoelectric Current (A)',
+                        data: simState.currentVsIntensityData,
+                        borderColor: '#63B3ED', // Light blue
+                        backgroundColor: 'rgba(99, 179, 237, 0.2)',
+                        borderWidth: 2,
+                        pointRadius: 6,
+                        pointBackgroundColor: '#63B3ED',
+                        tension: 0.2,
+                        fill: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: false,
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            title: { display: true, text: 'Light Intensity (%)' },
+                            min: 0,
+                            max: 100
+                        },
+                        y: {
+                            type: 'linear',
+                            title: { display: true, text: 'Current (A)' },
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value, index, values) {
+                                    return value.toExponential(2);
+                                }
+                            }
+                        }
+                    },
+                    plugins: {
+                        title: { display: true, text: 'Current vs. Intensity' },
+                        legend: { display: false }
+                    }
+                }
+            });
+
+            // Kinetic Energy vs Frequency Chart
+            keVsFrequencyChart = new Chart(document.getElementById('keVsFrequencyChart').getContext('2d'), {
+                type: 'scatter', // Scatter plot for individual points
+                data: {
+                    datasets: [{
+                        label: 'Max Electron KE (eV)',
+                        data: simState.keVsFrequencyData,
+                        borderColor: '#81E6D9', // Teal
+                        backgroundColor: 'rgba(129, 230, 217, 0.6)',
+                        borderWidth: 2,
+                        pointRadius: 6,
+                        pointBackgroundColor: '#38B2AC', // Darker Teal
+                        tension: 0, // Straight lines
+                        showLine: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: false,
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            title: { display: true, text: 'Frequency (x10^14 Hz)' },
+                            beginAtZero: true
+                        },
+                        y: {
+                            type: 'linear',
+                            title: { display: true, text: 'Max Kinetic Energy (eV)' },
+                            beginAtZero: true
+                        }
+                    },
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Max KE vs. Frequency (Slope = Planck\'s Constant)'
+                        },
+                        legend: { display: false }
+                    }
+                }
+            });
+        }
+
+        function resetSimulation() {
+            simState = {
+                material: 'sodium',
+                workFunction_eV: workFunctions['sodium'],
+                thresholdFrequency_Hz: 0,
+                intensity: 50,
+                wavelength_nm: 550,
+                frequency_Hz: 0,
+                appliedVoltage_V: 0,
+                photonEnergy_eV: 0,
+                maxElectronKE_eV: 0,
+                maxElectronSpeed_mps: 0,
+                photons: [],
+                electrons: [],
+                electronCountThisFrame: 0,
+                current_A: 0,
+                currentVsVoltageData: [],
+                currentVsIntensityData: [],
+                keVsFrequencyData: [],
+            };
+
+            // Reset UI elements
+            materialSelect.value = 'sodium';
+            intensitySlider.value = 50;
+            wavelengthSlider.value = 550;
+            voltageSlider.value = 0;
+
+            // Reset charts
+            currentVsVoltageChart.data.datasets[0].data = [];
+            currentVsIntensityChart.data.datasets[0].data = [];
+            keVsFrequencyChart.data.datasets[0].data = [];
+            currentVsVoltageChart.update();
+            currentVsIntensityChart.update();
+            keVsFrequencyChart.update();
+
+            // Initial update calls
+            updateCalculatedValues();
+            updateDisplays();
+            drawSimulation();
+        }
+
+        // --- Initial Setup ---
+        window.onload = () => {
+            setupCharts();
+            resetSimulation(); // Set initial state and update UI/calculations
+            lastTimestamp = performance.now(); // Initialize lastTimestamp
+            requestAnimationFrame(updateSimulation); // Start animation loop
+        };
+    </script>
+</body>
+</html>

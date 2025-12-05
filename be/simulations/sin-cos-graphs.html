@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mass-Spring System Simulation</title>
+    <!-- Tailwind CSS CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.7.0/dist/chart.min.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+            overflow: hidden; /* Prevent scroll bars due to canvas/flex */
+        }
+        .container {
+            height: 100vh;
+            display: flex;
+        }
+        .simulation-stage {
+            flex: 3; /* Take 3 parts of the space */
+            background-color: #f7fafc; /* light gray background for simulation */
+            position: relative;
+        }
+        .control-panel {
+            flex: 1; /* Take 1 part of the space */
+            background-color: #edf2f7; /* slightly darker gray for controls */
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            overflow-y: auto; /* Allow scrolling for many controls */
+        }
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        .control-group {
+            background-color: #ffffff;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: #2d3748; /* Dark gray for labels */
+        }
+        input[type="range"] {
+            width: 100%;
+            -webkit-appearance: none; /* Remove default styling */
+            appearance: none;
+            height: 8px;
+            background: #cbd5e0; /* light gray track */
+            outline: none;
+            border-radius: 4px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #4299e1; /* Blue thumb */
+            cursor: grab;
+            border: 2px solid #fff;
+            box-shadow: 0 0 2px rgba(0, 0, 0, 0.2);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #4299e1; /* Blue thumb */
+            cursor: grab;
+            border: 2px solid #fff;
+            box-shadow: 0 0 2px rgba(0, 0, 0, 0.2);
+        }
+        input[type="checkbox"] {
+            transform: scale(1.2); /* Make checkbox slightly larger */
+            margin-right: 0.5rem;
+            accent-color: #4299e1; /* Blue accent for checkboxes */
+        }
+        button {
+            background-color: #4299e1; /* Blue button */
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            border: none;
+        }
+        button:hover {
+            background-color: #3182ce; /* Darker blue on hover */
+        }
+        #chartContainer {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 250px; /* Fixed height for the graph */
+            background-color: rgba(255, 255, 255, 0.9);
+            border-top: 1px solid #ccc;
+            padding: 10px;
+            box-sizing: border-box;
+            display: none; /* Hidden by default */
+        }
+        #chartContainer.active {
+            display: block;
+        }
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column;
+            }
+            .simulation-stage {
+                flex: 2; /* Take less vertical space on small screens */
+            }
+            .control-panel {
+                flex: 1; /* Take more vertical space for controls */
+                height: auto; /* Allow content to dictate height */
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 antialiased">
+    <div class="container">
+        <div class="simulation-stage relative" id="simulationStage">
+            <canvas id="simCanvas"></canvas>
+            <div id="chartContainer">
+                <canvas id="physicsChart"></canvas>
+            </div>
+        </div>
+
+        <div class="control-panel">
+            <h2 class="text-xl font-bold text-center text-gray-800 mb-4">Mass-Spring Simulation</h2>
+
+            <div class="control-group">
+                <div class="slider-label">
+                    <span>Mass (m):</span>
+                    <span id="massValue">10 kg</span>
+                </div>
+                <input type="range" id="massSlider" min="1" max="50" value="10" step="1">
+            </div>
+
+            <div class="control-group">
+                <div class="slider-label">
+                    <span>Spring Constant (k):</span>
+                    <span id="kValue">50 N/m</span>
+                </div>
+                <input type="range" id="kSlider" min="10" max="200" value="50" step="5">
+            </div>
+
+            <div class="control-group">
+                <div class="slider-label">
+                    <span>Damping (b):</span>
+                    <span id="bValue">0.5 Ns/m</span>
+                </div>
+                <input type="range" id="bSlider" min="0" max="10" value="0.5" step="0.1">
+            </div>
+
+            <div class="control-group">
+                <div class="slider-label">
+                    <span>Initial Displacement:</span>
+                    <span id="initialDisplacementValue">0.1 m</span>
+                </div>
+                <input type="range" id="initialDisplacementSlider" min="0" max="0.5" value="0.1" step="0.01">
+            </div>
+
+            <div class="control-group flex flex-col gap-2">
+                <label class="flex items-center cursor-pointer">
+                    <input type="checkbox" id="gravityToggle">
+                    <span class="text-gray-700">Enable Gravity (g = 9.81 m/s²)</span>
+                </label>
+                <label class="flex items-center cursor-pointer">
+                    <input type="checkbox" id="showVectorsToggle">
+                    <span class="text-gray-700">Show Velocity/Acceleration Vectors</span>
+                </label>
+                <label class="flex items-center cursor-pointer">
+                    <input type="checkbox" id="showGraphToggle">
+                    <span class="text-gray-700">Show Position/Velocity Graph</span>
+                </label>
+            </div>
+
+            <button id="resetButton" class="mt-4">Reset All</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Simulation State ---
+        let simState = {
+            mass: 10,       // kg
+            k: 50,          // N/m
+            b: 0.5,         // Ns/m (damping coefficient)
+            initialDisplacement: 0.1, // m (initial pull from equilibrium)
+            gravityEnabled: false,
+            showVectors: false,
+            showGraph: false,
+
+            // Physics variables (will be initialized on reset)
+            position: 0,    // Current displacement from equilibrium in meters
+            velocity: 0,    // m/s
+            acceleration: 0, // m/s^2
+            time: 0,        // seconds
+
+            // Visual properties
+            pixelScale: 150, // Pixels per meter
+            anchorY: 50,    // Y position of the spring's fixed top point (pixels)
+            springNaturalLengthMeters: 0.5, // Natural length of spring in meters
+            blockWidth: 80, // pixels
+            blockHeight: 60, // pixels
+
+            // Derived for drawing
+            blockY: 0,      // Center Y position of the block in pixels
+            equilibriumY: 0, // Current calculated equilibrium Y position in pixels (where F_net = 0)
+
+            // Graphing
+            graphData: {
+                time: [],
+                position: [],
+                velocity: [],
+                acceleration: []
+            },
+            maxGraphPoints: 500, // Max points to show on graph
+            graphUpdateTime: 0.05 // How often to add a point to graph (seconds)
+        };
+
+        // --- DOM Elements ---
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        const simulationStage = document.getElementById('simulationStage');
+
+        const massSlider = document.getElementById('massSlider');
+        const kSlider = document.getElementById('kSlider');
+        const bSlider = document.getElementById('bSlider');
+        const initialDisplacementSlider = document.getElementById('initialDisplacementSlider');
+
+        const massValueSpan = document.getElementById('massValue');
+        const kValueSpan = document.getElementById('kValue');
+        const bValueSpan = document.getElementById('bValue');
+        const initialDisplacementValueSpan = document.getElementById('initialDisplacementValue');
+
+        const gravityToggle = document.getElementById('gravityToggle');
+        const showVectorsToggle = document.getElementById('showVectorsToggle');
+        const showGraphToggle = document.getElementById('showGraphToggle');
+        const resetButton = document.getElementById('resetButton');
+
+        const chartContainer = document.getElementById('chartContainer');
+        const physicsChartCanvas = document.getElementById('physicsChart');
+        let physicsChart; // Will hold the Chart.js instance
+
+        // --- Constants ---
+        const G = 9.81; // m/s^2
+
+        // --- Animation Loop ---
+        let lastTime = 0;
+        let animationFrameId;
+
+        function animate(currentTime) {
+            if (!lastTime) lastTime = currentTime;
+            const deltaTime = (currentTime - lastTime) / 1000; // Convert ms to seconds
+            lastTime = currentTime;
+
+            updatePhysics(deltaTime);
+            drawSimulation();
+            updateChart(deltaTime);
+
+            animationFrameId = requestAnimationFrame(animate);
+        }
+
+        function stopAnimation() {
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+                animationFrameId = null;
+            }
+        }
+
+        // --- Physics Logic ---
+        function calculateEquilibrium() {
+            let stretchDueToGravityMeters = 0;
+            if (simState.gravityEnabled) {
+                stretchDueToGravityMeters = (simState.mass * G) / simState.k;
+            }
+            // Equilibrium Y in pixels (center of block)
+            simState.equilibriumY = simState.anchorY + (simState.springNaturalLengthMeters + stretchDueToGravityMeters) * simState.pixelScale + (simState.blockHeight / 2);
+        }
+
+        function resetSimulation() {
+            stopAnimation(); // Stop any existing animation
+
+            // Update state from controls
+            simState.mass = parseFloat(massSlider.value);
+            simState.k = parseFloat(kSlider.value);
+            simState.b = parseFloat(bSlider.value);
+            simState.initialDisplacement = parseFloat(initialDisplacementSlider.value);
+            simState.gravityEnabled = gravityToggle.checked;
+            simState.showVectors = showVectorsToggle.checked;
+            simState.showGraph = showGraphToggle.checked;
+
+            // Recalculate equilibrium based on new mass/k/gravity
+            calculateEquilibrium();
+
+            // Set initial conditions
+            simState.velocity = 0;
+            simState.acceleration = 0;
+            simState.time = 0;
+            // Initial block Y position based on displacement from new equilibrium
+            simState.blockY = simState.equilibriumY + simState.initialDisplacement * simState.pixelScale;
+
+            // Clear graph data
+            simState.graphData.time = [];
+            simState.graphData.position = [];
+            simState.graphData.velocity = [];
+            simState.graphData.acceleration = [];
+            if (physicsChart) {
+                physicsChart.data.labels = [];
+                physicsChart.data.datasets[0].data = [];
+                physicsChart.data.datasets[1].data = [];
+                physicsChart.data.datasets[2].data = [];
+                physicsChart.update();
+            }
+
+            // Start animation
+            lastTime = 0; // Reset lastTime for accurate dt on first frame
+            if (!animationFrameId) { // Only start if not already running
+                animationFrameId = requestAnimationFrame(animate);
+            }
+            drawSimulation(); // Initial draw
+        }
+
+        function updatePhysics(dt) {
+            simState.time += dt;
+
+            // Current spring length and displacement from natural length
+            const currentSpringLengthMeters = (simState.blockY - simState.anchorY - simState.blockHeight / 2) / simState.pixelScale;
+            const springDisplacementFromNatural = currentSpringLengthMeters - simState.springNaturalLengthMeters;
+
+            // Forces
+            const F_spring = -simState.k * springDisplacementFromNatural; // N
+            const F_damping = -simState.b * simState.velocity;           // N
+            const F_gravity = simState.gravityEnabled ? (simState.mass * G) : 0; // N
+
+            const F_net = F_spring + F_damping + F_gravity; // Total force in Newtons
+
+            simState.acceleration = F_net / simState.mass; // m/s^2
+
+            // Integration (Euler method)
+            simState.velocity += simState.acceleration * dt; // m/s
+            simState.blockY += simState.velocity * dt * simState.pixelScale; // pixels
+
+            // Clamp block position to prevent going above anchor or too far down (visual bounds only)
+            const minYVisual = simState.anchorY + (simState.springNaturalLengthMeters * simState.pixelScale) - (0.1 * simState.pixelScale) + (simState.blockHeight / 2);
+            const maxYVisual = canvas.height - simState.blockHeight / 2 - 10; // 10px from bottom
+
+            if (simState.blockY < minYVisual && simState.velocity < 0) {
+                 // Not strictly physical, but prevents block from flying off too high visually
+                // simState.blockY = minYVisual;
+                // simState.velocity = 0;
+            }
+            if (simState.blockY > maxYVisual && simState.velocity > 0) {
+                // simState.blockY = maxYVisual;
+                // simState.velocity = 0;
+            }
+        }
+
+        // --- Drawing Logic ---
+        function drawSimulation() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height); // Clear canvas
+
+            const centerX = canvas.width / 2;
+
+            // Draw anchor
+            ctx.fillStyle = '#607d8b'; // Blue-grey
+            ctx.fillRect(centerX - 40, simState.anchorY - 5, 80, 10); // Anchor bar
+            ctx.beginPath();
+            ctx.arc(centerX, simState.anchorY, 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Draw spring
+            const numCoils = 15;
+            const springWidth = 20;
+            const springTop = simState.anchorY + 5; // Start drawing below anchor bar
+            const springBottom = simState.blockY - simState.blockHeight / 2; // End at top of block
+
+            ctx.strokeStyle = '#4a5568'; // Dark gray
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(centerX, springTop);
+
+            if (springBottom - springTop > 20) { // Ensure enough space for coils
+                const coilHeight = (springBottom - springTop) / numCoils;
+                for (let i = 0; i < numCoils; i++) {
+                    ctx.lineTo(centerX + (i % 2 === 0 ? springWidth : -springWidth), springTop + (i + 0.5) * coilHeight);
+                }
+            }
+            ctx.lineTo(centerX, springBottom);
+            ctx.stroke();
+
+            // Draw mass block
+            ctx.fillStyle = '#4299e1'; // Blue
+            ctx.strokeStyle = '#2b6cb0'; // Darker blue border
+            ctx.lineWidth = 2;
+            const blockX = centerX - simState.blockWidth / 2;
+            const blockY = simState.blockY - simState.blockHeight / 2; // Top-left corner
+            ctx.fillRect(blockX, blockY, simState.blockWidth, simState.blockHeight);
+            ctx.strokeRect(blockX, blockY, simState.blockWidth, simState.blockHeight);
+
+            // Draw vectors if enabled
+            if (simState.showVectors) {
+                drawVector(centerX, simState.blockY, simState.velocity, 'Velocity', '#48bb78'); // Green
+                drawVector(centerX, simState.blockY + (simState.velocity > 0 ? 40 : -40), simState.acceleration, 'Accel', '#e53e3e'); // Red
+            }
+
+            // Display current values (optional, can also be on controls)
+            ctx.fillStyle = '#2d3748';
+            ctx.font = '14px Arial';
+            ctx.textAlign = 'left';
+            ctx.fillText(`Time: ${simState.time.toFixed(2)} s`, 10, canvas.height - 70);
+            const displacementFromEquilibriumMeters = (simState.blockY - simState.equilibriumY) / simState.pixelScale;
+            ctx.fillText(`Displacement: ${displacementFromEquilibriumMeters.toFixed(3)} m`, 10, canvas.height - 50);
+            ctx.fillText(`Velocity: ${simState.velocity.toFixed(3)} m/s`, 10, canvas.height - 30);
+        }
+
+        function drawVector(x, y, value, label, color) {
+            if (Math.abs(value) < 0.005) return; // Don't draw tiny vectors
+
+            const arrowLength = Math.min(Math.abs(value) * 30, 80); // Scale arrow length, max 80px
+            const arrowDir = value > 0 ? 1 : -1;
+            const startY = y;
+            const endY = y + arrowLength * arrowDir;
+
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(x, startY);
+            ctx.lineTo(x, endY);
+            ctx.stroke();
+
+            // Arrow head
+            ctx.beginPath();
+            ctx.moveTo(x, endY);
+            ctx.lineTo(x - 6, endY - 10 * arrowDir);
+            ctx.lineTo(x + 6, endY - 10 * arrowDir);
+            ctx.closePath();
+            ctx.fillStyle = color;
+            ctx.fill();
+
+            // Label
+            ctx.fillStyle = color;
+            ctx.font = '12px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText(`${label}: ${value.toFixed(2)}`, x, endY + (arrowDir * 15));
+        }
+
+        // --- Chart.js Logic ---
+        function initChart() {
+            physicsChart = new Chart(physicsChartCanvas, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [
+                        {
+                            label: 'Displacement (m)',
+                            borderColor: '#4299e1', // Blue
+                            backgroundColor: 'rgba(66, 153, 225, 0.2)',
+                            data: [],
+                            fill: false,
+                            tension: 0.1
+                        },
+                        {
+                            label: 'Velocity (m/s)',
+                            borderColor: '#48bb78', // Green
+                            backgroundColor: 'rgba(72, 187, 120, 0.2)',
+                            data: [],
+                            fill: false,
+                            tension: 0.1
+                        },
+                        {
+                            label: 'Acceleration (m/s²)',
+                            borderColor: '#e53e3e', // Red
+                            backgroundColor: 'rgba(229, 62, 62, 0.2)',
+                            data: [],
+                            fill: false,
+                            tension: 0.1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: {
+                        duration: 0 // Disable animations on update for real-time feel
+                    },
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            title: {
+                                display: true,
+                                text: 'Time (s)'
+                            },
+                            ticks: {
+                                callback: function(value) {
+                                    return value.toFixed(1); // Format X-axis ticks
+                                }
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'Value'
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        title: {
+                            display: true,
+                            text: 'Physics Quantities Over Time'
+                        }
+                    }
+                }
+            });
+        }
+
+        let graphLastUpdateTime = 0;
+        function updateChart(dt) {
+            graphLastUpdateTime += dt;
+            if (simState.showGraph && graphLastUpdateTime >= simState.graphUpdateTime) {
+                const displacementFromEquilibriumMeters = (simState.blockY - simState.equilibriumY) / simState.pixelScale;
+
+                simState.graphData.time.push(simState.time); // Store actual time, let chart format
+                simState.graphData.position.push(displacementFromEquilibriumMeters);
+                simState.graphData.velocity.push(simState.velocity);
+                simState.graphData.acceleration.push(simState.acceleration);
+
+                // Keep data array size limited
+                if (simState.graphData.time.length > simState.maxGraphPoints) {
+                    simState.graphData.time.shift();
+                    simState.graphData.position.shift();
+                    simState.graphData.velocity.shift();
+                    simState.graphData.acceleration.shift();
+                }
+
+                physicsChart.data.labels = simState.graphData.time; // Labels are x-axis values in Chart.js for linear scales
+                physicsChart.data.datasets[0].data = simState.graphData.position;
+                physicsChart.data.datasets[1].data = simState.graphData.velocity;
+                physicsChart.data.datasets[2].data = simState.graphData.acceleration;
+                physicsChart.update('none'); // 'none' disables animation
+                graphLastUpdateTime = 0;
+            } else if (!simState.showGraph && physicsChart) {
+                // If graph is hidden, ensure it's not trying to update
+                graphLastUpdateTime = 0;
+            }
+        }
+
+
+        // --- Event Listeners ---
+        function setupEventListeners() {
+            massSlider.addEventListener('input', () => {
+                massValueSpan.textContent = `${massSlider.value} kg`;
+                resetSimulation();
+            });
+            kSlider.addEventListener('input', () => {
+                kValueSpan.textContent = `${kSlider.value} N/m`;
+                resetSimulation();
+            });
+            bSlider.addEventListener('input', () => {
+                bValueSpan.textContent = `${parseFloat(bSlider.value).toFixed(1)} Ns/m`;
+                resetSimulation();
+            });
+            initialDisplacementSlider.addEventListener('input', () => {
+                initialDisplacementValueSpan.textContent = `${parseFloat(initialDisplacementSlider.value).toFixed(2)} m`;
+                resetSimulation();
+            });
+
+            gravityToggle.addEventListener('change', resetSimulation);
+            showVectorsToggle.addEventListener('change', () => {
+                simState.showVectors = showVectorsToggle.checked;
+                drawSimulation(); // Redraw immediately to reflect change
+            });
+            showGraphToggle.addEventListener('change', () => {
+                simState.showGraph = showGraphToggle.checked;
+                chartContainer.classList.toggle('active', simState.showGraph);
+                if (simState.showGraph) {
+                    // Reset graph data when shown
+                    simState.graphData.time = [];
+                    simState.graphData.position = [];
+                    simState.graphData.velocity = [];
+                    simState.graphData.acceleration = [];
+                    if (physicsChart) {
+                        physicsChart.data.labels = [];
+                        physicsChart.data.datasets[0].data = [];
+                        physicsChart.data.datasets[1].data = [];
+                        physicsChart.data.datasets[2].data = [];
+                        physicsChart.update();
+                    }
+                }
+            });
+
+            resetButton.addEventListener('click', resetSimulation);
+
+            // Draggable block for initial displacement
+            let isDragging = false;
+            let dragOffset = 0;
+
+            canvas.addEventListener('mousedown', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const mouseX = e.clientX - rect.left;
+                const mouseY = e.clientY - rect.top;
+
+                const blockX = canvas.width / 2 - simState.blockWidth / 2;
+                const blockY = simState.blockY - simState.blockHeight / 2;
+
+                if (mouseX > blockX && mouseX < blockX + simState.blockWidth &&
+                    mouseY > blockY && mouseY < blockY + simState.blockHeight) {
+                    isDragging = true;
+                    stopAnimation(); // Stop physics while dragging
+                    dragOffset = mouseY - simState.blockY; // Offset from mouse to block center
+                    canvas.style.cursor = 'grabbing';
+                }
+            });
+
+            canvas.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                const rect = canvas.getBoundingClientRect();
+                const mouseY = e.clientY - rect.top;
+                simState.blockY = mouseY - dragOffset;
+
+                // Clamp to reasonable bounds
+                const minDragY = simState.anchorY + (simState.springNaturalLengthMeters * simState.pixelScale) - (0.6 * simState.pixelScale) + (simState.blockHeight / 2); // Allow some compression
+                const maxDragY = canvas.height - simState.blockHeight / 2 - (0.05 * simState.pixelScale); // Don't drag off screen
+                simState.blockY = Math.max(minDragY, Math.min(maxDragY, simState.blockY));
+
+                drawSimulation();
+            });
+
+            canvas.addEventListener('mouseup', () => {
+                if (isDragging) {
+                    isDragging = false;
+                    canvas.style.cursor = 'grab';
+
+                    // Update initial displacement based on where it was released
+                    const currentDisplacement = (simState.blockY - simState.equilibriumY) / simState.pixelScale;
+                    // Clamp to slider's range for initial displacement
+                    const clampedDisplacement = Math.max(
+                        parseFloat(initialDisplacementSlider.min),
+                        Math.min(parseFloat(initialDisplacementSlider.max), currentDisplacement)
+                    );
+                    initialDisplacementSlider.value = clampedDisplacement.toFixed(2);
+                    initialDisplacementValueSpan.textContent = `${clampedDisplacement.toFixed(2)} m`;
+                    
+                    // Reset with new initial displacement and zero velocity
+                    resetSimulation();
+                }
+            });
+            canvas.addEventListener('mouseleave', () => { // If mouse leaves canvas while dragging
+                if (isDragging) {
+                    canvas.dispatchEvent(new Event('mouseup')); // Simulate a mouseup
+                }
+            });
+            canvas.style.cursor = 'grab'; // Default cursor for draggable area
+        }
+
+
+        // --- Initialization ---
+        function init() {
+            // Set canvas size dynamically
+            canvas.width = simulationStage.clientWidth;
+            canvas.height = simulationStage.clientHeight;
+
+            // Initialize Chart.js
+            initChart();
+
+            // Setup all event listeners
+            setupEventListeners();
+
+            // Perform initial setup and start simulation
+            resetSimulation();
+
+            // Resize observer for responsive canvas
+            const resizeObserver = new ResizeObserver(entries => {
+                for (let entry of entries) {
+                    if (entry.target === simulationStage) {
+                        canvas.width = entry.contentRect.width;
+                        canvas.height = entry.contentRect.height;
+                        drawSimulation(); // Redraw on resize
+                    }
+                }
+            });
+            resizeObserver.observe(simulationStage);
+        }
+
+        // Run initialization when the DOM is fully loaded
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>

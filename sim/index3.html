@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Physics Simulation: The Simple Pendulum</title>
+    <style>
+      :root {
+        --bg-color: #1e1e1e;
+        --panel-color: #2c2c2c;
+        --text-color: #e0e0e0;
+        --accent: #4caf50;
+        --danger: #f44336;
+        --energy-k: #2196f3;
+        --energy-u: #ff9800;
+        --energy-t: #f44336;
+      }
+
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        background-color: var(--bg-color);
+        color: var(--text-color);
+        margin: 0;
+        display: flex;
+        height: 100vh;
+        overflow: hidden;
+      }
+
+      /* Layout */
+      .container {
+        display: flex;
+        width: 100%;
+        height: 100%;
+      }
+
+      .canvas-area {
+        flex-grow: 1;
+        position: relative;
+        background: radial-gradient(circle at center, #2a2a2a 0%, #1a1a1a 100%);
+        cursor: crosshair;
+      }
+
+      .controls {
+        width: 320px;
+        background-color: var(--panel-color);
+        padding: 20px;
+        overflow-y: auto;
+        box-shadow: -2px 0 10px rgba(0, 0, 0, 0.5);
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+      }
+
+      /* UI Elements */
+      h2,
+      h3 {
+        margin: 0 0 10px 0;
+        font-weight: 500;
+      }
+
+      .control-group {
+        background: rgba(0, 0, 0, 0.2);
+        padding: 10px;
+        border-radius: 6px;
+      }
+
+      label {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.9em;
+        margin-bottom: 5px;
+      }
+
+      input[type="range"] {
+        width: 100%;
+        cursor: pointer;
+      }
+
+      button {
+        background-color: var(--accent);
+        color: white;
+        border: none;
+        padding: 8px 12px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-weight: bold;
+        transition: background 0.2s;
+      }
+      button:hover {
+        background-color: #45a049;
+      }
+      button.secondary {
+        background-color: #555;
+      }
+      button.reset {
+        background-color: var(--danger);
+      }
+
+      .preset-buttons {
+        display: flex;
+        gap: 5px;
+        margin-top: 5px;
+      }
+      .preset-buttons button {
+        flex: 1;
+        font-size: 0.8em;
+        padding: 4px;
+      }
+
+      .readout {
+        font-family: "Courier New", monospace;
+        font-size: 0.9em;
+        color: #aaa;
+      }
+
+      .checkbox-group {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .checkbox-item {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 0.85em;
+      }
+
+      /* Overlay UI on Canvas */
+      #stopwatch {
+        position: absolute;
+        top: 20px;
+        right: 20px;
+        background: rgba(0, 0, 0, 0.7);
+        padding: 10px;
+        border-radius: 5px;
+        font-family: "Courier New", monospace;
+        font-size: 1.5em;
+        border: 1px solid #555;
+        display: none; /* Toggled via JS */
+      }
+
+      .legend {
+        display: flex;
+        gap: 10px;
+        font-size: 0.8em;
+        margin-top: 5px;
+      }
+      .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        display: inline-block;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="canvas-area" id="canvasContainer">
+        <canvas id="simCanvas"></canvas>
+        <div id="stopwatch">00:00.00</div>
+      </div>
+
+      <div class="controls">
+        <h2>Pendulum Lab</h2>
+
+        <!-- Physics Parameters -->
+        <div class="control-group">
+          <h3>Parameters</h3>
+
+          <label>Length (L): <span id="val-L">1.00 m</span></label>
+          <input
+            type="range"
+            id="input-L"
+            min="0.1"
+            max="5.0"
+            step="0.1"
+            value="1.0"
+          />
+
+          <label>Mass (m): <span id="val-m">1.00 kg</span></label>
+          <input
+            type="range"
+            id="input-m"
+            min="0.1"
+            max="10.0"
+            step="0.1"
+            value="1.0"
+          />
+
+          <label>Gravity (g): <span id="val-g">9.80 m/s²</span></label>
+          <input
+            type="range"
+            id="input-g"
+            min="0"
+            max="25"
+            step="0.1"
+            value="9.8"
+          />
+          <div class="preset-buttons">
+            <button class="secondary" onclick="setGravity(1.6)">Moon</button>
+            <button class="secondary" onclick="setGravity(9.8)">Earth</button>
+            <button class="secondary" onclick="setGravity(24.8)">Jup</button>
+          </div>
+
+          <label style="margin-top: 10px"
+            >Damping: <span id="val-d">0.00</span></label
+          >
+          <input
+            type="range"
+            id="input-d"
+            min="0"
+            max="2.0"
+            step="0.01"
+            value="0.0"
+          />
+        </div>
+
+        <!-- Simulation Control -->
+        <div class="control-group">
+          <h3>Controls</h3>
+          <div style="display: flex; gap: 10px; margin-bottom: 10px">
+            <button onclick="togglePlay()" id="btn-play">Pause</button>
+            <button class="reset" onclick="resetSim()">Reset</button>
+          </div>
+          <label>Set Angle: <span id="val-theta">30°</span></label>
+          <input
+            type="range"
+            id="input-theta"
+            min="-179"
+            max="179"
+            step="1"
+            value="30"
+          />
+        </div>
+
+        <!-- Tools & Visuals -->
+        <div class="control-group">
+          <h3>Tools & Visuals</h3>
+          <div class="checkbox-group">
+            <div class="checkbox-item">
+              <input type="checkbox" id="chk-trace" /> Trace Path
+            </div>
+            <div class="checkbox-item">
+              <input type="checkbox" id="chk-vectors" checked /> Vectors
+            </div>
+            <div class="checkbox-item">
+              <input type="checkbox" id="chk-ruler" /> Ruler
+            </div>
+            <div class="checkbox-item">
+              <input type="checkbox" id="chk-protractor" /> Protractor
+            </div>
+            <div class="checkbox-item">
+              <input
+                type="checkbox"
+                id="chk-stopwatch"
+                onchange="toggleStopwatchUI()"
+              />
+              Stopwatch
+            </div>
+          </div>
+        </div>
+
+        <!-- Readouts -->
+        <div class="control-group">
+          <h3>Data</h3>
+          <div class="readout">
+            Period (T): <span id="out-period">--</span> s
+          </div>
+          <div class="readout">Freq (f): <span id="out-freq">--</span> Hz</div>
+          <div class="readout">
+            Vel (ω): <span id="out-omega">0.00</span> rad/s
+          </div>
+
+          <h4 style="margin: 10px 0 5px 0; font-size: 0.9em">
+            Energy Distribution
+          </h4>
+          <canvas
+            id="energyChart"
+            width="280"
+            height="40"
+            style="background: #000; border-radius: 4px"
+          ></canvas>
+          <div class="legend">
+            <span
+              ><span class="dot" style="background: var(--energy-k)"></span>
+              KE</span
+            >
+            <span
+              ><span class="dot" style="background: var(--energy-u)"></span>
+              PE</span
+            >
+            <span
+              ><span class="dot" style="background: var(--energy-t)"></span>
+              Thermal</span
+            >
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      /**
+       * 1. CONFIGURATION & STATE
+       */
+      const canvas = document.getElementById("simCanvas");
+      const ctx = canvas.getContext("2d");
+      const energyCanvas = document.getElementById("energyChart");
+      const eCtx = energyCanvas.getContext("2d");
+
+      // Simulation State
+      const state = {
+        L: 1.0, // Length (m)
+        m: 1.0, // Mass (kg)
+        g: 9.8, // Gravity (m/s^2)
+        damping: 0.0, // Damping coefficient
+        theta: 30 * (Math.PI / 180), // Angle (radians)
+        omega: 0, // Angular velocity (rad/s)
+        alpha: 0, // Angular acceleration (rad/s^2)
+
+        // Energies
+        KE: 0,
+        PE: 0,
+        Thermal: 0,
+        TotalInit: 0, // Initial total energy for reference
+
+        // System
+        running: true,
+        time: 0,
+        dt: 0.016, // Time step (approx 60fps)
+        pixelsPerMeter: 150, // Visual scale
+        pivotX: 0,
+        pivotY: 0,
+        tracePath: [],
+      };
+
+      // Interaction State
+      let isDragging = false;
+      let stopwatchTime = 0;
+      let stopwatchRunning = false;
+
+      /**
+       * 2. INITIALIZATION & RESIZE
+       */
+      function init() {
+        resize();
+        resetSim();
+        loop();
+      }
+
+      function resize() {
+        canvas.width = document.getElementById("canvasContainer").clientWidth;
+        canvas.height = document.getElementById("canvasContainer").clientHeight;
+        state.pivotX = canvas.width / 2;
+        state.pivotY = 100; // Pivot distance from top
+      }
+
+      window.addEventListener("resize", resize);
+
+      /**
+       * 3. PHYSICS ENGINE
+       */
+      function updatePhysics() {
+        if (!state.running || isDragging) return;
+
+        // 1. Compute Torque: τ = -m * g * L * sin(θ) - (damping * ω)
+        // Note: To match spec α formula, we calculate α directly.
+        // α = (-g/L) * sin(θ) - (damping / (m*L^2)) * ω
+
+        // Avoid divide by zero if mass is tiny (though inputs limit to 0.1)
+        let mass = state.m < 0.001 ? 0.001 : state.m;
+        let len = state.L < 0.01 ? 0.01 : state.L;
+
+        // Calculate Angular Acceleration
+        let gravityTerm = -(state.g / len) * Math.sin(state.theta);
+        let dampingTerm = -(state.damping / (mass * len * len)) * state.omega;
+
+        state.alpha = gravityTerm + dampingTerm;
+
+        // Integration (Semi-Implicit Euler for better stability)
+        state.omega += state.alpha * state.dt;
+        state.theta += state.omega * state.dt;
+
+        // Wrap angle visual range (-PI to PI) for calculation stability if needed,
+        // though for a pendulum we usually allow wind-up or limit logic.
+        // Spec says: Constraint: θ wraps at ±180° for continuous rotation visual
+        if (state.theta > Math.PI) state.theta -= 2 * Math.PI;
+        if (state.theta < -Math.PI) state.theta += 2 * Math.PI;
+
+        // Update Energies
+        // PE = m * g * L * (1 - cos(θ))
+        // KE = 0.5 * m * (ω * L)²
+        state.PE = mass * state.g * len * (1 - Math.cos(state.theta));
+        state.KE = 0.5 * mass * Math.pow(state.omega * len, 2);
+
+        // Thermal Energy Accumulation: Work done by friction
+        // Power_damping = torque_damping * ω = (damping * ω) * ω = damping * ω²
+        // E_thermal += Power * dt
+        let powerLoss = Math.abs(state.damping * Math.pow(state.omega, 2)); // Use absolute damping power
+        state.Thermal += powerLoss * state.dt;
+
+        // Update Trace
+        if (document.getElementById("chk-trace").checked) {
+          if (state.tracePath.length > 200) state.tracePath.shift();
+          let bobPos = getBobPosition();
+          state.tracePath.push(bobPos);
+        } else {
+          state.tracePath = [];
+        }
+
+        state.time += state.dt;
+
+        // Stopwatch Update
+        if (stopwatchRunning) {
+          stopwatchTime += state.dt;
+          updateStopwatchDisplay();
+        }
+      }
+
+      function getBobPosition() {
+        return {
+          x:
+            state.pivotX +
+            state.L * state.pixelsPerMeter * Math.sin(state.theta),
+          y:
+            state.pivotY +
+            state.L * state.pixelsPerMeter * Math.cos(state.theta),
+        };
+      }
+
+      /**
+       * 4. RENDERING
+       */
+      function draw() {
+        // Clear
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const bobPos = getBobPosition();
+
+        // 1. Trace Path
+        if (state.tracePath.length > 1) {
+          ctx.beginPath();
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.3)";
+          ctx.lineWidth = 2;
+          ctx.moveTo(state.tracePath[0].x, state.tracePath[0].y);
+          for (let p of state.tracePath) ctx.lineTo(p.x, p.y);
+          ctx.stroke();
+        }
+
+        // 2. Tools Overlays (Behind pendulum)
+        if (document.getElementById("chk-protractor").checked) drawProtractor();
+        if (document.getElementById("chk-ruler").checked) drawRuler();
+
+        // 3. String
+        ctx.beginPath();
+        ctx.strokeStyle = "#aaa";
+        ctx.lineWidth = 2;
+        ctx.moveTo(state.pivotX, state.pivotY);
+        ctx.lineTo(bobPos.x, bobPos.y);
+        ctx.stroke();
+
+        // 4. Bob
+        let bobRadius = 15 + state.m * 2; // Visual size based on mass
+        let gradient = ctx.createRadialGradient(
+          bobPos.x - 5,
+          bobPos.y - 5,
+          2,
+          bobPos.x,
+          bobPos.y,
+          bobRadius
+        );
+        gradient.addColorStop(0, "#666");
+        gradient.addColorStop(1, "#222");
+
+        ctx.beginPath();
+        ctx.arc(bobPos.x, bobPos.y, bobRadius, 0, Math.PI * 2);
+        ctx.fillStyle = gradient;
+        ctx.fill();
+
+        // Highlight if dragging
+        if (isDragging) {
+          ctx.strokeStyle = "#4caf50";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        // 5. Pivot Point
+        ctx.beginPath();
+        ctx.arc(state.pivotX, state.pivotY, 5, 0, Math.PI * 2);
+        ctx.fillStyle = "#eee";
+        ctx.fill();
+
+        // 6. Vectors
+        if (document.getElementById("chk-vectors").checked) drawVectors(bobPos);
+      }
+
+      function drawVectors(pos) {
+        const scale = 40; // Scale factor for vector drawing
+
+        // Velocity Vector (Green, Tangential)
+        // Direction: Perpendicular to string. θ + 90deg (PI/2)
+        let vMag = state.omega * state.L;
+        let vAngle = state.theta + Math.PI / 2;
+        drawArrow(pos.x, pos.y, vMag * scale, vAngle, "#4caf50", 2);
+
+        // Gravity/Restoring Force Component (Red, Tangential)
+        // F_restoring = -mg sin(θ).
+        // We visualize acceleration or force. Let's do tangential acceleration.
+        // a_t = -g sin(θ)
+        let a_t = -state.g * Math.sin(state.theta);
+        // Draw in direction of motion (tangent)
+        drawArrow(pos.x, pos.y, a_t * scale * 0.5, vAngle, "#f44336", 2);
+
+        // Centripetal Acceleration (Yellow, Radial inward)
+        // a_c = ω²L
+        let a_c = Math.pow(state.omega, 2) * state.L;
+        // Direction: Towards pivot (Angle: θ + PI)
+        drawArrow(
+          pos.x,
+          pos.y,
+          a_c * scale * 0.5,
+          state.theta + Math.PI,
+          "#ffeb3b",
+          2
+        );
+      }
+
+      function drawArrow(x, y, mag, angle, color, width) {
+        if (Math.abs(mag) < 1) return; // Don't draw tiny vectors
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        ctx.beginPath();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+
+        // Flip if magnitude is negative
+        if (mag < 0) {
+          ctx.rotate(Math.PI);
+          mag = -mag;
+        }
+
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, mag);
+
+        // Arrowhead
+        ctx.moveTo(0, mag);
+        ctx.lineTo(-4, mag - 6);
+        ctx.moveTo(0, mag);
+        ctx.lineTo(4, mag - 6);
+
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawProtractor() {
+        ctx.save();
+        ctx.translate(state.pivotX, state.pivotY);
+        ctx.beginPath();
+        ctx.arc(0, 0, 80, 0, Math.PI, false); // Half circle
+        ctx.strokeStyle = "rgba(255,255,255,0.3)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.font = "10px Arial";
+        ctx.fillStyle = "rgba(255,255,255,0.5)";
+        ctx.textAlign = "center";
+
+        for (let i = -90; i <= 90; i += 15) {
+          let rad = ((i + 90) * Math.PI) / 180;
+          let x1 = 70 * Math.cos(rad);
+          let y1 = 70 * Math.sin(rad);
+          let x2 = 80 * Math.cos(rad);
+          let y2 = 80 * Math.sin(rad);
+
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+
+          // Labels for 0, 30, 60, 90 (mapped to pendulum angles)
+          // Physics 0 is down. Canvas 0 is right.
+          // Canvas angles: 0 is right, 90 is down.
+          // Protractor visual: usually 90 is down.
+          if (i % 30 === 0) {
+            let labelRad = (i - 90) * (Math.PI / 180); // Rotate to align 0 at bottom
+            let lx = 95 * Math.sin(labelRad);
+            let ly = 95 * Math.cos(labelRad);
+            ctx.fillText(Math.abs(i) + "°", lx, ly);
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawRuler() {
+        // Vertical ruler on the left side of the string trace area
+        let startX = state.pivotX - 150;
+        let startY = state.pivotY;
+
+        ctx.save();
+        ctx.fillStyle = "rgba(255,255,255,0.5)";
+        ctx.fillRect(startX, startY, 10, state.L * state.pixelsPerMeter + 50);
+
+        ctx.fillStyle = "#000";
+        ctx.font = "10px monospace";
+
+        let heightPx = state.L * state.pixelsPerMeter;
+
+        // Mark origin
+        ctx.fillText("0m", startX - 20, startY + 4);
+
+        // Mark length
+        ctx.beginPath();
+        ctx.moveTo(startX, startY + heightPx);
+        ctx.lineTo(startX + 10, startY + heightPx);
+        ctx.stroke();
+
+        ctx.fillStyle = "rgba(255,255,255,0.8)";
+        ctx.fillText(
+          state.L.toFixed(2) + "m",
+          startX - 35,
+          startY + heightPx + 4
+        );
+
+        ctx.restore();
+      }
+
+      function drawEnergyChart() {
+        // Clear
+        eCtx.fillStyle = "#000";
+        eCtx.fillRect(0, 0, energyCanvas.width, energyCanvas.height);
+
+        // Calculate Percentages
+        // Denominator is either Total Initial Energy (if conserved) or Current Total (if damping creates drift, though physics says Total = K+U+Thermal should be constant)
+        // Let's use current sum to show conservation.
+        let total = state.KE + state.PE + state.Thermal;
+        if (total < 0.0001) total = 1; // Prevent div/0
+
+        let w = energyCanvas.width;
+        let h = energyCanvas.height;
+
+        let kW = (state.KE / total) * w;
+        let uW = (state.PE / total) * w;
+        let tW = (state.Thermal / total) * w;
+
+        // Draw Bars
+        eCtx.fillStyle = "#2196f3"; // Blue KE
+        eCtx.fillRect(0, 0, kW, h);
+
+        eCtx.fillStyle = "#ff9800"; // Orange PE
+        eCtx.fillRect(kW, 0, uW, h);
+
+        eCtx.fillStyle = "#f44336"; // Red Thermal
+        eCtx.fillRect(kW + uW, 0, tW, h);
+      }
+
+      function updateReadouts() {
+        // Period (Small Angle Approx): T = 2π√(L/g)
+        let T = 2 * Math.PI * Math.sqrt(state.L / state.g);
+        document.getElementById("out-period").innerText =
+          state.g > 0 ? T.toFixed(2) : "∞";
+        document.getElementById("out-freq").innerText =
+          state.g > 0 ? (1 / T).toFixed(2) : "0";
+        document.getElementById("out-omega").innerText = state.omega.toFixed(2);
+
+        // Update Input Labels
+        document.getElementById("val-L").innerText = state.L.toFixed(2) + " m";
+        document.getElementById("val-m").innerText = state.m.toFixed(2) + " kg";
+        document.getElementById("val-g").innerText =
+          state.g.toFixed(2) + " m/s²";
+        document.getElementById("val-d").innerText = state.damping.toFixed(2);
+
+        // Only update angle label if not dragging (to avoid jittering UI)
+        if (!isDragging) {
+          let deg = Math.round((state.theta * 180) / Math.PI);
+          document.getElementById("val-theta").innerText = deg + "°";
+          document.getElementById("input-theta").value = deg;
+        }
+      }
+
+      /**
+       * 5. MAIN LOOP
+       */
+      function loop() {
+        updatePhysics();
+        draw();
+        drawEnergyChart();
+        updateReadouts();
+        requestAnimationFrame(loop);
+      }
+
+      /**
+       * 6. USER INTERACTION HANDLERS
+       */
+
+      // Sliders
+      document.getElementById("input-L").addEventListener("input", (e) => {
+        state.L = parseFloat(e.target.value);
+        resetEnergy();
+      });
+      document.getElementById("input-m").addEventListener("input", (e) => {
+        state.m = parseFloat(e.target.value);
+        resetEnergy();
+      });
+      document.getElementById("input-g").addEventListener("input", (e) => {
+        state.g = parseFloat(e.target.value);
+      });
+      document.getElementById("input-d").addEventListener("input", (e) => {
+        state.damping = parseFloat(e.target.value);
+      });
+      document.getElementById("input-theta").addEventListener("input", (e) => {
+        state.theta = parseFloat(e.target.value) * (Math.PI / 180);
+        state.omega = 0;
+        state.Thermal = 0;
+        state.tracePath = [];
+        if (state.running) togglePlay(); // Pause when manually setting
+        draw(); // Force redraw
+      });
+
+      // Buttons
+      function togglePlay() {
+        state.running = !state.running;
+        document.getElementById("btn-play").innerText = state.running
+          ? "Pause"
+          : "Start";
+      }
+
+      function resetSim() {
+        state.omega = 0;
+        state.alpha = 0;
+        state.Thermal = 0;
+        state.tracePath = [];
+
+        // Reset to slider values
+        state.theta =
+          parseFloat(document.getElementById("input-theta").value) *
+          (Math.PI / 180);
+        state.L = parseFloat(document.getElementById("input-L").value);
+        state.m = parseFloat(document.getElementById("input-m").value);
+
+        if (!state.running) {
+          state.running = true;
+          document.getElementById("btn-play").innerText = "Pause";
+        }
+
+        // Stopwatch
+        stopwatchTime = 0;
+        updateStopwatchDisplay();
+      }
+
+      function setGravity(val) {
+        state.g = val;
+        document.getElementById("input-g").value = val;
+        updateReadouts();
+      }
+
+      function resetEnergy() {
+        state.Thermal = 0;
+        state.tracePath = [];
+      }
+
+      // Stopwatch Logic
+      function toggleStopwatchUI() {
+        const sw = document.getElementById("stopwatch");
+        const checked = document.getElementById("chk-stopwatch").checked;
+        sw.style.display = checked ? "block" : "none";
+        if (checked) {
+          // Start counting when activated
+          stopwatchRunning = true;
+          stopwatchTime = 0;
+        } else {
+          stopwatchRunning = false;
+        }
+      }
+
+      function updateStopwatchDisplay() {
+        let m = Math.floor(stopwatchTime / 60);
+        let s = Math.floor(stopwatchTime % 60);
+        let ms = Math.floor((stopwatchTime * 100) % 100);
+        let str =
+          (m < 10 ? "0" + m : m) +
+          ":" +
+          (s < 10 ? "0" + s : s) +
+          "." +
+          (ms < 10 ? "0" + ms : ms);
+        document.getElementById("stopwatch").innerText = str;
+
+        // Click stopwatch to reset
+        document.getElementById("stopwatch").onclick = () => {
+          stopwatchTime = 0;
+        };
+      }
+
+      // Mouse Interaction (Drag Bob)
+      canvas.addEventListener("mousedown", (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+
+        const bob = getBobPosition();
+        const dist = Math.sqrt((mx - bob.x) ** 2 + (my - bob.y) ** 2);
+
+        if (dist < 40) {
+          isDragging = true;
+          state.running = false;
+          document.getElementById("btn-play").innerText = "Start";
+        }
+      });
+
+      window.addEventListener("mousemove", (e) => {
+        if (isDragging) {
+          const rect = canvas.getBoundingClientRect();
+          const mx = e.clientX - rect.left;
+          const my = e.clientY - rect.top;
+
+          // Calculate angle relative to pivot
+          let dx = mx - state.pivotX;
+          let dy = my - state.pivotY;
+
+          // atan2(x, y) because 0 is down (y-axis) in standard physics view relative to pivot
+          // Actually standard atan2 is (y, x).
+          // We want 0 at bottom (positive Y).
+          // Right is +X. Left is -X.
+          // atan2(x, y) gives angle from Y axis? No, atan2(y,x) gives angle from X axis.
+          // Let's use standard atan2(dy, dx) and shift by -90 deg (-PI/2)
+
+          let angle = Math.atan2(dx, dy); // This gives 0 at +Y (down), which matches our simulation
+
+          state.theta = angle;
+          state.omega = 0;
+          state.Thermal = 0;
+          state.tracePath = [];
+
+          // Update input slider
+          let deg = Math.round((state.theta * 180) / Math.PI);
+          document.getElementById("input-theta").value = deg;
+        }
+      });
+
+      window.addEventListener("mouseup", () => {
+        if (isDragging) {
+          isDragging = false;
+          // Optionally auto-start
+          // state.running = true;
+          // document.getElementById('btn-play').innerText = "Pause";
+        }
+      });
+
+      // Start
+      init();
+    </script>
+  </body>
+</html>

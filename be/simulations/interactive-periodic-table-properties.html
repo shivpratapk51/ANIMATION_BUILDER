@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Periodic Table Simulation</title>
+    <!-- Tailwind CSS CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* Custom styles to override/enhance Tailwind, and for specific simulation elements */
+        body {
+            font-family: 'Inter', sans-serif; /* A modern, clean font */
+            background-color: #f0f4f8; /* Light blue-gray background */
+            color: #333;
+        }
+
+        #app {
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            padding: 20px;
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        .periodic-table-grid {
+            display: grid;
+            grid-template-columns: repeat(18, minmax(30px, 1fr)); /* 18 columns for the table */
+            gap: 2px;
+            background-color: #fff;
+            padding: 10px;
+            border-radius: 8px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+            position: relative;
+        }
+
+        .element-cell {
+            background-color: #e0e7ff; /* Light blue default */
+            border: 1px solid #c3dafe; /* Border for cells */
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 4px;
+            font-size: 0.7rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+            border-radius: 4px;
+            text-align: center;
+            position: relative;
+            user-select: none; /* Prevent text selection */
+        }
+
+        .element-cell:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 8px rgba(0,0,0,0.2);
+            z-index: 10;
+        }
+
+        .element-cell.selected {
+            border: 2px solid #3b82f6; /* Blue border for selected element */
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
+            background-color: #bfdbfe !important; /* Override other background colors */
+        }
+
+        .element-symbol {
+            font-size: 1.2rem;
+            margin-bottom: 2px;
+        }
+
+        .atomic-number {
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            font-size: 0.6rem;
+            font-weight: normal;
+            color: #4a5568;
+        }
+
+        .element-name {
+            font-size: 0.6rem;
+            font-weight: normal;
+            color: #4a5568;
+            white-space: nowrap; /* Prevent name from wrapping */
+            overflow: hidden;
+            text-overflow: ellipsis;
+            width: 100%; /* Ensure it respects parent width */
+            padding: 0 2px; /* Small padding */
+        }
+
+        /* F-block specific container styling */
+        .f-block-elements {
+            display: grid;
+            grid-template-columns: repeat(14, minmax(30px, 1fr)); /* 14 elements in f-block */
+            gap: 2px;
+            margin-top: 20px;
+            grid-row: 8; /* Position below period 7 */
+            grid-column: 1 / span 18; /* Span the full width of the periodic table */
+            width: 100%;
+            justify-content: center;
+            padding: 10px;
+            background-color: #f8fafc; /* Slightly different background for f-block */
+            border-radius: 8px;
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.05); /* subtle inner shadow */
+        }
+        .f-block-elements .element-cell {
+            background-color: #fbcfe8; /* Light pink for f-block default */
+            border-color: #fbcfe8;
+        }
+
+        /* Trend overlay styles */
+        .trend-arrow-up, .trend-arrow-down, .trend-arrow-right, .trend-arrow-left {
+            position: absolute;
+            font-size: 1.2rem;
+            color: rgba(0, 0, 0, 0.4); /* Semi-transparent */
+            pointer-events: none; /* Do not block clicks */
+            z-index: 5;
+            font-weight: normal;
+        }
+        .trend-arrow-up { top: 5%; left: 50%; transform: translateX(-50%) rotate(0deg); } /* Points up */
+        .trend-arrow-down { bottom: 5%; left: 50%; transform: translateX(-50%) rotate(180deg); } /* Points down */
+        .trend-arrow-right { top: 50%; right: 5%; transform: translateY(-50%) rotate(90deg); } /* Points right */
+        .trend-arrow-left { top: 50%; left: 5%; transform: translateY(-50%) rotate(-90deg); } /* Points left */
+
+
+        /* Electron Config Visualizer */
+        .electron-config-visualizer {
+            width: 150px;
+            height: 150px;
+            border-radius: 50%;
+            border: 2px solid #ccc;
+            position: relative;
+            margin: 20px auto;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 0.8rem;
+            color: #666;
+            background-color: #f9fafb;
+        }
+        .electron-config-visualizer .shell {
+            position: absolute;
+            border-radius: 50%;
+            border: 1px dashed #bbb;
+        }
+        .electron-config-visualizer .electron {
+            width: 8px;
+            height: 8px;
+            background-color: #ef4444; /* Red dot */
+            border-radius: 50%;
+            position: absolute;
+            box-shadow: 0 0 3px rgba(0,0,0,0.3);
+        }
+        .electron-config-visualizer .nucleus {
+            width: 30px;
+            height: 30px;
+            background-color: #3b82f6; /* Blue nucleus */
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-size: 0.7rem;
+            font-weight: bold;
+            z-index: 1;
+        }
+
+        /* For responsiveness */
+        @media (max-width: 1024px) {
+            #app {
+                padding: 10px;
+            }
+            .periodic-table-grid {
+                grid-template-columns: repeat(18, minmax(25px, 1fr));
+            }
+            .element-cell {
+                font-size: 0.6rem;
+                padding: 2px;
+            }
+            .element-symbol {
+                font-size: 1rem;
+            }
+            .atomic-number, .element-name {
+                font-size: 0.5rem;
+            }
+            .f-block-elements {
+                grid-template-columns: repeat(14, minmax(25px, 1fr));
+            }
+        }
+        @media (max-width: 768px) {
+            #app {
+                flex-direction: column;
+            }
+            .lg\:w-1\/4, .lg\:w-2\/3 {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body class="antialiased">
+    <div id="app" class="bg-gray-50 text-gray-800">
+        <!-- Header -->
+        <header class="mb-6 p-4 bg-white rounded-lg shadow-md flex flex-col md:flex-row justify-between items-center gap-4">
+            <h1 class="text-3xl font-extrabold text-blue-700">Periodic Table Explorer</h1>
+            <button id="resetAllBtn" class="bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded-full shadow-lg transition duration-200">
+                Reset All
+            </button>
+        </header>
+
+        <div class="flex flex-col lg:flex-row gap-6 flex-grow">
+            <!-- Control Panel -->
+            <aside class="lg:w-1/4 bg-white p-6 rounded-lg shadow-md flex flex-col gap-5">
+                <h2 class="text-xl font-bold text-gray-700 mb-4">Controls</h2>
+
+                <div>
+                    <label for="propertyHighlight" class="block text-sm font-medium text-gray-600 mb-1">Highlight Property:</label>
+                    <select id="propertyHighlight" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md bg-white shadow-sm">
+                        <option value="none">None</option>
+                        <option value="group">Group</option>
+                        <option value="block">Block</option>
+                        <option value="metallicCharacter">Metallic/Non-metallic Character</option>
+                        <option value="stateAtTemperature">State (current temp)</option>
+                        <option value="electronegativity">Electronegativity</option>
+                        <option value="ionizationEnergy">Ionization Energy</option>
+                        <option value="electronAffinity">Electron Affinity</option>
+                        <option value="atomicRadius">Atomic Radius</option>
+                        <option value="magneticProperty">Magnetic Property</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="temperatureSlider" class="block text-sm font-medium text-gray-600 mb-1">Temperature: <span id="temperatureValue" class="font-semibold text-blue-600">25 °C</span></label>
+                    <input type="range" id="temperatureSlider" min="-273" max="6000" value="25" class="w-full h-2 bg-blue-100 rounded-lg appearance-none cursor-pointer range-lg accent-blue-500 shadow-inner">
+                </div>
+
+                <div class="flex items-center">
+                    <input id="showTrendsOverlay" type="checkbox" class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                    <label for="showTrendsOverlay" class="ml-2 block text-sm text-gray-700">Show Periodic Trends Overlay</label>
+                </div>
+
+                <div>
+                    <label for="trendGraphSelector" class="block text-sm font-medium text-gray-600 mb-1">Display Trend Graph For:</label>
+                    <select id="trendGraphSelector" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md bg-white shadow-sm">
+                        <option value="none">Select a Trend</option>
+                        <option value="electronegativity">Electronegativity</option>
+                        <option value="ionizationEnergy">Ionization Energy</option>
+                        <option value="electronAffinity">Electron Affinity</option>
+                        <option value="atomicRadius">Atomic Radius</option>
+                    </select>
+                </div>
+                 <div id="trendGraphPeriodGroupOptions" class="hidden">
+                    <label class="block text-sm font-medium text-gray-600 mb-1">Graph Scope:</label>
+                    <div class="flex gap-4 mt-1">
+                        <label class="inline-flex items-center">
+                            <input type="radio" name="graphScope" value="period" class="form-radio text-blue-600" checked>
+                            <span class="ml-2">Across Period (<span id="graphScopePeriod">N/A</span>)</span>
+                        </label>
+                        <label class="inline-flex items-center">
+                            <input type="radio" name="graphScope" value="group" class="form-radio text-blue-600">
+                            <span class="ml-2">Down Group (<span id="graphScopeGroup">N/A</span>)</span>
+                        </label>
+                    </div>
+                </div>
+
+            </aside>
+
+            <!-- Main Simulation Area -->
+            <main class="lg:w-2/3 flex-grow flex flex-col gap-6">
+                <!-- Periodic Table -->
+                <section class="bg-white p-6 rounded-lg shadow-md">
+                    <h2 class="text-xl font-bold text-gray-700 mb-4">The Elements</h2>
+                    <div class="periodic-table-grid" id="periodicTable">
+                        <!-- Element cells will be dynamically inserted here by JavaScript -->
+                    </div>
+                </section>
+
+                <!-- Trend Graph Canvas -->
+                <section id="trendGraphSection" class="bg-white p-6 rounded-lg shadow-md hidden">
+                    <h2 class="text-xl font-bold text-gray-700 mb-4">Periodic Trend Graph</h2>
+                    <canvas id="trendChart" class="w-full h-80"></canvas>
+                </section>
+            </main>
+
+            <!-- Information Panel -->
+            <aside class="lg:w-1/4 bg-white p-6 rounded-lg shadow-md flex flex-col gap-4">
+                <h2 class="text-xl font-bold text-gray-700 mb-4">Element Details</h2>
+                <div id="infoPanel" class="text-sm">
+                    <p class="text-center text-gray-500 italic">Select an element to see details.</p>
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <script>
+        // Data for all elements - simplified for this example
+        const rawElementsData = [
+            // Period 1
+            { atomicNumber: 1, symbol: "H", name: "Hydrogen", atomicMass: 1.008, group: 1, period: 1, block: "s", electronConfiguration: "1s¹", valenceElectrons: 1, electronegativity: 2.20, ionizationEnergy: 1312.0, electronAffinity: 72.8, atomicRadius: 53, meltingPoint: -259.16, boilingPoint: -252.87, density: 0.0899, stateAtSTP: "Gas", oxidationStates: [-1, 1], isParamagnetic: true, metallicCharacter: "Nonmetal", photo: "https://upload.wikimedia.org/wikipedia/commons/e/ea/Hydrogen-3D-vdW.png" },
+            { atomicNumber: 2, symbol: "He", name: "Helium", atomicMass: 4.0026, group: 18, period: 1, block: "s", electronConfiguration: "1s²", valenceElectrons: 2, electronegativity: null, ionizationEnergy: 2372.3, electronAffinity: -48.0, atomicRadius: 31, meltingPoint: -272.2, boilingPoint: -268.93, density: 0.1786, stateAtSTP: "Gas", oxidationStates: [0], isParamagnetic: false, metallicCharacter: "Noble Gas", photo: "https://upload.wikimedia.org/wikipedia/commons/0/05/Helium-3D-vdW.png" },
+            // Period 2
+            { atomicNumber: 3, symbol: "Li", name: "Lithium", atomicMass: 6.94, group: 1, period: 2, block: "s", electronConfiguration: "[He] 2s¹", valenceElectrons: 1, electronegativity: 0.98, ionizationEnergy: 520.2, electronAffinity: 59.6, atomicRadius: 167, meltingPoint: 180.5, boilingPoint: 1342, density: 0.534, stateAtSTP: "Solid", oxidationStates: [1], isParamagnetic: true, metallicCharacter: "Alkali Metal", photo: "https://upload.wikimedia.org/wikipedia/commons/b/b3/Lithium_crystal.jpg" },
+            { atomicNumber: 4, symbol: "Be", name: "Beryllium", atomicMass: 9.0122, group: 2, period: 2, block: "s", electronConfiguration: "[He] 2s²", valenceElectrons: 2, electronegativity: 1.57, ionizationEnergy: 899.5, electronAffinity: -48.0, atomicRadius: 112, meltingPoint: 1287, boilingPoint: 2470, density: 1.85, stateAtSTP: "Solid", oxidationStates: [2], isParamagnetic: false, metallicCharacter: "Alkaline Earth Metal", photo: "https://upload.wikimedia.org/wikipedia/commons/e/eb/Beryllium_crystals.jpg" },
+            { atomicNumber: 5, symbol: "B", name: "Boron", atomicMass: 10.81, group: 13, period: 2, block: "p", electronConfiguration: "[He] 2s² 2p¹", valenceElectrons: 3, electronegativity: 2.04, ionizationEnergy: 800.6, electronAffinity: 27.1, atomicRadius: 87, meltingPoint: 2076, boilingPoint: 3927, density: 2.34, stateAtSTP: "Solid", oxidationStates: [3], isParamagnetic: true, metallicCharacter: "Metalloid", photo: "https://upload.wikimedia.org/wikipedia/commons/a/ae/Boron-sample.jpg" },
+            { atomicNumber: 6, symbol: "C", name: "Carbon", atomicMass: 12.011, group: 14, period: 2, block: "p", electronConfiguration: "[He] 2s² 2p²", valenceElectrons: 4, electronegativity: 2.55, ionizationEnergy: 1086.5, electronAffinity: 121.8, atomicRadius: 67, meltingPoint: 3500, boilingPoint: 4827, density: 2.26, stateAtSTP: "Solid", oxidationStates: [-4, -3, -2, -1, 1, 2, 3, 4], isParamagnetic: true, metallicCharacter: "Nonmetal", photo: "https://upload.wikimedia.org/wikipedia/commons/6/6f/Diamond_and_graphite_discs.jpg" },
+            { atomicNumber: 7, symbol: "N", name: "Nitrogen", atomicMass: 14.007, group: 15, period: 2, block: "p", electronConfiguration: "[He] 2s² 2p³", valenceElectrons: 5, electronegativity: 3.04, ionizationEnergy: 1402.3, electronAffinity: -7.0, atomicRadius: 56, meltingPoint: -210, boilingPoint: -195.8, density: 1.251, stateAtSTP: "Gas", oxidationStates: [-3, -2, -1, 1, 2, 3, 4, 5], isParamagnetic: true, metallicCharacter: "Nonmetal", photo: "https://upload.wikimedia.org/wikipedia/commons/e/ec/Liquid_nitrogen_boiling.jpg" },
+            { atomicNumber: 8, symbol: "O", name: "Oxygen", atomicMass: 15.999, group: 16, period: 2, block: "p", electronConfiguration: "[He] 2s² 2p⁴", valenceElectrons: 6, electronegativity: 3.44, ionizationEnergy: 1313.9, electronAffinity: 141.0, atomicRadius: 48, meltingPoint: -218.79, boilingPoint: -182.95, density: 1.429, stateAtSTP: "Gas", oxidationStates: [-2, -1, 0, 1, 2], isParamagnetic: true, metallicCharacter: "Nonmetal", photo: "https://upload.wikimedia.org/wikipedia/commons/a/a2/Liquid_oxygen_in_a_beaker_%28cropped%29.jpg" },
+            { atomicNumber: 9, symbol: "F", name: "Fluorine", atomicMass: 18.998, group: 17, period: 2, block: "p", electronConfiguration: "[He] 2s² 2p⁵", valenceElectrons: 7, electronegativity: 3.98, ionizationEnergy: 1681.0, electronAffinity: 328.0, atomicRadius: 42, meltingPoint: -219.62, boilingPoint: -188.12, density: 1.696, stateAtSTP: "Gas", oxidationStates: [-1], isParamagnetic: true, metallicCharacter: "Nonmetal", photo: "https://upload.wikimedia.org/wikipedia/commons/b/b3/Fluorine_gas.jpg" },
+            { atomicNumber: 10, symbol: "Ne", name: "Neon", atomicMass: 20.180, group: 18, period: 2, block: "p", electronConfiguration: "[He] 2s² 2p⁶", valenceElectrons: 8, electronegativity: null, ionizationEnergy: 2080.7, electronAffinity: -116.0, atomicRadius: 38, meltingPoint: -248.59, boilingPoint: -246.08, density: 0.9, stateAtSTP: "Gas", oxidationStates: [0], isParamagnetic: false, metallicCharacter: "Noble Gas", photo: "https://upload.wikimedia.org/wikipedia/commons/3/30/Neon_in_Discharge_Tube.jpg" },
+            // Period 3
+            { atomicNumber: 11, symbol: "Na", name: "Sodium", atomicMass: 22.990, group: 1, period: 3, block: "s", electronConfiguration: "[Ne] 3s¹", valenceElectrons: 1, electronegativity: 0.93, ionizationEnergy: 495.8, electronAffinity: 52.9, atomicRadius: 190, meltingPoint: 97.8, boilingPoint: 883, density: 0.968, stateAtSTP: "Solid", oxidationStates: [1], isParamagnetic: true, metallicCharacter: "Alkali Metal", photo: "https://upload.wikimedia.org/wikipedia/commons/f/f6/Sodium_metal.jpg" },
+            { atomicNumber: 12, symbol: "Mg", name: "Magnesium", atomicMass: 24.305, group: 2, period: 3, block: "s", electronConfiguration: "[Ne] 3s²", valenceElectrons: 2, electronegativity: 1.31, ionizationEnergy: 737.7, electronAffinity: -40.0, atomicRadius: 145, meltingPoint: 650, boilingPoint: 1090, density: 1.738, stateAtSTP: "Solid", oxidationStates: [2], isParamagnetic: false, metallicCharacter: "Alkaline Earth Metal", photo: "https://upload.wikimedia.org/wikipedia/commons/3/3b/Magnesium_ribbon.jpg" },
+            { atomicNumber: 13, symbol: "Al", name: "Aluminum", atomicMass: 26.982, group: 13, period: 3, block: "p", electronConfiguration: "[Ne] 3s² 3p¹", valenceElectrons: 3, electronegativity: 1.61, ionizationEnergy: 577.5, electronAffinity: 42.5, atomicRadius: 118, meltingPoint: 660.32, boilingPoint: 2519, density: 2.70, stateAtSTP: "Solid", oxidationStates: [3], isParamagnetic: true, metallicCharacter: "Post-transition Metal", photo: "https://upload.wikimedia.org/wikipedia/commons/3/3d/Aluminium-3D-crystal-structure.png" },
+            { atomicNumber: 14, symbol: "Si", name: "Silicon", atomicMass: 28.085, group: 14, period: 3, block: "p", electronConfiguration: "[Ne] 3s² 3p²", valenceElectrons: 4, electronegativity: 1.90, ionizationEnergy: 786.5, electronAffinity: 134.0, atomicRadius: 111, meltingPoint: 1414, boilingPoint: 3265, density: 2.329, stateAtSTP: "Solid", oxidationStates: [-4, 2, 4], isParamagnetic: true, metallicCharacter: "Metalloid", photo: "https://upload.wikimedia.org/wikipedia/commons/b/b3/Silicon_crystal.jpg" },
+            { atomicNumber: 15, symbol: "P", name: "Phosphorus", atomicMass: 30.974, group: 15, period: 3, block: "p", electronConfiguration: "[Ne] 3s² 3p³", valenceElectrons: 5, electronegativity: 2.19, ionizationEnergy: 1011.8, electronAffinity: 72.0, atomicRadius: 98, meltingPoint: 44.1, boilingPoint: 280.5, density: 1.823, stateAtSTP: "Solid", oxidationStates: [-3, 3, 5], isParamagnetic: true, metallicCharacter: "Nonmetal", photo: "https://upload.wikimedia.org/wikipedia/commons/1/1a/White-phosphorus.jpg" },
+            { atomicNumber: 16, symbol: "S", name: "Sulfur", atomicMass: 32.06, group: 16, period: 3, block: "p", electronConfiguration: "[Ne] 3s² 3p⁴", valenceElectrons: 6, electronegativity: 2.58, ionizationEnergy: 999.6, electronAffinity: 200.0, atomicRadius: 87, meltingPoint: 115.21, boilingPoint: 444.6, density: 2.07, stateAtSTP: "Solid", oxidationStates: [-2, 2, 4, 6], isParamagnetic: true, metallicCharacter: "Nonmetal", photo: "https://upload.wikimedia.org/wikipedia/commons/d/d4/Sulfur-sample.jpg" },
+            { atomicNumber: 17, symbol: "Cl", name: "Chlorine", atomicMass: 35.45, group: 17, period: 3, block: "p", electronConfiguration: "[Ne] 3s² 3p⁵", valenceElectrons: 7, electronegativity: 3.16, ionizationEnergy: 1251.2, electronAffinity: 349.0, atomicRadius: 79, meltingPoint: -101.5, boilingPoint: -34.04, density: 3.2, stateAtSTP: "Gas", oxidationStates: [-1, 1, 3, 5, 7], isParamagnetic: true, metallicCharacter: "Nonmetal", photo: "https://upload.wikimedia.org/wikipedia/commons/c/ce/Chlorine_gas.jpg" },
+            { atomicNumber: 18, symbol: "Ar", name: "Argon", atomicMass: 39.948, group: 18, period: 3, block: "p", electronConfiguration: "[Ne] 3s² 3p⁶", valenceElectrons: 8, electronegativity: null, ionizationEnergy: 1520.6, electronAffinity: -96.0, atomicRadius: 71, meltingPoint: -189.3, boilingPoint: -185.8, density: 1.784, stateAtSTP: "Gas", oxidationStates: [0], isParamagnetic: false, metallicCharacter: "Noble Gas", photo: "https://upload.wikimedia.org/wikipedia/commons/e/e0/Argon_glow.png" },
+            // Period 4
+            { atomicNumber: 19, symbol: "K", name: "Potassium", atomicMass: 39.098, group: 1, period: 4, block: "s", electronConfiguration: "[Ar] 4s¹", valenceElectrons: 1, electronegativity: 0.82, ionizationEnergy: 418.8, electronAffinity: 48.4, atomicRadius: 227, meltingPoint: 63.5, boilingPoint: 759, density: 0.856, stateAtSTP: "Solid", oxidationStates: [1], isParamagnetic: true, metallicCharacter: "Alkali Metal", photo: "https://upload.wikimedia.org/wikipedia/commons/7/77/Potassium_element.jpg" },
+            { atomicNumber: 20, symbol: "Ca", name: "Calcium", atomicMass: 40.078, group: 2, period: 4, block: "s", electronConfiguration: "[Ar] 4s²", valenceElectrons: 2, electronegativity: 1.00, ionizationEnergy: 589.8, electronAffinity: 2.4, atomicRadius: 197, meltingPoint: 842, boilingPoint: 1484, density: 1.55, stateAtSTP: "Solid", oxidationStates: [2], isParamagnetic: false, metallicCharacter: "Alkaline Earth Metal", photo: "https://upload.wikimedia.org/wikipedia/commons/d/da/Calcium.jpg" },
+            { atomicNumber: 21, symbol: "Sc", name: "Scandium", atomicMass: 44.956, group: 3, period: 4, block: "d", electronConfiguration: "[Ar] 3d¹ 4s²", valenceElectrons: 3, electronegativity: 1.36, ionizationEnergy: 633.1, electronAffinity: 18.0, atomicRadius: 162, meltingPoint: 1541, boilingPoint: 2836, density: 2.99, stateAtSTP: "Solid", oxidationStates: [3], isParamagnetic: true, metallicCharacter: "Transition Metal", photo: "https://upload.wikimedia.org/wikipedia/commons/3/30/Scandium_crystal.jpg" },
+            { atomicNumber: 22, symbol: "Ti", name: "Titanium", atomicMass: 47.867, group: 4, period: 4, block: "d", electronConfiguration: "[Ar] 3d² 4s²", valenceElectrons: 4, electronegativity: 1.54, ionizationEnergy: 658.8, electronAffinity: 7.6, atomicRadius: 147, meltingPoint: 1668, boilingPoint: 3287, density: 4.507, stateAtSTP: "Solid", oxidationStates: [2, 3, 4], isParamagnetic: true, metallicCharacter: "Transition Metal", photo: "https://upload.wikimedia.org/wikipedia/commons/b/b1/Titanium_crystal.jpg" },
+            { atomicNumber: 23, symbol: "V", name: "Vanadium", atomicMass: 50.942, group: 5, period: 4, block: "d", electronConfiguration: "[Ar] 3d³ 4s²", valenceElectrons: 5, electronegativity: 1.63, ionizationEnergy: 650.9, electronAffinity: 50.0, atomicRadius: 134, meltingPoint: 1910, boilingPoint: 3407, density: 6.11, stateAtSTP: "Solid", oxidationStates: [2, 3, 4, 5], isParamagnetic: true, metallicCharacter: "Transition Metal", photo: "https://upload.wikimedia.org/wikipedia/commons/7/70/Vanadium_crystal.jpg" },
+            { atomicNumber: 24, symbol: "Cr", name: "Chromium", atomicMass: 51.996, group: 6, period: 4, block: "d", electronConfiguration: "[Ar] 3d⁵ 4s¹", valenceElectrons: 6, electronegativity: 1.66, ionizationEnergy: 652.9, electronAffinity: 64.0, atomicRadius: 128, meltingPoint: 1857, boilingPoint: 2671, density: 7.19, stateAtSTP: "Solid", oxidationStates: [2, 3, 6], isParamagnetic: true, metallicCharacter: "Transition Metal", photo: "https://upload.wikimedia.org/wikipedia/commons/2/29/Chromium_crystal.jpg" },
+            { atomicNumber: 25, symbol: "Mn", name: "Manganese", atomicMass: 54.938, group: 7, period: 4, block: "d", electronConfiguration: "[Ar] 3d⁵ 4s²", valenceElectrons: 7, electronegativity: 1.55, ionizationEnergy: 717.3, electronAffinity: -50.0, atomicRadius: 127, meltingPoint: 1246, boilingPoint: 2061, density: 7.21, stateAtSTP: "Solid", oxidationStates: [2, 3, 4, 6, 7], isParamagnetic: true, metallicCharacter: "Transition Metal", photo: "https://upload.wikimedia.org/wikipedia/commons/4/4e/Manganese_electrolytic_and_1cm3.jpg" },
+            { atomicNumber: 26, symbol: "Fe", name: "Iron", atomicMass: 55.845, group: 8, period: 4, block: "d", electronConfiguration: "[Ar] 3d⁶ 4s²", valenceElectrons: 8, electronegativity: 1.83, ionizationEnergy: 762.5, electronAffinity: 15.7, atomicRadius: 126, meltingPoint: 1538, boilingPoint: 2861, density: 7.874, stateAtSTP: "Solid", oxidationStates: [2, 3], isParamagnetic: true, metallicCharacter: "Transition Metal", photo: "https://upload.wikimedia.org/wikipedia/commons/a/a9/Iron_ore_%28hematite%29.jpg" },
+            { atomicNumber: 27, symbol: "Co", name: "Cobalt", atomicMass: 58.933, group: 9, period: 4, block: "d", electronConfiguration: "[Ar] 3d⁷ 4s²", valenceElectrons: 9, electronegativity: 1.88, ionizationEnergy: 760.4, electronAffinity: 64.0, atomicRadius: 125, meltingPoint: 1495, boilingPoint: 2927, density: 8.90, stateAtSTP: "Solid", oxidationStates: [2, 3], isParamagnetic: true, metallicCharacter: "Transition Metal", photo: "https://upload.wikimedia.org/wikipedia/commons/9/90/Cobalt_crystals.jpg" },
+            { atomicNumber: 28, symbol: "Ni", name: "Nickel", atomicMass: 58.693, group: 10, period: 4, block: "d", electronConfiguration: "[Ar] 3d⁸ 4s²", valenceElectrons: 10, electronegativity: 1.91, ionizationEnergy: 737.1, electronAffinity: 112.0, atomicRadius: 124, meltingPoint: 1455, boilingPoint: 2913, density: 8.908, stateAtSTP: "Solid", oxidationStates: [2, 3], isParamagnetic: true, metallicCharacter: "Transition Metal", photo: "https://upload.wikimedia.org/wikipedia/commons/c/c5/Nickel_electrolytic_and_1cm3.jpg" },
+            { atomicNumber: 29, symbol: "Cu", name: "Copper", atomicMass: 63.546, group: 11, period: 4, block: "d", electronConfiguration: "[Ar] 3d¹⁰ 4s¹", valenceElectrons: 11, electronegativity: 1.90, ionizationEnergy: 745.5, electronAffinity: 118.0, atomicRadius: 128, meltingPoint: 1084.62, boilingPoint: 2562, density: 8.96, stateAtSTP: "Solid", oxidationStates: [1, 2], isParamagnetic: false, metallicCharacter: "Transition Metal", photo: "https://upload.wikimedia.org/wikipedia/commons/d/d3/Copper_electrolytic_and_1cm3.jpg" },
+            { atomicNumber: 30, symbol: "Zn", name: "Zinc", atomicMass: 65.38, group: 12, period: 4, block: "d", electronConfiguration: "[Ar] 3d¹⁰ 4s²", valenceElectrons: 12, electronegativity: 1.65, ionizationEnergy: 906.4, electronAffinity: -58.0, atomicRadius: 134, meltingPoint: 419.53, boilingPoint: 907, density: 7.14, stateAtSTP: "Solid", oxidationStates: [2], isParamagnetic: false, metallicCharacter: "Transition Metal", photo: "https://upload.wikimedia.org/wikipedia/commons/4/4b/Zinc_crystal.jpg" },
+            { atomicNumber: 31, symbol: "Ga", name: "Gallium", atomicMass: 69.723, group: 13, period: 4, block: "p", electronConfiguration: "[Ar] 3d¹⁰ 4s² 4p¹", valenceElectrons: 3, electronegativity: 1.81, ionizationEnergy: 578.8, electronAffinity: 28.9, atomicRadius: 136, meltingPoint: 29.76, boilingPoint: 2204, density: 5.91, stateAtSTP: "Solid", oxidationStates: [1, 2, 3], isParamagnetic: true, metallicCharacter: "Post-transition Metal", photo: "https://upload.wikimedia.org/wikipedia/commons/b/b3/Gallium_%282020%29.jpg" },
+            { atomicNumber: 32, symbol: "Ge", name: "Germanium", atomicMass: 72.63, group: 14, period: 4, block: "p", electronConfiguration: "[Ar] 3d¹⁰ 4s² 4p²", valenceElectrons: 4, electronegativity: 2.01, ionizationEnergy: 762.2, electronAffinity: 118.9, atomicRadius: 122, meltingPoint: 938.25, boilingPoint: 2833, density: 5.323, stateAtSTP: "Solid", oxidationStates: [-4, 2, 4], isParamagnetic: true, metallicCharacter: "Metalloid", photo: "https://upload.wikimedia.org/wikipedia/commons/d/d2/Germanium_%28single_crystal%29.jpg" },
+            { atomicNumber: 33, symbol: "As", name: "Arsenic", atomicMass: 74.922, group: 15, period: 4, block: "p", electronConfiguration: "[Ar] 3d¹⁰ 4s² 4p³", valenceElectrons: 5, electronegativity: 2.18, ionizationEnergy: 947.0, electronAffinity: 77.0, atomicRadius: 114, meltingPoint: 817, boilingPoint: 614, density: 5.727, stateAtSTP: "Solid", oxidationStates: [-3, 3, 5], isParamagnetic: true, metallicCharacter: "Metalloid", photo: "https://upload.wikimedia.org/wikipedia/commons/e/e0/Arsenic_sample_with_native_oxide.jpg" },
+            { atomicNumber: 34, symbol: "Se", name: "Selenium", atomicMass: 78.971, group: 16, period: 4, block: "p", electronConfiguration: "[Ar] 3d¹⁰ 4s² 4p⁴", valenceElectrons: 6, electronegativity: 2.55, ionizationEnergy: 941.0, electronAffinity: 195.0, atomicRadius: 103, meltingPoint: 221, boilingPoint: 685, density: 4.819, stateAtSTP: "Solid", oxidationStates: [-2, 2, 4, 6], isParamagnetic: true, metallicCharacter: "Nonmetal", photo: "https://upload.wikimedia.org/wikipedia/commons/7/7b/Selenium_sample.jpg" },
+            { atomicNumber: 35, symbol: "Br", name: "Bromine", atomicMass: 79.904, group: 17, period: 4, block: "p", electronConfiguration: "[Ar] 3d¹⁰ 4s² 4p⁵", valenceElectrons: 7, electronegativity: 2.96, ionizationEnergy: 1139.9, electronAffinity: 324.6, atomicRadius: 94, meltingPoint: -7.2, boilingPoint: 58.8, density: 3.1028, stateAtSTP: "Liquid", oxidationStates: [-1, 1, 3, 5], isParamagnetic: true, metallicCharacter: "Nonmetal", photo: "https://upload.wikimedia.org/wikipedia/commons/8/87/Bromine_vial.jpg" },
+            { atomicNumber: 36, symbol: "Kr", name: "Krypton", atomicMass: 83.798, group: 18, period: 4, block: "p", electronConfiguration: "[Ar] 3d¹⁰ 4s² 4p⁶", valenceElectrons: 8, electronegativity: 3.00, ionizationEnergy: 1350.8, electronAffinity: -99.0, atomicRadius: 88, meltingPoint: -157.36, boilingPoint: -153.22, density: 3.749, stateAtSTP: "Gas", oxidationStates: [0, 2], isParamagnetic: false, metallicCharacter: "Noble Gas", photo: "https://upload.wikimedia.org/wikipedia/commons/f/f6/Krypton_discharge_tube.jpg" },
+            // Period 5
+            { atomicNumber: 37, symbol: "Rb", name: "Rubidium", atomicMass: 85.468, group: 1, period: 5, block: "s", electronConfiguration: "[Kr] 5s¹", valenceElectrons: 1, electronegativity: 0.82, ionizationEnergy: 403.0, electronAffinity: 46.9, atomicRadius: 248, meltingPoint: 39.3, boilingPoint: 688, density: 1.532, stateAtSTP: "Solid", oxidationStates: [1], isParamagnetic: true, metallicCharacter: "Alkali Metal", photo: "https://upload.wikimedia.org/wikipedia/commons/0/07/Rubidium.jpg" },
+            { atomicNumber: 38, symbol: "Sr", name: "Strontium", atomicMass: 87.62, group: 2, period: 5, block: "s", electronConfiguration: "[Kr] 5s²", valenceElectrons: 2, electronegativity: 0.95, ionizationEnergy: 549.5, electronAffinity: 5.0, atomicRadius: 215, meltingPoint: 777, boilingPoint: 1382, density: 2.64, stateAtSTP: "Solid", oxidationStates: [2], isParamagnetic: false, metallicCharacter: "Alkaline Earth Metal", photo: "https://upload.wikimedia.org/wikipedia/commons/f/f5/Strontium-3D-crystal-structure.png" },
+            { atomicNumber: 39, symbol: "Y", name: "Yttrium", atomicMass: 88.906, group: 3, period: 5, block: "d", electronConfiguration: "[Kr] 4d¹ 5s²", valenceElectrons: 3, electronegativity: 1.22, ionizationEnergy: 600.0, electronAffinity: 29.6, atomicRadius: 190, meltingPoint: 1522, boilingPoint: 3337, density: 4.47, stateAtSTP: "Solid", oxidationStates: [3], isParamagnetic: true, metallicCharacter: "Transition Metal", photo: "https://upload.wikimedia.org/wikipedia/commons/f/f5/Yttrium_crystal.jpg" },
+            { atomicNumber: 40, symbol: "Zr", name: "Zirconium", atomicMass: 91.224, group: 4, period: 5, block: "d", electronConfiguration: "[Kr] 4d² 5s²", valenceElectrons: 4, electronegativity: 1.33, ionizationEnergy: 640.1, electronAffinity: 41.0, atomicRadius: 159, meltingPoint: 1855, boilingPoint: 4409, density: 6.52, stateAtSTP: "Solid", oxidationStates: [4], isParamagnetic: true, metallicCharacter: "Transition Metal", photo: "https://upload.wikimedia.org/wikipedia/commons/1/14/Zirconium_crystal.jpg" },
+            // ... (many elements are placeholders for brevity)
+            // Lanthanides and Actinides, with accurate group/period for La, Ac, Lu, Lr
+            { atomicNumber: 57, symbol: "La", name: "Lanthanum", atomicMass: 138.905, group: 3, period: 6, block: "d", electronConfiguration: "[Xe] 5d¹ 6s²", valenceElectrons: 3, electronegativity: 1.10, ionizationEnergy: 538.1, electronAffinity: 44.0, atomicRadius: 207, meltingPoint: 920, boilingPoint: 3464, density: 6.16, stateAtSTP: "Solid", oxidationStates: [3], isParamagnetic: true, metallicCharacter: "Lanthanide", photo: "https://upload.wikimedia.org/wikipedia/commons/d/d4/Lanthanum_crystal.jpg" },
+            { atomicNumber: 58, symbol: "Ce", name: "Cerium", atomicMass: 140.116, group: 0, period: 0, block: "f", electronConfiguration: "[Xe] 4f¹ 5d¹ 6s²", valenceElectrons: 4, electronegativity: 1.12, ionizationEnergy: 534.4, electronAffinity: 50.0, atomicRadius: 204, meltingPoint: 795, boilingPoint: 3443, density: 6.77, stateAtSTP: "Solid", oxidationStates: [3, 4], isParamagnetic: true, metallicCharacter: "Lanthanide", fBlockPosition: 1, photo: "https://upload.wikimedia.org/wikipedia/commons/e/e0/Cerium-sample.jpg" },
+            { atomicNumber: 71, symbol: "Lu", name: "Lutetium", atomicMass: 174.967, group: 3, period: 6, block: "d", electronConfiguration: "[Xe] 4f¹⁴ 5d¹ 6s²", valenceElectrons: 3, electronegativity: 1.25, ionizationEnergy: 523.5, electronAffinity: 34.0, atomicRadius: 174, meltingPoint: 1663, boilingPoint: 3402, density: 9.84, stateAtSTP: "Solid", oxidationStates: [3], isParamagnetic: false, metallicCharacter: "Transition Metal", photo: "https://upload.wikimedia.org/wikipedia/commons/a/ac/Lutetium_crystal.jpg" },
+            { atomicNumber: 89, symbol: "Ac", name: "Actinium", atomicMass: 227, group: 3, period: 7, block: "d", electronConfiguration: "[Rn] 6d¹ 7s²", valenceElectrons: 3, electronegativity: 1.10, ionizationEnergy: 499.0, electronAffinity: 33.0, atomicRadius: 195, meltingPoint: 1050, boilingPoint: 3200, density: 10.07, stateAtSTP: "Solid", oxidationStates: [3], isParamagnetic: true, metallicCharacter: "Actinide", photo: "https://upload.wikimedia.org/wikipedia/commons/e/ea/Periodic_table_no_image.svg" },
+            { atomicNumber: 90, symbol: "Th", name: "Thorium", atomicMass: 232.038, group: 0, period: 0, block: "f", electronConfiguration: "[Rn] 6d² 7s²", valenceElectrons: 4, electronegativity: 1.30, ionizationEnergy: 587.0, electronAffinity: 112.0, atomicRadius: 180, meltingPoint: 1750, boilingPoint: 4788, density: 11.72, stateAtSTP: "Solid", oxidationStates: [4], isParamagnetic: true, metallicCharacter: "Actinide", fBlockPosition: 1, photo: "https://upload.wikimedia.org/wikipedia/commons/a/a2/Thorium_electrolytic_and_1cm3.jpg" },
+            { atomicNumber: 103, symbol: "Lr", name: "Lawrencium", atomicMass: 262, group: 3, period: 7, block: "d", electronConfiguration: "[Rn] 5f¹⁴ 7s² 7p¹", valenceElectrons: 3, electronegativity: 1.30, ionizationEnergy: null, electronAffinity: null, atomicRadius: null, meltingPoint: 1627, boilingPoint: 1800, density: null, stateAtSTP: "Solid", oxidationStates: [3], isParamagnetic: true, metallicCharacter: "Transition Metal", photo: "https://upload.wikimedia.org/wikipedia/commons/e/ea/Periodic_table_no_image.svg" },
+        ];
+
+        // Create a full elements array (1-118) and fill in placeholders
+        const elementsData = [];
+        for (let i = 1; i <= 118; i++) {
+            let element = rawElementsData.find(el => el.atomicNumber === i);
+            if (!element) {
+                // Generate placeholder data for missing elements
+                let group = 0, period = 0, block = "unknown", metallicCharacter = "Unknown", valenceElectrons = 0, isParamagnetic = true;
+
+                // Determine approximate group, period, block for layout
+                if (i <= 2) { period = 1; group = (i === 1 ? 1 : 18); block = "s"; }
+                else if (i <= 10) { period = 2; group = (i === 3 || i === 4 ? i - 2 : i + 8); block = (i === 3 || i === 4 ? "s" : "p"); }
+                else if (i <= 18) { period = 3; group = (i === 11 || i === 12 ? i - 10 : i + 8); block = (i === 11 || i === 12 ? "s" : "p"); }
+                else if (i <= 36) { period = 4; group = (i >= 19 && i <= 20 ? i - 18 : (i >= 21 && i <= 30 ? i - 18 : i - 18)); block = (i >= 19 && i <= 20 ? "s" : (i >= 21 && i <= 30 ? "d" : "p")); }
+                else if (i <= 54) { period = 5; group = (i >= 37 && i <= 38 ? i - 36 : (i >= 39 && i <= 48 ? i - 36 : i - 36)); block = (i >= 37 && i <= 38 ? "s" : (i >= 39 && i <= 48 ? "d" : "p")); }
+                else if (i >= 58 && i <= 70) { period = 6; group = 0; block = "f"; metallicCharacter = "Lanthanide"; isParamagnetic = true; } // Lanthanides
+                else if (i >= 90 && i <= 102) { period = 7; group = 0; block = "f"; metallicCharacter = "Actinide"; isParamagnetic = true; } // Actinides
+                else if (i <= 86) { period = 6; group = (i >= 55 && i <= 56 ? i - 54 : (i >= 72 && i <= 80 ? i - 69 : i - 68)); block = (i >= 55 && i <= 56 ? "s" : (i >= 72 && i <= 80 ? "d" : "p")); }
+                else if (i <= 118) { period = 7; group = (i >= 87 && i <= 88 ? i - 86 : (i >= 104 && i <= 112 ? i - 101 : i - 100)); block = (i >= 87 && i <= 88 ? "s" : (i >= 104 && i <= 112 ? "d" : "p")); }
+                
+                // Simplified valence electrons for placeholders (very rough estimate)
+                if (block === "s" && group > 0 && group < 3) valenceElectrons = group;
+                else if (block === "p" && group > 12) valenceElectrons = group - 10;
+                else if (block === "d") valenceElectrons = 2; // Often 2 for transition metals
+
+                // Assign metallic character more accurately for placeholders
+                if (block === "s" || block === "d") metallicCharacter = (group === 1 ? "Alkali Metal" : (group === 2 ? "Alkaline Earth Metal" : "Transition Metal"));
+                else if (block === "p") {
+                    if (group === 13 || group === 14 || i === 32 || i === 33 || i === 51 || i === 52) metallicCharacter = "Metalloid"; // B, Si, Ge, As, Sb, Te (general)
+                    else if (group === 18) metallicCharacter = "Noble Gas";
+                    else metallicCharacter = "Nonmetal";
+                }
+                
+                element = {
+                    atomicNumber: i,
+                    symbol: `U${i}`, name: `Ununoctium ${i}`, atomicMass: i * 2.5,
+                    group: group, period: period, block: block,
+                    electronConfiguration: "N/A", valenceElectrons: valenceElectrons,
+                    electronegativity: null, ionizationEnergy: null, electronAffinity: null, atomicRadius: null,
+                    meltingPoint: 1000, boilingPoint: 2000, density: 1,
+                    stateAtSTP: "Solid", oxidationStates: [], isParamagnetic: isParamagnetic,
+                    metallicCharacter: metallicCharacter,
+                    photo: "https://upload.wikimedia.org/wikipedia/commons/e/ea/Periodic_table_no_image.svg"
+                };
+            }
+            elementsData.push(element);
+        }
+        elementsData.sort((a, b) => a.atomicNumber - b.atomicNumber); // Ensure sorted by atomic number
+
+
+        const simState = {
+            selectedElement: null,
+            highlightProperty: "none", // 'none', 'group', 'block', 'metallicCharacter', 'stateAtTemperature', 'electronegativity', etc.
+            currentTemperature: 25, // Celsius
+            showTrendsOverlay: false,
+            trendGraphProperty: "none",
+            trendGraphScope: "period", // 'period' or 'group'
+            chartInstance: null, // To hold the Chart.js instance
+            elements: elementsData, // All element data
+        };
+
+        // DOM elements
+        const periodicTableEl = document.getElementById('periodicTable');
+        const infoPanelEl = document.getElementById('infoPanel');
+        const propertyHighlightSelect = document.getElementById('propertyHighlight');
+        const temperatureSlider = document.getElementById('temperatureSlider');
+        const temperatureValueSpan = document.getElementById('temperatureValue');
+        const showTrendsOverlayCheckbox = document.getElementById('showTrendsOverlay');
+        const resetAllBtn = document.getElementById('resetAllBtn');
+        const trendGraphSection = document.getElementById('trendGraphSection');
+        const trendChartCanvas = document.getElementById('trendChart');
+        const trendGraphSelector = document.getElementById('trendGraphSelector');
+        const trendGraphPeriodGroupOptions = document.getElementById('trendGraphPeriodGroupOptions');
+        const graphScopePeriodSpan = document.getElementById('graphScopePeriod');
+        const graphScopeGroupSpan = document.getElementById('graphScopeGroup');
+        const graphScopeRadios = document.querySelectorAll('input[name="graphScope"]');
+
+        // Color mapping for properties
+        const propertyColors = {
+            group: {
+                1: "#ffb3b3", 2: "#ffda99", 3: "#ffff99", 4: "#d9ffb3", 5: "#b3ffb3",
+                6: "#99ffda", 7: "#99ffea", 8: "#99eaff", 9: "#99daff", 10: "#99b3ff",
+                11: "#da99ff", 12: "#ff99ff", 13: "#ff99da", 14: "#ff99b3", 15: "#ff9999",
+                16: "#ffb399", 17: "#ffda99", 18: "#e6e6e6" // Noble gases
+            },
+            block: {
+                "s": "#e0e7ff", // Light Blue
+                "p": "#bfdbfe", // Medium Blue
+                "d": "#a7f3d0", // Light Green
+                "f": "#fbcfe8", // Pink
+                "unknown": "#e5e7eb" // Light Gray
+            },
+            metallicCharacter: {
+                "Alkali Metal": "#a78bfa", // Purple
+                "Alkaline Earth Metal": "#c4b5fd", // Light Purple
+                "Transition Metal": "#a7f3d0", // Light Green
+                "Post-transition Metal": "#818cf8", // Medium Purple
+                "Metalloid": "#fcd34d", // Yellow
+                "Nonmetal": "#ef4444", // Red
+                "Noble Gas": "#fde68a", // Yellow-Orange
+                "Lanthanide": "#fbcfe8", // Pink
+                "Actinide": "#fcc2d4", // Lighter Pink
+                "Unknown": "#e5e7eb"
+            },
+            state: { // For stateAtTemperature
+                "Solid": "#dbeafe",
+                "Liquid": "#93c5fd",
+                "Gas": "#fca5a5",
+                "Unknown": "#e5e7eb"
+            },
+            magneticProperty: {
+                "Paramagnetic": "#d1fae5", // Light green
+                "Diamagnetic": "#e0e7ff" // Light blue
+            }
+        };
+
+        // Gradient color function for continuous properties
+        function getGradientColor(value, min, max, startColor, endColor) {
+            if (value === null || value === undefined) return '#e5e7eb'; // Gray for null/unknown
+            value = parseFloat(value);
+            min = parseFloat(min);
+            max = parseFloat(max);
+
+            if (isNaN(value) || isNaN(min) || isNaN(max) || max === min) return '#e5e7eb';
+
+            const ratio = (value - min) / (max - min);
+
+            const r1 = parseInt(startColor.substring(1, 3), 16);
+            const g1 = parseInt(startColor.substring(3, 5), 16);
+            const b1 = parseInt(startColor.substring(5, 7), 16);
+
+            const r2 = parseInt(endColor.substring(1, 3), 16);
+            const g2 = parseInt(endColor.substring(3, 5), 16);
+            const b2 = parseInt(endColor.substring(5, 7), 16);
+
+            const r = Math.round(r1 + (r2 - r1) * ratio);
+            const g = Math.round(g1 + (g2 - g1) * ratio);
+            const b = Math.round(b1 + (b2 - b1) * ratio);
+
+            return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+        }
+
+        const propertyRanges = {
+            electronegativity: { min: 0.79, max: 3.98, startColor: "#a7f3d0", endColor: "#ef4444" }, // Cs to F
+            ionizationEnergy: { min: 375.7, max: 2372.3, startColor: "#a7f3d0", endColor: "#ef4444" }, // Cs to He
+            electronAffinity: { min: -116, max: 349, startColor: "#fde68a", endColor: "#a78bfa" }, // Ne to Cl
+            atomicRadius: { min: 31, max: 298, startColor: "#ef4444", endColor: "#a7f3d0" }, // He to Cs
+        };
+
+        function getElementStateAtTemp(element, tempC) {
+            const mp = element.meltingPoint;
+            const bp = element.boilingPoint;
+
+            if (mp === null || bp === null || isNaN(mp) || isNaN(bp)) {
+                return "Unknown";
+            }
+
+            if (tempC < mp) {
+                return "Solid";
+            } else if (tempC >= mp && tempC < bp) {
+                return "Liquid";
+            } else { // tempC >= bp
+                return "Gas";
+            }
+        }
+
+        function getElementColor(element) {
+            if (simState.highlightProperty === 'none') {
+                return propertyColors.block[element.block] || propertyColors.block["unknown"];
+            } else if (simState.highlightProperty === 'stateAtTemperature') {
+                const state = getElementStateAtTemp(element, simState.currentTemperature);
+                return propertyColors.state[state];
+            } else if (propertyColors[simState.highlightProperty]) {
+                const value = element[simState.highlightProperty];
+                if (value === null || value === undefined) return propertyColors.state["Unknown"];
+                if (simState.highlightProperty === 'magneticProperty') {
+                    return propertyColors.magneticProperty[element.isParamagnetic ? "Paramagnetic" : "Diamagnetic"];
+                }
+                return propertyColors[simState.highlightProperty][value] || propertyColors.state["Unknown"];
+            } else if (propertyRanges[simState.highlightProperty]) {
+                const range = propertyRanges[simState.highlightProperty];
+                return getGradientColor(element[simState.highlightProperty], range.min, range.max, range.startColor, range.endColor);
+            } else {
+                return '#e5e7eb'; // Default gray for unhandled
+            }
+        }
+
+        function renderPeriodicTable() {
+            periodicTableEl.innerHTML = ''; // Clear existing elements
+
+            // Create placeholder cells for grid layout (7 periods x 18 groups)
+            for (let i = 0; i < 7; i++) {
+                for (let j = 0; j < 18; j++) {
+                    const blankCell = document.createElement('div');
+                    blankCell.classList.add('element-cell', 'invisible', 'bg-transparent', 'border-transparent', 'cursor-default', 'min-w-[30px]');
+                    blankCell.style.gridRow = i + 1;
+                    blankCell.style.gridColumn = j + 1;
+                    periodicTableEl.appendChild(blankCell);
+                }
+            }
+
+            // Group Labels (1-18)
+            for (let i = 1; i <= 18; i++) {
+                const groupLabel = document.createElement('div');
+                groupLabel.classList.add('text-xs', 'font-bold', 'text-gray-500');
+                groupLabel.textContent = i;
+                groupLabel.style.gridRow = 1; // Position above Period 1 cells
+                groupLabel.style.gridColumn = i;
+                groupLabel.style.textAlign = 'center';
+                groupLabel.style.marginBottom = '5px';
+                groupLabel.style.zIndex = '50';
+                periodicTableEl.insertBefore(groupLabel, periodicTableEl.firstChild); // Insert at beginning to appear above
+            }
+            // Period Labels (1-7)
+            for (let i = 1; i <= 7; i++) {
+                const periodLabel = document.createElement('div');
+                periodLabel.classList.add('text-xs', 'font-bold', 'text-gray-500');
+                periodLabel.textContent = i;
+                periodLabel.style.gridRow = i + 1; // Adjust for group labels taking row 1
+                periodLabel.style.gridColumn = 1; // Position left of Group 1 cells
+                periodLabel.style.textAlign = 'right';
+                periodLabel.style.paddingRight = '5px';
+                periodLabel.style.zIndex = '50';
+                periodLabel.style.transform = 'translateY(10px)'; // Vertically center with row
+                periodicTableEl.insertBefore(periodLabel, periodicTableEl.firstChild);
+            }
+
+            // Create F-Block container
+            const fBlockContainer = document.createElement('div');
+            fBlockContainer.classList.add('f-block-elements');
+            periodicTableEl.appendChild(fBlockContainer); // Append to main table grid
+
+            simState.elements.forEach(element => {
+                const cell = document.createElement('div');
+                cell.classList.add('element-cell', 'p-1', 'flex-shrink-0');
+                cell.setAttribute('data-atomic-number', element.atomicNumber);
+
+                if (element.block === "f" && element.group === 0) { // Actual f-block elements (Ce-Yb, Th-No)
+                    if (element.atomicNumber >= 58 && element.atomicNumber <= 71) { // Lanthanides
+                        cell.style.gridRow = 1; // Row 1 within the f-block container
+                        cell.style.gridColumn = element.atomicNumber - 57; // Column 1 to 14
+                    } else if (element.atomicNumber >= 90 && element.atomicNumber <= 103) { // Actinides
+                        cell.style.gridRow = 2; // Row 2 within the f-block container
+                        cell.style.gridColumn = element.atomicNumber - 89; // Column 1 to 14
+                    }
+                    fBlockContainer.appendChild(cell);
+                } else { // Main table elements (including La, Ac, Lu, Lr in Group 3)
+                    cell.style.gridRow = element.period + 1; // Offset by 1 for group labels row
+                    cell.style.gridColumn = element.group;
+                    periodicTableEl.appendChild(cell);
+                }
+
+                // Content
+                const atomicNumberSpan = document.createElement('span');
+                atomicNumberSpan.classList.add('atomic-number');
+                atomicNumberSpan.textContent = element.atomicNumber;
+
+                const symbolSpan = document.createElement('span');
+                symbolSpan.classList.add('element-symbol');
+                symbolSpan.textContent = element.symbol;
+
+                const nameSpan = document.createElement('span');
+                nameSpan.classList.add('element-name');
+                nameSpan.textContent = element.name;
+
+                cell.appendChild(atomicNumberSpan);
+                cell.appendChild(symbolSpan);
+                cell.appendChild(nameSpan);
+
+                // Add click listener
+                cell.addEventListener('click', () => selectElement(element.atomicNumber));
+            });
+
+            updatePeriodicTableAppearance(); // Apply initial styling
+        }
+
+        function updatePeriodicTableAppearance() {
+            const allCells = periodicTableEl.querySelectorAll('.element-cell');
+            allCells.forEach(cell => {
+                const atomicNumber = parseInt(cell.getAttribute('data-atomic-number'));
+                const element = simState.elements.find(e => e.atomicNumber === atomicNumber);
+                if (!element) return;
+
+                cell.style.backgroundColor = getElementColor(element);
+                cell.classList.remove('selected');
+                if (simState.selectedElement && simState.selectedElement.atomicNumber === atomicNumber) {
+                    cell.classList.add('selected');
+                }
+
+                // Remove previous trend arrows
+                cell.querySelectorAll('.trend-arrow-up, .trend-arrow-down, .trend-arrow-right, .trend-arrow-left').forEach(arrow => arrow.remove());
+
+                // Add trend arrows if enabled and applicable (only for main table elements, not f-block)
+                if (simState.showTrendsOverlay && element.group > 0 && element.period > 0) {
+                    const arrowUp = '<span class="trend-arrow-up">↑</span>';
+                    const arrowDown = '<span class="trend-arrow-down">↓</span>';
+                    const arrowRight = '<span class="trend-arrow-right">→</span>';
+                    const arrowLeft = '<span class="trend-arrow-left">←</span>';
+
+                    const property = simState.highlightProperty;
+                    if (property === 'electronegativity' || property === 'ionizationEnergy' || property === 'electronAffinity') {
+                        // Increases across period (right), generally increases up group (but down the table is decreasing)
+                        if (element.group < 18) cell.insertAdjacentHTML('beforeend', arrowRight);
+                        if (element.period > 1) cell.insertAdjacentHTML('beforeend', arrowUp); // Visually, smaller atomic radius (up) often means higher IE/EN
+                    } else if (property === 'atomicRadius') {
+                        // Decreases across period (left), increases down group (down)
+                        if (element.group > 1) cell.insertAdjacentHTML('beforeend', arrowLeft); // Visually for decrease
+                        if (element.period < 7) cell.insertAdjacentHTML('beforeend', arrowDown); // Visually for increase
+                    }
+                }
+            });
+        }
+
+        function selectElement(atomicNumber) {
+            simState.selectedElement = simState.elements.find(e => e.atomicNumber === atomicNumber);
+            updateInfoPanel();
+            updatePeriodicTableAppearance(); // To apply 'selected' class
+            updateTrendGraphScopeOptions(); // Update options for graph based on selected element
+            updateTrendGraph(); // Re-render graph if element changes
+        }
+
+        function updateInfoPanel() {
+            if (!simState.selectedElement) {
+                infoPanelEl.innerHTML = '<p class="text-center text-gray-500 italic">Select an element to see details.</p>';
+                return;
+            }
+
+            const el = simState.selectedElement;
+            let electronConfigHTML = el.electronConfiguration;
+            let valenceElectronsInfo = '';
+            if (el.valenceElectrons !== undefined && el.valenceElectrons !== null) {
+                valenceElectronsInfo = `<p class="font-medium">Valence Electrons: <span class="text-blue-600">${el.valenceElectrons}</span></p>`;
+            }
+
+            // Simplified electron configuration visualizer (Bohr-like for valence electrons)
+            let visualizerHTML = '';
+            const numValence = el.valenceElectrons;
+            if (numValence !== undefined && numValence !== null && numValence > 0) {
+                let electronDivs = '';
+                const outerShellRadius = 60; // Fixed size for outermost shell visual
+
+                for (let i = 0; i < numValence; i++) {
+                    const angle = (i / numValence) * 2 * Math.PI;
+                    const x = outerShellRadius * Math.cos(angle) * 0.7; // Shrink radius slightly
+                    const y = outerShellRadius * Math.sin(angle) * 0.7;
+                    electronDivs += `<div class="electron" style="top: ${50 + (y/150)*100}%; left: ${50 + (x/150)*100}%;"></div>`;
+                }
+
+                visualizerHTML = `
+                    <div class="electron-config-visualizer relative w-40 h-40 border-2 border-gray-300 rounded-full flex justify-center items-center mx-auto my-4 bg-gray-50">
+                        <div class="nucleus bg-blue-600 text-white text-xs font-bold w-10 h-10 flex justify-center items-center rounded-full z-10">
+                            ${el.atomicNumber}
+                        </div>
+                        <div class="shell border-dashed border-gray-400" style="width: 120px; height: 120px;"></div>
+                        ${electronDivs}
+                    </div>
+                `;
+            }
+
+
+            infoPanelEl.innerHTML = `
+                <div class="flex flex-col items-center gap-4 mb-4 text-center">
+                    <img src="${el.photo || 'https://upload.wikimedia.org/wikipedia/commons/e/ea/Periodic_table_no_image.svg'}" alt="${el.name}" class="w-24 h-24 object-cover rounded-md border border-gray-200 shadow-sm bg-gray-100 p-1">
+                    <div>
+                        <h3 class="text-2xl font-bold text-blue-700">${el.name} <span class="text-xl text-gray-500">(${el.symbol})</span></h3>
+                        <p class="text-lg font-semibold">Atomic Number: ${el.atomicNumber}</p>
+                        <p class="text-sm text-gray-600">Atomic Mass: ${el.atomicMass ? el.atomicMass.toFixed(3) : 'N/A'} amu</p>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-sm">
+                    <p><span class="font-medium">Group:</span> ${el.group === 0 ? 'N/A' : el.group}</p>
+                    <p><span class="font-medium">Period:</span> ${el.period === 0 ? 'N/A' : el.period}</p>
+                    <p><span class="font-medium">Block:</span> ${el.block.toUpperCase()}</p>
+                    <p><span class="font-medium">Type:</span> ${el.metallicCharacter || 'N/A'}</p>
+                    <p class="col-span-2"><span class="font-medium">Electron Configuration:</span> ${electronConfigHTML}</p>
+                    ${valenceElectronsInfo}
+                </div>
+                ${visualizerHTML}
+                <div class="mt-4 border-t border-gray-200 pt-4 grid grid-cols-2 gap-y-2 text-sm">
+                    <h4 class="col-span-2 text-md font-bold text-gray-700 mb-2">Key Properties:</h4>
+                    <p><span class="font-medium">Electronegativity:</span> ${el.electronegativity !== null ? el.electronegativity : 'N/A'}</p>
+                    <p><span class="font-medium">1st Ionization Energy:</span> ${el.ionizationEnergy !== null ? el.ionizationEnergy + ' kJ/mol' : 'N/A'}</p>
+                    <p><span class="font-medium">Electron Affinity:</span> ${el.electronAffinity !== null ? el.electronAffinity + ' kJ/mol' : 'N/A'}</p>
+                    <p><span class="font-medium">Atomic Radius:</span> ${el.atomicRadius !== null ? el.atomicRadius + ' pm' : 'N/A'}</p>
+                    <p><span class="font-medium">Melting Point:</span> ${el.meltingPoint !== null ? el.meltingPoint + ' °C' : 'N/A'}</p>
+                    <p><span class="font-medium">Boiling Point:</span> ${el.boilingPoint !== null ? el.boilingPoint + ' °C' : 'N/A'}</p>
+                    <p><span class="font-medium">Density:</span> ${el.density !== null ? el.density.toFixed(3) + ' g/cm³' : 'N/A'}</p>
+                    <p><span class="font-medium">State at STP:</span> ${el.stateAtSTP || 'N/A'}</p>
+                    <p class="col-span-2"><span class="font-medium">Current State (${simState.currentTemperature}°C):</span> ${getElementStateAtTemp(el, simState.currentTemperature)}</p>
+                    <p><span class="font-medium">Oxidation States:</span> ${el.oxidationStates && el.oxidationStates.length ? el.oxidationStates.join(', ') : 'N/A'}</p>
+                    <p><span class="font-medium">Magnetic Property:</span> ${el.isParamagnetic !== null ? (el.isParamagnetic ? 'Paramagnetic' : 'Diamagnetic') : 'N/A'}</p>
+                </div>
+            `;
+        }
+
+        function updateTrendGraphScopeOptions() {
+            if (simState.selectedElement && simState.selectedElement.period > 0 && simState.selectedElement.group > 0) {
+                graphScopePeriodSpan.textContent = simState.selectedElement.period;
+                graphScopeGroupSpan.textContent = simState.selectedElement.group;
+                trendGraphPeriodGroupOptions.classList.remove('hidden');
+            } else {
+                trendGraphPeriodGroupOptions.classList.add('hidden');
+            }
+        }
+
+        function updateTrendGraph() {
+            if (simState.trendGraphProperty === 'none' || !simState.selectedElement) {
+                trendGraphSection.classList.add('hidden');
+                if (simState.chartInstance) {
+                    simState.chartInstance.destroy();
+                    simState.chartInstance = null;
+                }
+                return;
+            }
+
+            trendGraphSection.classList.remove('hidden');
+            const propertyKey = simState.trendGraphProperty;
+            const propertyName = propertyHighlightSelect.querySelector(`option[value="${propertyKey}"]`).textContent;
+
+            let dataSet = [];
+            let labels = [];
+
+            let elementsForGraph = [];
+
+            if (simState.trendGraphScope === 'period' && simState.selectedElement.period > 0) {
+                elementsForGraph = simState.elements
+                    .filter(el => el.period === simState.selectedElement.period && el[propertyKey] !== null && el.block !== "f")
+                    .sort((a, b) => a.atomicNumber - b.atomicNumber);
+            } else if (simState.trendGraphScope === 'group' && simState.selectedElement.group > 0) {
+                elementsForGraph = simState.elements
+                    .filter(el => el.group === simState.selectedElement.group && el[propertyKey] !== null && el.block !== "f")
+                    .sort((a, b) => a.atomicNumber - b.atomicNumber);
+            } else {
+                trendGraphSection.classList.add('hidden');
+                return;
+            }
+
+            dataSet = elementsForGraph.map(el => el[propertyKey]);
+            labels = elementsForGraph.map(el => el.symbol);
+
+            if (simState.chartInstance) {
+                simState.chartInstance.destroy();
+            }
+
+            const ctx = trendChartCanvas.getContext('2d');
+            simState.chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: `${propertyName}`,
+                        data: dataSet,
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                        tension: 0.3,
+                        pointBackgroundColor: elementsForGraph.map(el => el.atomicNumber === simState.selectedElement.atomicNumber ? '#ef4444' : '#3b82f6'),
+                        pointBorderColor: '#fff',
+                        pointHoverBackgroundColor: '#fff',
+                        pointHoverBorderColor: '#3b82f6',
+                        pointRadius: 6,
+                        pointHoverRadius: 8,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: `${propertyName} ${simState.trendGraphScope === 'period' ? 'Across Period ' + simState.selectedElement.period : 'Down Group ' + simState.selectedElement.group}`,
+                            font: { size: 16 }
+                        },
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return `${context.dataset.label}: ${context.raw}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Element Symbol',
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: propertyName,
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+
+        // Event Listeners
+        propertyHighlightSelect.addEventListener('change', (event) => {
+            simState.highlightProperty = event.target.value;
+            updatePeriodicTableAppearance();
+        });
+
+        temperatureSlider.addEventListener('input', (event) => {
+            simState.currentTemperature = parseFloat(event.target.value);
+            temperatureValueSpan.textContent = `${simState.currentTemperature} °C`;
+            updatePeriodicTableAppearance();
+            if (simState.selectedElement) updateInfoPanel(); // Update state in info panel
+        });
+
+        showTrendsOverlayCheckbox.addEventListener('change', (event) => {
+            simState.showTrendsOverlay = event.target.checked;
+            updatePeriodicTableAppearance();
+        });
+
+        resetAllBtn.addEventListener('click', () => {
+            simState.selectedElement = null;
+            simState.highlightProperty = "none";
+            simState.currentTemperature = 25;
+            simState.showTrendsOverlay = false;
+            simState.trendGraphProperty = "none";
+            simState.trendGraphScope = "period";
+
+            propertyHighlightSelect.value = "none";
+            temperatureSlider.value = 25;
+            temperatureValueSpan.textContent = "25 °C";
+            showTrendsOverlayCheckbox.checked = false;
+            trendGraphSelector.value = "none";
+            document.querySelector('input[name="graphScope"][value="period"]').checked = true;
+
+            updateInfoPanel();
+            updatePeriodicTableAppearance();
+            updateTrendGraphScopeOptions();
+            updateTrendGraph();
+        });
+
+        trendGraphSelector.addEventListener('change', (event) => {
+            simState.trendGraphProperty = event.target.value;
+            updateTrendGraph();
+            updateTrendGraphScopeOptions(); // Ensure options are visible if a property is selected
+        });
+
+        graphScopeRadios.forEach(radio => {
+            radio.addEventListener('change', (event) => {
+                simState.trendGraphScope = event.target.value;
+                updateTrendGraph();
+            });
+        });
+
+
+        // Initial rendering
+        renderPeriodicTable();
+        updateInfoPanel(); // Render empty panel initially
+        updateTrendGraphScopeOptions(); // Hide scope options initially
+        updateTrendGraph(); // Hide graph initially
+
+        // Set default selected element (e.g., Hydrogen)
+        selectElement(1);
+
+    </script>
+</body>
+</html>

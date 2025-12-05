@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Surface Tension & Macroscopic Effects Simulation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap");
+      body {
+        font-family: "Nunito", sans-serif;
+        background-color: #f3f4f6;
+        height: 100vh;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+
+      /* PhET-like UI Styling */
+      .phet-panel {
+        background: #ffffff;
+        border-radius: 12px;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1),
+          0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        border: 1px solid #e5e7eb;
+      }
+
+      .slider-track {
+        -webkit-appearance: none;
+        width: 100%;
+        height: 8px;
+        border-radius: 5px;
+        background: #d1d5db;
+        outline: none;
+        opacity: 0.9;
+        transition: opacity 0.2s;
+      }
+
+      .slider-track:hover {
+        opacity: 1;
+      }
+
+      .slider-track::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: #3b82f6;
+        cursor: pointer;
+        border: 2px solid white;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+      }
+
+      .slider-track::-moz-range-thumb {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: #3b82f6;
+        cursor: pointer;
+        border: 2px solid white;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+      }
+
+      .btn-phet {
+        background-color: #3b82f6;
+        color: white;
+        padding: 0.5rem 1rem;
+        border-radius: 0.5rem;
+        font-weight: 600;
+        transition: background-color 0.2s;
+        border: none;
+        cursor: pointer;
+      }
+
+      .btn-phet:hover {
+        background-color: #2563eb;
+      }
+
+      .btn-phet.secondary {
+        background-color: #e5e7eb;
+        color: #374151;
+      }
+      .btn-phet.secondary:hover {
+        background-color: #d1d5db;
+      }
+
+      .btn-phet.active {
+        background-color: #1e40af;
+        box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.2);
+      }
+
+      canvas {
+        touch-action: none;
+      }
+
+      .tab-btn {
+        @apply px-4 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-200 rounded-t-lg hover:bg-gray-100 focus:z-10;
+      }
+      .tab-btn.active {
+        @apply text-blue-600 bg-gray-50 border-b-0;
+      }
+
+      /* Tooltip container */
+      .tooltip {
+        position: relative;
+        display: inline-block;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Header -->
+    <header
+      class="bg-white shadow-sm z-10 p-3 flex justify-between items-center"
+    >
+      <div class="flex items-center gap-2">
+        <div
+          class="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold text-lg"
+        >
+          S
+        </div>
+        <h1 class="text-xl font-bold text-gray-800">Surface Tension Lab</h1>
+      </div>
+      <div class="flex gap-4">
+        <button
+          onclick="resetSim()"
+          class="btn-phet bg-orange-500 hover:bg-orange-600 flex items-center gap-2"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            class="h-4 w-4"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+            />
+          </svg>
+          Reset All
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <div class="flex flex-1 overflow-hidden">
+      <!-- Simulation Stage -->
+      <div
+        class="flex-1 relative bg-gray-100 flex flex-col items-center justify-center p-4"
+      >
+        <!-- Mode Tabs -->
+        <div
+          class="absolute top-4 left-1/2 transform -translate-x-1/2 flex rounded-md shadow-sm"
+          role="group"
+        >
+          <button
+            type="button"
+            class="tab-btn active"
+            onclick="setScenario('droplet')"
+            id="btn-droplet"
+          >
+            Droplet Shape
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            onclick="setScenario('capillary')"
+            id="btn-capillary"
+          >
+            Capillary Action
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            onclick="setScenario('floating')"
+            id="btn-floating"
+          >
+            Floating Object
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            onclick="setScenario('bubble')"
+            id="btn-bubble"
+          >
+            Soap Bubble
+          </button>
+        </div>
+
+        <!-- Canvas Container -->
+        <div
+          class="relative w-full h-full max-w-5xl max-h-[80vh] bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden"
+        >
+          <canvas id="simCanvas"></canvas>
+
+          <!-- Overlay Data Box -->
+          <div
+            class="absolute top-4 right-4 bg-white/90 backdrop-blur p-3 rounded-lg shadow border border-gray-200 text-sm w-48 pointer-events-none select-none"
+          >
+            <h3 class="font-bold text-gray-700 border-b pb-1 mb-2">
+              Real-time Data
+            </h3>
+            <div class="flex justify-between mb-1">
+              <span class="text-gray-600">Surface Tension (γ):</span>
+              <span class="font-mono font-bold text-blue-600" id="disp-gamma"
+                >0.072</span
+              >
+              <span class="text-xs">N/m</span>
+            </div>
+            <div class="flex justify-between mb-1">
+              <span class="text-gray-600">Density (ρ):</span>
+              <span class="font-mono font-bold text-gray-800" id="disp-density"
+                >1000</span
+              >
+              <span class="text-xs">kg/m³</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-600">Est. Contact Angle:</span>
+              <span class="font-mono font-bold text-purple-600" id="disp-angle"
+                >45</span
+              >
+              <span class="text-xs">deg</span>
+            </div>
+            <div
+              id="extra-data"
+              class="mt-2 pt-2 border-t border-gray-200 text-xs text-gray-500"
+            >
+              <!-- Dynamic content based on scenario -->
+            </div>
+          </div>
+
+          <!-- Legend/Overlay Controls -->
+          <div class="absolute bottom-4 left-4 flex gap-2">
+            <label
+              class="flex items-center space-x-2 bg-white/90 p-2 rounded shadow border cursor-pointer"
+            >
+              <input
+                type="checkbox"
+                id="check-vectors"
+                class="form-checkbox text-blue-600 rounded"
+              />
+              <span class="text-sm font-semibold text-gray-700"
+                >Show Forces</span
+              >
+            </label>
+            <label
+              class="flex items-center space-x-2 bg-white/90 p-2 rounded shadow border cursor-pointer"
+            >
+              <input
+                type="checkbox"
+                id="check-molecules"
+                class="form-checkbox text-blue-600 rounded"
+              />
+              <span class="text-sm font-semibold text-gray-700"
+                >Molecular View</span
+              >
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Control Panel -->
+      <div
+        class="w-80 bg-white border-l border-gray-200 p-5 overflow-y-auto shadow-xl z-20 flex flex-col gap-6"
+      >
+        <!-- Liquid Selection -->
+        <div class="phet-panel p-4">
+          <label class="block text-sm font-bold text-gray-700 mb-2"
+            >Liquid Type</label
+          >
+          <select
+            id="select-liquid"
+            onchange="updateLiquidType()"
+            class="w-full p-2 border border-gray-300 rounded-md bg-gray-50 focus:ring-blue-500 focus:border-blue-500"
+          >
+            <option value="water">Water (20°C)</option>
+            <option value="mercury">Mercury</option>
+            <option value="ethanol">Ethanol</option>
+            <option value="glycerin">Glycerin</option>
+            <option value="oil">Olive Oil</option>
+          </select>
+        </div>
+
+        <!-- Material Selection -->
+        <div class="phet-panel p-4">
+          <label class="block text-sm font-bold text-gray-700 mb-2"
+            >Surface/Material</label
+          >
+          <select
+            id="select-material"
+            onchange="updateMaterial()"
+            class="w-full p-2 border border-gray-300 rounded-md bg-gray-50"
+          >
+            <option value="glass">Clean Glass</option>
+            <option value="plastic">Plastic (Polystyrene)</option>
+            <option value="wax">Paraffin Wax</option>
+            <option value="superhydrophobic">Superhydrophobic</option>
+          </select>
+        </div>
+
+        <!-- Sliders -->
+        <div class="phet-panel p-4 flex flex-col gap-4">
+          <div>
+            <div class="flex justify-between mb-1">
+              <label class="text-sm font-semibold text-gray-700"
+                >Temperature</label
+              >
+              <span
+                class="text-xs font-mono bg-gray-100 px-1 rounded"
+                id="val-temp"
+                >20°C</span
+              >
+            </div>
+            <input
+              type="range"
+              id="slider-temp"
+              min="0"
+              max="100"
+              value="20"
+              class="slider-track"
+              oninput="updateSliders()"
+            />
+            <div class="flex justify-between text-xs text-gray-400 mt-1">
+              <span>Cold</span>
+              <span>Hot</span>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex justify-between mb-1">
+              <label class="text-sm font-semibold text-gray-700"
+                >Surfactant (Soap)</label
+              >
+              <span
+                class="text-xs font-mono bg-gray-100 px-1 rounded"
+                id="val-surf"
+                >0%</span
+              >
+            </div>
+            <input
+              type="range"
+              id="slider-surf"
+              min="0"
+              max="100"
+              value="0"
+              class="slider-track"
+              oninput="updateSliders()"
+            />
+            <div class="flex justify-between text-xs text-gray-400 mt-1">
+              <span>Pure</span>
+              <span>Soapy</span>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex justify-between mb-1">
+              <label class="text-sm font-semibold text-gray-700">Gravity</label>
+              <span
+                class="text-xs font-mono bg-gray-100 px-1 rounded"
+                id="val-grav"
+                >9.8 m/s²</span
+              >
+            </div>
+            <input
+              type="range"
+              id="slider-grav"
+              min="0"
+              max="25"
+              step="0.1"
+              value="9.8"
+              class="slider-track"
+              oninput="updateSliders()"
+            />
+            <div class="flex justify-between text-xs text-gray-400 mt-1">
+              <span>0 (Space)</span>
+              <span>25 (Jupiter)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Conceptual Graph -->
+        <div class="phet-panel p-4 flex-1 flex flex-col">
+          <label class="block text-sm font-bold text-gray-700 mb-2"
+            >System Surface Energy</label
+          >
+          <div class="relative h-32 w-full">
+            <canvas id="energyChart"></canvas>
+          </div>
+          <p class="text-xs text-gray-500 mt-2 text-center">
+            Surface Tension minimizes energy by minimizing area.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      /**
+       * SIMULATION STATE & CONFIGURATION
+       */
+
+      const canvas = document.getElementById("simCanvas");
+      const ctx = canvas.getContext("2d");
+
+      // Physical Constants (Base values at 20C)
+      const LIQUIDS = {
+        water: {
+          name: "Water",
+          gamma: 0.0728,
+          density: 1000,
+          color: "rgba(59, 130, 246, 0.6)",
+          molecules: "#a5f3fc",
+        },
+        mercury: {
+          name: "Mercury",
+          gamma: 0.486,
+          density: 13534,
+          color: "rgba(156, 163, 175, 0.95)",
+          molecules: "#e5e7eb",
+        },
+        ethanol: {
+          name: "Ethanol",
+          gamma: 0.022,
+          density: 789,
+          color: "rgba(255, 255, 255, 0.4)",
+          molecules: "#f3f4f6",
+        }, // slightly visible
+        glycerin: {
+          name: "Glycerin",
+          gamma: 0.064,
+          density: 1260,
+          color: "rgba(251, 191, 36, 0.6)",
+          molecules: "#fde68a",
+        },
+        oil: {
+          name: "Olive Oil",
+          gamma: 0.032,
+          density: 917,
+          color: "rgba(234, 179, 8, 0.7)",
+          molecules: "#fef08a",
+        },
+      };
+
+      // Material Contact Angle Baselines (approximate degrees for Water)
+      // We will derive other liquid angles based on relative surface tensions roughly
+      const MATERIALS = {
+        glass: { name: "Glass", baseAngle: 20 }, // Hydrophilic
+        plastic: { name: "Plastic", baseAngle: 70 },
+        wax: { name: "Wax", baseAngle: 105 }, // Hydrophobic
+        superhydrophobic: { name: "Superhydrophobic", baseAngle: 150 },
+      };
+
+      const state = {
+        liquid: "water",
+        material: "glass",
+        temp: 20, // Celsius
+        surfactant: 0, // %
+        gravity: 9.8, // m/s^2
+        scenario: "droplet", // droplet, capillary, floating, bubble
+
+        // Calculated Properties
+        currentGamma: 0,
+        currentDensity: 0,
+        currentAngle: 0, // Radians
+
+        // Sim State
+        floatingObjectY: 0,
+        floatingObjectV: 0,
+        isSinking: false,
+
+        bubbleRadius: 100,
+        bubblePopped: false,
+      };
+
+      // Chart.js Setup
+      let energyChart;
+
+      /**
+       * INITIALIZATION & EVENTS
+       */
+      function init() {
+        resizeCanvas();
+        window.addEventListener("resize", resizeCanvas);
+
+        initChart();
+        updatePhysics();
+        animate();
+      }
+
+      function resizeCanvas() {
+        const parent = canvas.parentElement;
+        canvas.width = parent.clientWidth;
+        canvas.height = parent.clientHeight;
+      }
+
+      function initChart() {
+        const ctxChart = document
+          .getElementById("energyChart")
+          .getContext("2d");
+        energyChart = new Chart(ctxChart, {
+          type: "bar",
+          data: {
+            labels: ["Current"],
+            datasets: [
+              {
+                label: "Surface Energy",
+                data: [50],
+                backgroundColor: "#3b82f6",
+                borderRadius: 4,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              y: { beginAtZero: true, max: 100, display: false },
+              x: { display: false },
+            },
+          },
+        });
+      }
+
+      /**
+       * CONTROL HANDLERS
+       */
+      function setScenario(mode) {
+        state.scenario = mode;
+        state.bubblePopped = false;
+        state.isSinking = false;
+        state.floatingObjectY = 0;
+        state.floatingObjectV = 0;
+
+        // Update UI tabs
+        document
+          .querySelectorAll(".tab-btn")
+          .forEach((b) => b.classList.remove("active"));
+        document.getElementById(`btn-${mode}`).classList.add("active");
+      }
+
+      function updateLiquidType() {
+        state.liquid = document.getElementById("select-liquid").value;
+        updatePhysics();
+      }
+
+      function updateMaterial() {
+        state.material = document.getElementById("select-material").value;
+        updatePhysics();
+      }
+
+      function updateSliders() {
+        state.temp = parseFloat(document.getElementById("slider-temp").value);
+        state.surfactant = parseFloat(
+          document.getElementById("slider-surf").value
+        );
+        state.gravity = parseFloat(
+          document.getElementById("slider-grav").value
+        );
+
+        // UI Label Updates
+        document.getElementById("val-temp").innerText = state.temp + "°C";
+        document.getElementById("val-surf").innerText = state.surfactant + "%";
+        document.getElementById("val-grav").innerText =
+          state.gravity.toFixed(1) + " m/s²";
+
+        updatePhysics();
+      }
+
+      function resetSim() {
+        document.getElementById("select-liquid").value = "water";
+        document.getElementById("select-material").value = "glass";
+        document.getElementById("slider-temp").value = 20;
+        document.getElementById("slider-surf").value = 0;
+        document.getElementById("slider-grav").value = 9.8;
+
+        state.bubblePopped = false;
+        state.isSinking = false;
+
+        updateLiquidType();
+        updateMaterial();
+        updateSliders();
+        setScenario("droplet");
+      }
+
+      /**
+       * PHYSICS LOGIC
+       */
+      function updatePhysics() {
+        const baseLiq = LIQUIDS[state.liquid];
+        const baseMat = MATERIALS[state.material];
+
+        // 1. Temperature Effect: approx -0.1% per degree C increase relative to 20C
+        // Simplification for simulation visibility
+        const tempFactor = 1 - (state.temp - 20) * 0.005;
+
+        // 2. Surfactant Effect: Exponential decay of surface tension
+        // At 100% surfactant, tension drops significantly (e.g. to 30%)
+        const surfFactor = Math.exp(-state.surfactant / 30);
+
+        let gamma = baseLiq.gamma * Math.max(0.1, tempFactor) * surfFactor;
+        state.currentGamma = Math.max(0.001, gamma); // Clamp min
+
+        // Density slightly affected by temp
+        state.currentDensity =
+          baseLiq.density * (1 - (state.temp - 20) * 0.0002);
+
+        // 3. Contact Angle Calculation (Conceptual Model)
+        // Young's Equation: cos(theta) = (gamma_sv - gamma_sl) / gamma_lv
+        // We will approximate based on material baseline and liquid type
+
+        let angleBase = baseMat.baseAngle;
+
+        // Mercury is non-wetting on almost everything
+        if (state.liquid === "mercury") {
+          angleBase = 140; // High base for mercury
+          if (state.material === "superhydrophobic") angleBase = 170;
+        }
+        // Oils wet plastics well
+        else if (
+          (state.liquid === "oil" || state.liquid === "ethanol") &&
+          (state.material === "plastic" || state.material === "wax")
+        ) {
+          angleBase = 10;
+        }
+
+        // Surfactants reduce surface tension, usually improving wetting (reducing angle)
+        // If surfactant is high, angle tends towards 0
+        let currentAngleDeg = angleBase * surfFactor;
+
+        // Gravity effect on droplet shape (flattening) is visual, handled in draw
+        // But logically, contact angle is a surface property.
+
+        state.currentAngle = (currentAngleDeg * Math.PI) / 180;
+
+        // Update Display
+        document.getElementById("disp-gamma").innerText =
+          state.currentGamma.toFixed(3);
+        document.getElementById("disp-density").innerText = Math.round(
+          state.currentDensity
+        );
+        document.getElementById("disp-angle").innerText =
+          Math.round(currentAngleDeg);
+
+        // Update Energy Chart (Conceptual: Gamma is proportional to Energy per area)
+        // Normalized for display
+        const maxGamma = 0.5; // Mercury approx
+        const energyVal = (state.currentGamma / maxGamma) * 100;
+        energyChart.data.datasets[0].data[0] = energyVal;
+        energyChart.update("none");
+
+        // Floating Object Check
+        checkFloatingPhysics();
+
+        // Bubble Pop Check
+        if (state.scenario === "bubble" && state.currentGamma < 0.02) {
+          state.bubblePopped = true;
+        }
+      }
+
+      function checkFloatingPhysics() {
+        // Model: A steel needle (density ~8000 kg/m3), radius r, length L
+        // Max Force Surface Tension (up) = 2 * L * gamma * cos(theta_vertical) ~ 2 * L * gamma
+        // Weight (down) = density_obj * volume * g = rho * pi * r^2 * L * g
+        // Stability Condition: 2 gamma > rho * pi * r^2 * g (approx per unit length)
+
+        if (state.scenario !== "floating") return;
+
+        // Arbitrary constants for the simulation visual scale
+        const needleRho = 7800; // Steel
+        const needleRadius = 0.001; // 1mm
+
+        const maxTensionForce = 2 * state.currentGamma; // Per unit length
+        const weightForce =
+          needleRho * Math.PI * Math.pow(needleRadius, 2) * state.gravity;
+
+        // If weight > tension support, sink
+        // Also sink if contact angle implies wetting (theta < 90 usually means it pulls it in,
+        // though floating needles rely on the depression angle.
+        // Simply: if gamma is too low relative to gravity.
+
+        // Add a multiplier for simulation feel
+        const supportFactor = 2.5;
+
+        if (weightForce > maxTensionForce * supportFactor) {
+          state.isSinking = true;
+        } else {
+          state.isSinking = false;
+          state.floatingObjectY = 0; // Reset to surface
+        }
+      }
+
+      /**
+       * RENDERING LOOP
+       */
+      function animate() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const width = canvas.width;
+        const height = canvas.height;
+        const cx = width / 2;
+        const cy = height / 2;
+
+        // Molecular View Overlay Draw Function (used inside scenarios)
+        const drawMolecules = (areaX, areaY, areaW, areaH) => {
+          if (!document.getElementById("check-molecules").checked) return;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(areaX, areaY, areaW, areaH);
+          ctx.clip();
+
+          const molColor = LIQUIDS[state.liquid].molecules;
+          ctx.fillStyle = molColor;
+          ctx.strokeStyle = "rgba(0,0,0,0.1)";
+
+          // Pseudo-random grid of molecules
+          const spacing = 15;
+          const timeOffset = Date.now() / 200; // animation speed
+
+          // Temperature jitter
+          const jitter = (state.temp / 100) * 3;
+
+          for (let y = areaY; y < areaY + areaH; y += spacing) {
+            for (let x = areaX; x < areaX + areaW; x += spacing) {
+              let jx = (Math.random() - 0.5) * jitter;
+              let jy = (Math.random() - 0.5) * jitter;
+
+              // Brownian motion approximation
+              jx += Math.sin(x + timeOffset) * 1;
+              jy += Math.cos(y + timeOffset) * 1;
+
+              ctx.beginPath();
+              ctx.arc(x + jx, y + jy, 4, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+            }
+          }
+          ctx.restore();
+        };
+
+        // Draw Vector Helper
+        const drawVector = (x, y, dx, dy, color, label) => {
+          if (!document.getElementById("check-vectors").checked) return;
+
+          const headlen = 10;
+          const angle = Math.atan2(dy, dx);
+          const len = Math.sqrt(dx * dx + dy * dy);
+
+          // Scale vector for visibility but clamp max length
+          const scale = 1;
+          const endX = x + dx * scale;
+          const endY = y + dy * scale;
+
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(endX, endY);
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 3;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(endX, endY);
+          ctx.lineTo(
+            endX - headlen * Math.cos(angle - Math.PI / 6),
+            endY - headlen * Math.sin(angle - Math.PI / 6)
+          );
+          ctx.lineTo(
+            endX - headlen * Math.cos(angle + Math.PI / 6),
+            endY - headlen * Math.sin(angle + Math.PI / 6)
+          );
+          ctx.fillStyle = color;
+          ctx.fill();
+
+          if (label) {
+            ctx.fillStyle = "#374151";
+            ctx.font = "bold 12px Nunito";
+            ctx.fillText(label, endX + 10, endY);
+          }
+        };
+
+        // --- SCENARIO 1: DROPLET ---
+        if (state.scenario === "droplet") {
+          const groundY = cy + 100;
+
+          // Material Surface
+          ctx.fillStyle = "#9ca3af";
+          ctx.fillRect(cx - 200, groundY, 400, 20);
+          ctx.fillStyle = "#4b5563";
+          ctx.font = "14px Nunito";
+          ctx.fillText(MATERIALS[state.material].name, cx - 190, groundY + 16);
+
+          // Droplet Logic
+          // We use Bezier curves to approximate droplet shape
+          // Height/Width ratio depends on Contact Angle and Gravity
+
+          // Flattening factor due to gravity: High gravity -> flatter
+          // High surface tension -> rounder (resists gravity)
+          // Bond number Bo = rho * g * L^2 / gamma
+          const gravityEffect =
+            (state.currentDensity * state.gravity) /
+            (state.currentGamma * 20000);
+
+          // Shape calculations
+          const volume = 8000; // arbitrary pixels squared
+          // Pure geometrical relation roughly:
+          let h_to_w_ratio = Math.tan(state.currentAngle / 2);
+
+          // Modify by gravity (flattens)
+          // If angle > 90 (hydrophobic), gravity creates a "puddle" with rounded edges or a flattened sphere
+          // If angle < 90 (hydrophilic), gravity spreads it thinner
+
+          // Simplified visual interpolation
+          let flatness = Math.min(0.9, gravityEffect * 5); // 0 = sphere, 1 = pancake
+          if (state.gravity < 0.5) flatness = 0; // Space = sphere
+
+          let angle = state.currentAngle;
+
+          // Draw Droplet
+          ctx.beginPath();
+          const baseWidth = 100 + flatness * 100 + (Math.PI - angle) * 40;
+          const height = volume / baseWidth; // Conservation of area approx
+
+          const leftX = cx - baseWidth / 2;
+          const rightX = cx + baseWidth / 2;
+
+          // Control points for bezier
+          // If wetting (angle small): control points low
+          // If non-wetting (angle large): control points curve inward
+
+          const cpHeight = height * (1 + Math.cos(angle)) * 1.5;
+          // Adjust control point X based on contact angle to visually match theta at contact line
+          const cpOffset = (Math.PI / 2 - angle) * 40;
+
+          ctx.moveTo(leftX, groundY);
+          ctx.bezierCurveTo(
+            leftX + cpOffset,
+            groundY - cpHeight,
+            rightX - cpOffset,
+            groundY - cpHeight,
+            rightX,
+            groundY
+          );
+          ctx.closePath();
+
+          ctx.fillStyle = LIQUIDS[state.liquid].color;
+          ctx.fill();
+          ctx.strokeStyle = LIQUIDS[state.liquid].color
+            .replace("0.6", "1")
+            .replace("0.4", "1");
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          // Draw Molecules inside (clip to droplet path)
+          ctx.save();
+          ctx.clip();
+          drawMolecules(leftX - 50, groundY - 150, baseWidth + 100, 150);
+          ctx.restore();
+
+          // Vectors
+          // Tension Vectors at contact point (Right side)
+          const vLen = 60;
+          // Surface Tension (Solid-Liquid - conceptual, usually not drawn but Liquid-Gas is)
+          // Draw Liquid-Gas vector tangent to curve
+          drawVector(
+            rightX,
+            groundY,
+            -Math.cos(angle) * vLen,
+            -Math.sin(angle) * vLen,
+            "red",
+            "γ_lg"
+          );
+          // Adhesion (Solid-Liquid) vs Cohesion logic
+          // Draw horizontal components
+          drawVector(rightX, groundY, -vLen, 0, "green", "γ_sl - γ_sg");
+
+          // Angle Arc
+          ctx.beginPath();
+          ctx.arc(rightX, groundY, 30, Math.PI, Math.PI + angle); // Measuring from inside liquid
+          ctx.strokeStyle = "#4b5563";
+          ctx.setLineDash([2, 2]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = "#111";
+          ctx.font = "12px Nunito";
+          ctx.fillText("θ", rightX - 15, groundY - 5);
+
+          // Zero G Warning
+          if (state.gravity < 0.5) {
+            ctx.fillStyle = "black";
+            ctx.fillText(
+              "Zero Gravity: Spherical Minimization",
+              cx - 80,
+              groundY - 120
+            );
+          }
+        }
+
+        // --- SCENARIO 2: CAPILLARY ---
+        else if (state.scenario === "capillary") {
+          const reservoirY = cy + 100;
+          const tubeX = cx;
+          const tubeRadius = 20; // r in pixels
+          const reservoirW = 300;
+
+          // Physics Calculation: Jurin's Law
+          // h = (2 * gamma * cos(theta)) / (rho * g * r)
+          // Convert units visually
+          const r_meters = 0.001; // 1mm tube real world reference
+          let h_meters = 0;
+
+          if (state.gravity > 0.1) {
+            h_meters =
+              (2 * state.currentGamma * Math.cos(state.currentAngle)) /
+              (state.currentDensity * state.gravity * r_meters);
+          } else {
+            h_meters = 0.1; // In space, liquid climbs indefinitely or fills tube. We cap it.
+          }
+
+          const pxPerMeter = 2000;
+          let h_px = h_meters * pxPerMeter;
+
+          // Clamp height for visual bounds
+          h_px = Math.max(-100, Math.min(250, h_px));
+          if (state.gravity < 0.1) h_px = 250; // Fill tube in zero g
+
+          // Draw Reservoir Liquid
+          ctx.fillStyle = LIQUIDS[state.liquid].color;
+          ctx.fillRect(cx - reservoirW / 2, reservoirY, reservoirW, 100);
+
+          // Molecules in Reservoir
+          drawMolecules(cx - reservoirW / 2, reservoirY, reservoirW, 100);
+
+          // Draw Tube (Walls)
+          ctx.strokeStyle = "#e5e7eb"; // glass-ish
+          if (state.material !== "glass") ctx.strokeStyle = "#9ca3af";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(tubeX - tubeRadius, reservoirY - 280);
+          ctx.lineTo(tubeX - tubeRadius, reservoirY + 80);
+          ctx.moveTo(tubeX + tubeRadius, reservoirY - 280);
+          ctx.lineTo(tubeX + tubeRadius, reservoirY + 80);
+          ctx.stroke();
+
+          // Liquid Column
+          const meniscusY = reservoirY - h_px;
+          ctx.beginPath();
+          ctx.moveTo(tubeX - tubeRadius, reservoirY);
+          ctx.lineTo(tubeX - tubeRadius, meniscusY);
+
+          // Meniscus Curve
+          // If angle < 90 (concave), CP is below. If > 90 (convex), CP is above.
+          const sag = 10 * Math.cos(state.currentAngle);
+          ctx.bezierCurveTo(
+            tubeX - tubeRadius + 10,
+            meniscusY + sag,
+            tubeX + tubeRadius - 10,
+            meniscusY + sag,
+            tubeX + tubeRadius,
+            meniscusY
+          );
+
+          ctx.lineTo(tubeX + tubeRadius, reservoirY);
+          ctx.closePath();
+          ctx.fill();
+
+          // Ruler / Measurement
+          ctx.fillStyle = "black";
+          ctx.font = "12px monospace";
+          // Draw tick marks
+          ctx.beginPath();
+          ctx.moveTo(tubeX + tubeRadius + 10, reservoirY);
+          ctx.lineTo(tubeX + tubeRadius + 20, reservoirY); // Zero
+          ctx.stroke();
+          ctx.fillText("0", tubeX + tubeRadius + 25, reservoirY + 4);
+
+          ctx.beginPath();
+          ctx.moveTo(tubeX + tubeRadius + 10, meniscusY);
+          ctx.lineTo(tubeX + tubeRadius + 20, meniscusY);
+          ctx.stroke();
+          ctx.fillText(
+            (h_meters * 1000).toFixed(1) + "mm",
+            tubeX + tubeRadius + 25,
+            meniscusY + 4
+          );
+
+          // Forces on Meniscus
+          if (Math.abs(h_px) > 5) {
+            // Adhesive Force (pulling up along wall)
+            drawVector(
+              tubeX - tubeRadius,
+              meniscusY,
+              0,
+              -30 * Math.cos(state.currentAngle),
+              "green",
+              "Adhesion"
+            );
+            // Weight of column (down center)
+            drawVector(tubeX, meniscusY + h_px / 2, 0, 30, "black", "mg");
+          }
+
+          // Extra Data
+          document.getElementById("extra-data").innerHTML = `
+<div class="flex justify-between font-semibold text-blue-800">
+<span>Capillary Rise:</span>
+<span>${(h_meters * 1000).toFixed(2)} mm</span>
+</div>
+`;
+        }
+
+        // --- SCENARIO 3: FLOATING OBJECT ---
+        else if (state.scenario === "floating") {
+          const waterLevel = cy + 50;
+
+          // Draw Water
+          ctx.fillStyle = LIQUIDS[state.liquid].color;
+          ctx.fillRect(0, waterLevel, width, height - waterLevel);
+          drawMolecules(0, waterLevel, width, height - waterLevel);
+
+          // Physics Animation for Sinking
+          if (state.isSinking) {
+            state.floatingObjectV += state.gravity * 0.05; // Acceleration
+            state.floatingObjectY += state.floatingObjectV;
+          } else {
+            // Bobbing effect
+            state.floatingObjectY = Math.sin(Date.now() / 500) * 2;
+          }
+
+          const objX = cx;
+          const objY = waterLevel + state.floatingObjectY;
+          const objRadius = 15; // Visual radius of the needle cross-section
+
+          // Depression in water surface (only if not sinking)
+          if (!state.isSinking) {
+            ctx.beginPath();
+            ctx.moveTo(objX - 60, waterLevel);
+            // Smooth depression
+            ctx.bezierCurveTo(
+              objX - 20,
+              waterLevel,
+              objX - 20,
+              objY + objRadius,
+              objX,
+              objY + objRadius
+            );
+            ctx.bezierCurveTo(
+              objX + 20,
+              objY + objRadius,
+              objX + 20,
+              waterLevel,
+              objX + 60,
+              waterLevel
+            );
+            ctx.strokeStyle = LIQUIDS[state.liquid].color.replace("0.6", "1");
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Tension Vectors (Up and Angled)
+            const angleDepression = Math.PI / 4; // visual approx
+            drawVector(
+              objX - objRadius,
+              objY + objRadius / 2,
+              -20,
+              -20,
+              "red",
+              ""
+            );
+            drawVector(
+              objX + objRadius,
+              objY + objRadius / 2,
+              20,
+              -20,
+              "red",
+              "Tension"
+            );
+          }
+
+          // Draw Object (Needle Cross-Section)
+          ctx.beginPath();
+          ctx.arc(objX, objY, objRadius, 0, Math.PI * 2);
+          ctx.fillStyle = "#4b5563"; // Steel
+          ctx.fill();
+          ctx.stroke();
+
+          // Gravity Vector
+          drawVector(objX, objY, 0, 40, "black", "mg");
+
+          if (state.isSinking && state.floatingObjectY > 200) {
+            // Reset logic visual hint
+            ctx.fillStyle = "gray";
+            ctx.fillText(
+              "Object Sunk. Reset or Increase Tension.",
+              cx - 100,
+              cy - 50
+            );
+          }
+        }
+
+        // --- SCENARIO 4: SOAP BUBBLE ---
+        else if (state.scenario === "bubble") {
+          const bubbleX = cx;
+          const bubbleY = cy;
+
+          if (state.bubblePopped) {
+            // Burst animation frame
+            ctx.fillStyle = "gray";
+            ctx.font = "20px Nunito";
+            ctx.fillText("POP! Surface Tension too low.", cx - 120, cy);
+          } else {
+            // Calculate Pressure Difference: Laplace Pressure dP = 4 * gamma / R
+            // For a soap bubble (2 surfaces), it's 4*gamma/R. For droplet in air, 2*gamma/R.
+            // We assume soap bubble (hollow).
+
+            const R_meters = 0.05; // 5cm
+            const dP = (4 * state.currentGamma) / R_meters; // Pascals
+
+            // Visual Bubble
+            // Wobble
+            const time = Date.now() / 500;
+            const wobble = Math.sin(time) * 2;
+
+            // Iridescence Gradient
+            const gradient = ctx.createRadialGradient(
+              bubbleX - 20,
+              bubbleY - 20,
+              10,
+              bubbleX,
+              bubbleY,
+              100
+            );
+            gradient.addColorStop(0, "rgba(255, 255, 255, 0.8)");
+            gradient.addColorStop(0.5, "rgba(100, 200, 255, 0.2)");
+            gradient.addColorStop(0.9, "rgba(255, 100, 255, 0.3)");
+            gradient.addColorStop(1, "rgba(255, 255, 255, 0.4)");
+
+            ctx.beginPath();
+            ctx.arc(bubbleX, bubbleY + wobble, 100, 0, Math.PI * 2);
+            ctx.fillStyle = gradient;
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
+            ctx.stroke();
+
+            // Pressure Gauge visual
+            ctx.fillStyle = "#333";
+            ctx.fillRect(cx + 120, cy - 60, 100, 120);
+            ctx.fillStyle = "white";
+            ctx.fillRect(cx + 125, cy - 55, 90, 60);
+            ctx.fillStyle = "black";
+            ctx.font = "bold 20px monospace";
+            ctx.fillText(dP.toFixed(1), cx + 140, cy - 20);
+            ctx.font = "12px monospace";
+            ctx.fillText("Pa (ΔP)", cx + 145, cy);
+
+            // Force vectors (Internal Pressure pushing out, Tension pulling in)
+            if (document.getElementById("check-vectors").checked) {
+              // Pressure Out
+              drawVector(bubbleX + 100, bubbleY, 30, 0, "blue", "P_in");
+              drawVector(bubbleX, bubbleY - 100, 0, -30, "blue", "");
+              // Tension In
+              drawVector(bubbleX + 100, bubbleY, -20, 0, "red", "Tension");
+              drawVector(bubbleX, bubbleY - 100, 0, 20, "red", "");
+            }
+
+            // Equation Display
+            ctx.fillStyle = "#374151";
+            ctx.font = "16px Nunito";
+            ctx.fillText("Young-Laplace: ΔP = 4γ / R", cx - 80, cy + 140);
+          }
+        }
+
+        requestAnimationFrame(animate);
+      }
+
+      // Start
+      init();
+    </script>
+  </body>
+</html>

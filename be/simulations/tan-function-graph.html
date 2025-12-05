@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tangent Function Explorer</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap');
+
+        body {
+            font-family: 'Roboto', sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f0f2f5;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            display: flex;
+            background-color: #fff;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            border-radius: 12px;
+            overflow: hidden;
+            margin: 20px;
+            max-width: 1400px;
+            width: 100%;
+            flex-wrap: wrap; /* Allow wrapping on smaller screens */
+        }
+
+        #simulation-stage {
+            flex: 3;
+            min-width: 600px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background-color: #ffffff;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        #tanCanvas {
+            border: 1px solid #e0e0e0;
+            background-color: #fdfdfd;
+            border-radius: 8px;
+            width: 100%; /* Make canvas responsive */
+            max-width: 900px; /* Limit max width */
+            aspect-ratio: 16 / 9; /* Maintain aspect ratio */
+        }
+
+        #controls {
+            flex: 1.2;
+            min-width: 300px;
+            background-color: #f7f9fc;
+            padding: 25px;
+            border-left: 1px solid #e0e0e0;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            box-sizing: border-box;
+        }
+
+        h2 {
+            color: #2c3e50;
+            font-weight: 500;
+            margin-top: 0;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+        }
+
+        h3 {
+            color: #4a90e2;
+            font-weight: 500;
+            margin-top: 0;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+
+        .control-group {
+            margin-bottom: 15px;
+            border-bottom: 1px dashed #e0e0e0;
+            padding-bottom: 15px;
+        }
+
+        .control-group:last-of-type {
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-bottom: 0;
+        }
+
+        .control-item {
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 10px;
+        }
+
+        label {
+            font-weight: 400;
+            margin-bottom: 5px;
+            color: #555;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.95em;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            -webkit-appearance: none;
+            height: 8px;
+            background: #d8e3ed;
+            border-radius: 5px;
+            outline: none;
+            transition: opacity .2s;
+            margin-top: 5px;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #4a90e2;
+            cursor: grab;
+            border: 2px solid #fff;
+            box-shadow: 0 0 5px rgba(0, 0, 0, 0.2);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #4a90e2;
+            cursor: grab;
+            border: 2px solid #fff;
+            box-shadow: 0 0 5px rgba(0, 0, 0, 0.2);
+        }
+
+        .value-display {
+            font-weight: 500;
+            color: #4a90e2;
+            min-width: 60px;
+            text-align: right;
+        }
+
+        .checkbox-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 10px;
+            margin-bottom: 20px;
+        }
+
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+        }
+
+        input[type="checkbox"] {
+            margin-right: 10px;
+            width: 18px;
+            height: 18px;
+            accent-color: #4a90e2;
+        }
+
+        button {
+            background-color: #4a90e2;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1em;
+            transition: background-color 0.2s ease, transform 0.1s ease;
+            margin-top: 15px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        button:hover {
+            background-color: #357abd;
+            transform: translateY(-1px);
+        }
+
+        button:active {
+            transform: translateY(0);
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .info-panel {
+            background-color: #e6f2ff;
+            border: 1px solid #cce0ff;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            font-size: 0.9em;
+            color: #2a6496;
+            line-height: 1.5;
+        }
+
+        .info-panel h3 {
+            margin-top: 0;
+            color: #2a6496;
+            font-size: 1.1em;
+            margin-bottom: 10px;
+        }
+
+        .info-panel p {
+            margin: 5px 0;
+        }
+
+        .value-output {
+            margin-top: 15px;
+            padding: 10px;
+            background-color: #f0f8ff;
+            border: 1px solid #d0e8ff;
+            border-radius: 8px;
+            font-size: 0.9em;
+            color: #2c3e50;
+            width: 100%;
+            max-width: 900px;
+            box-sizing: border-box;
+        }
+        .value-output div {
+            margin-bottom: 5px;
+        }
+        .value-output strong {
+            color: #4a90e2;
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 1000px) {
+            .container {
+                flex-direction: column;
+            }
+            #controls {
+                border-left: none;
+                border-top: 1px solid #e0e0e0;
+            }
+            #simulation-stage {
+                min-width: unset; /* Remove min-width for smaller screens */
+                width: 100%;
+                padding-bottom: 0;
+            }
+            #tanCanvas {
+                max-width: 100%;
+                height: auto; /* Let height adjust based on aspect-ratio */
+            }
+        }
+
+        @media (max-width: 600px) {
+            body {
+                margin: 0;
+            }
+            .container {
+                margin: 0;
+                border-radius: 0;
+                box-shadow: none;
+            }
+            #simulation-stage, #controls {
+                padding: 15px;
+            }
+            h2 {
+                font-size: 1.3em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div id="simulation-stage">
+            <h2>Tangent Function Explorer</h2>
+            <canvas id="tanCanvas"></canvas>
+            <div class="value-output">
+                <h3>Current Point Values (at &#x03B8;)</h3>
+                <div id="currentXVal">X: <strong>N/A</strong></div>
+                <div id="currentYVal">Y: <strong>N/A</strong></div>
+                <div id="currentTanVal">tan(&#x03B8;): <strong>N/A</strong></div>
+                <div id="currentSinVal">sin(&#x03B8;): <strong>N/A</strong></div>
+                <div id="currentCosVal">cos(&#x03B8;): <strong>N/A</strong></div>
+            </div>
+        </div>
+
+        <div id="controls">
+            <h2>Controls</h2>
+
+            <div class="control-group">
+                <h3>Transformations: `A tan(Bx + C) + D`</h3>
+                <div class="control-item">
+                    <label for="sliderA">A (Vertical Stretch): <span class="value-display" id="valA">1.0</span></label>
+                    <input type="range" id="sliderA" min="-5" max="5" step="0.1" value="1">
+                </div>
+                <div class="control-item">
+                    <label for="sliderB">B (Period Multiplier): <span class="value-display" id="valB">1.0</span></label>
+                    <input type="range" id="sliderB" min="-2" max="2" step="0.01" value="1">
+                </div>
+                <div class="control-item">
+                    <label for="sliderC">C (Phase Shift): <span class="value-display" id="valC">0.0π</span></label>
+                    <input type="range" id="sliderC" min="-3.14159" max="3.14159" step="0.01" value="0">
+                </div>
+                <div class="control-item">
+                    <label for="sliderD">D (Vertical Shift): <span class="value-display" id="valD">0.0</span></label>
+                    <input type="range" id="sliderD" min="-5" max="5" step="0.1" value="0">
+                </div>
+            </div>
+
+            <div class="control-group">
+                <h3>Graph Domain & Range</h3>
+                <div class="control-item">
+                    <label for="sliderXMin">X Min: <span class="value-display" id="valXMin">-2π</span></label>
+                    <input type="range" id="sliderXMin" min="-10" max="0" step="0.1" value="-6.283">
+                </div>
+                <div class="control-item">
+                    <label for="sliderXMax">X Max: <span class="value-display" id="valXMax">2π</span></label>
+                    <input type="range" id="sliderXMax" min="0" max="10" step="0.1" value="6.283">
+                </div>
+                <div class="control-item">
+                    <label for="sliderYMin">Y Min: <span class="value-display" id="valYMin">-10</span></label>
+                    <input type="range" id="sliderYMin" min="-20" max="0" step="0.1" value="-10">
+                </div>
+                <div class="control-item">
+                    <label for="sliderYMax">Y Max: <span class="value-display" id="valYMax">10</span></label>
+                    <input type="range" id="sliderYMax" min="0" max="20" step="0.1" value="10">
+                </div>
+            </div>
+
+            <div class="control-group">
+                <h3>Unit Circle Angle</h3>
+                <div class="control-item">
+                    <label for="sliderTheta">&#x03B8; (Angle): <span class="value-display" id="valTheta">0.0π</span></label>
+                    <input type="range" id="sliderTheta" min="-6.283" max="6.283" step="0.01" value="0">
+                </div>
+            </div>
+
+            <div class="checkbox-group">
+                <h3>Display Options</h3>
+                <div class="checkbox-item">
+                    <input type="checkbox" id="toggleUnitCircle" checked>
+                    <label for="toggleUnitCircle">Show Unit Circle</label>
+                </div>
+                <div class="checkbox-item">
+                    <input type="checkbox" id="toggleAsymptotes" checked>
+                    <label for="toggleAsymptotes">Show Asymptotes</label>
+                </div>
+                <div class="checkbox-item">
+                    <input type="checkbox" id="toggleKeyPoints" checked>
+                    <label for="toggleKeyPoints">Show Key Points</label>
+                </div>
+            </div>
+
+            <button id="resetBtn">Reset All</button>
+
+            <div class="info-panel">
+                <h3>Calculated Properties</h3>
+                <p>Period: <strong id="periodVal">π / |B|</strong></p>
+                <p>Asymptotes (General Form): <strong id="asymptoteEq">x = (π/2 - C)/B + nπ/B</strong></p>
+                <p>Definition: <strong style="color: #28a745;">tan(x) = sin(x) / cos(x)</strong></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('tanCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const PI = Math.PI;
+        const TWO_PI = 2 * PI;
+        const ASYMPTOTE_THRESHOLD = 0.001; // How close cos(x) can be to 0 before treating it as an asymptote
+
+        // Simulation State
+        const simState = {
+            A: 1.0,
+            B: 1.0,
+            C: 0.0,
+            D: 0.0,
+            x_min: -2 * PI,
+            x_max: 2 * PI,
+            y_min: -10,
+            y_max: 10,
+            theta: 0,
+            showUnitCircle: true,
+            showAsymptotes: true,
+            showKeyPoints: true,
+            // Canvas related
+            canvasWidth: 0,
+            canvasHeight: 0,
+            offsetX: 0, // X-coordinate of the origin on canvas
+            offsetY: 0, // Y-coordinate of the origin on canvas
+            scaleX: 0,  // Pixels per world unit X
+            scaleY: 0   // Pixels per world unit Y
+        };
+
+        // --- UI Elements ---
+        const sliders = {
+            sliderA: { el: document.getElementById('sliderA'), valEl: document.getElementById('valA'), prop: 'A', format: (v) => v.toFixed(1) },
+            sliderB: { el: document.getElementById('sliderB'), valEl: document.getElementById('valB'), prop: 'B', format: (v) => v.toFixed(2) },
+            sliderC: { el: document.getElementById('sliderC'), valEl: document.getElementById('valC'), prop: 'C', format: (v) => `${(v / PI).toFixed(1)}π` },
+            sliderD: { el: document.getElementById('sliderD'), valEl: document.getElementById('valD'), prop: 'D', format: (v) => v.toFixed(1) },
+            sliderXMin: { el: document.getElementById('sliderXMin'), valEl: document.getElementById('valXMin'), prop: 'x_min', format: (v) => `${(v / PI).toFixed(1)}π` },
+            sliderXMax: { el: document.getElementById('sliderXMax'), valEl: document.getElementById('valXMax'), prop: 'x_max', format: (v) => `${(v / PI).toFixed(1)}π` },
+            sliderYMin: { el: document.getElementById('sliderYMin'), valEl: document.getElementById('valYMin'), prop: 'y_min', format: (v) => v.toFixed(0) },
+            sliderYMax: { el: document.getElementById('sliderYMax'), valEl: document.getElementById('valYMax'), prop: 'y_max', format: (v) => v.toFixed(0) },
+            sliderTheta: { el: document.getElementById('sliderTheta'), valEl: document.getElementById('valTheta'), prop: 'theta', format: (v) => `${(v / PI).toFixed(1)}π` }
+        };
+
+        const checkboxes = {
+            toggleUnitCircle: { el: document.getElementById('toggleUnitCircle'), prop: 'showUnitCircle' },
+            toggleAsymptotes: { el: document.getElementById('toggleAsymptotes'), prop: 'showAsymptotes' },
+            toggleKeyPoints: { el: document.getElementById('toggleKeyPoints'), prop: 'showKeyPoints' }
+        };
+
+        const resetBtn = document.getElementById('resetBtn');
+        const periodValEl = document.getElementById('periodVal');
+        const asymptoteEqEl = document.getElementById('asymptoteEq');
+        const currentXValEl = document.getElementById('currentXVal');
+        const currentYValEl = document.getElementById('currentYVal');
+        const currentTanValEl = document.getElementById('currentTanVal');
+        const currentSinValEl = document.getElementById('currentSinVal');
+        const currentCosValEl = document.getElementById('currentCosVal');
+
+        // --- Coordinate Transformations ---
+        function resizeCanvas() {
+            // Get the current display size of the canvas element
+            const displayWidth = canvas.clientWidth;
+            const displayHeight = canvas.clientHeight;
+
+            // Check if the canvas needs to be resized
+            if (canvas.width !== displayWidth || canvas.height !== displayHeight) {
+                canvas.width = displayWidth;
+                canvas.height = displayHeight;
+            }
+
+            simState.canvasWidth = canvas.width;
+            simState.canvasHeight = canvas.height;
+
+            // Origin in the center of the canvas
+            simState.offsetX = simState.canvasWidth / 2;
+            simState.offsetY = simState.canvasHeight / 2;
+
+            // Pixels per world unit
+            simState.scaleX = simState.canvasWidth / (simState.x_max - simState.x_min);
+            simState.scaleY = -simState.canvasHeight / (simState.y_max - simState.y_min); // Y-axis is inverted in canvas
+        }
+
+        // Convert world coordinates (math) to canvas coordinates (pixels)
+        function worldToCanvas(x, y) {
+            const canvasX = simState.offsetX + (x - (simState.x_min + simState.x_max) / 2) * simState.scaleX;
+            const canvasY = simState.offsetY + (y - (simState.y_min + simState.y_max) / 2) * simState.scaleY;
+            return { x: canvasX, y: canvasY };
+        }
+
+        // --- Drawing Functions ---
+        function drawAxes() {
+            ctx.strokeStyle = '#666';
+            ctx.lineWidth = 1.5;
+
+            const origin = worldToCanvas(0, 0);
+
+            // X-axis
+            ctx.beginPath();
+            ctx.moveTo(0, origin.y);
+            ctx.lineTo(simState.canvasWidth, origin.y);
+            ctx.stroke();
+
+            // Y-axis
+            ctx.beginPath();
+            ctx.moveTo(origin.x, 0);
+            ctx.lineTo(origin.x, simState.canvasHeight);
+            ctx.stroke();
+
+            // Labels for axes
+            ctx.fillStyle = '#666';
+            ctx.font = '12px Roboto';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            ctx.fillText('X', simState.canvasWidth - 15, origin.y + 5);
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('Y', origin.x + 5, 15);
+        }
+
+        function drawGrid() {
+            ctx.strokeStyle = '#eee';
+            ctx.lineWidth = 0.5;
+
+            const origin = worldToCanvas(0, 0);
+
+            // X-grid (multiples of PI/2 or PI, adjusted for zoom)
+            const xRange = simState.x_max - simState.x_min;
+            let xGridInterval = PI / 2; // Default smallest step
+            if (xRange / xGridInterval > 15) xGridInterval = PI;
+            if (xRange / xGridInterval > 15) xGridInterval = 2 * PI;
+            if (xRange / xGridInterval < 5) xGridInterval = PI / 4;
+
+
+            let currentX = Math.ceil(simState.x_min / xGridInterval) * xGridInterval;
+            while (currentX <= simState.x_max) {
+                // Avoid drawing over Y-axis with label
+                if (Math.abs(currentX) > 1e-6 || (currentX === 0 && simState.x_min <= 0 && simState.x_max >= 0)) {
+                    const p = worldToCanvas(currentX, 0);
+                    ctx.beginPath();
+                    ctx.moveTo(p.x, 0);
+                    ctx.lineTo(p.x, simState.canvasHeight);
+                    ctx.stroke();
+
+                    if (Math.abs(currentX) > 1e-6) { // Don't label '0π' multiple times
+                        ctx.fillStyle = '#888';
+                        ctx.font = '10px Roboto';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'top';
+                        let labelY = origin.y + 5;
+                        if (labelY > simState.canvasHeight - 20) labelY = simState.canvasHeight - 5; // Prevent label from going off bottom
+                        if (labelY < 15) labelY = 15; // Prevent label from going off top
+                        ctx.fillText(`${(currentX / PI).toFixed(1)}π`, p.x, labelY);
+                    }
+                }
+                currentX += xGridInterval;
+            }
+
+            // Y-grid (integer steps, adjusted for zoom)
+            const yRange = simState.y_max - simState.y_min;
+            let yGridInterval = 1;
+            if (yRange / yGridInterval > 15) yGridInterval = 2;
+            if (yRange / yGridInterval > 15) yGridInterval = 5;
+            if (yRange / yGridInterval < 5) yGridInterval = 0.5;
+
+            let currentY = Math.ceil(simState.y_min / yGridInterval) * yGridInterval;
+            while (currentY <= simState.y_max) {
+                // Avoid drawing over X-axis with label
+                if (Math.abs(currentY) > 1e-6 || (currentY === 0 && simState.y_min <= 0 && simState.y_max >= 0)) {
+                    const p = worldToCanvas(0, currentY);
+                    ctx.beginPath();
+                    ctx.moveTo(0, p.y);
+                    ctx.lineTo(simState.canvasWidth, p.y);
+                    ctx.stroke();
+
+                    if (Math.abs(currentY) > 1e-6) {
+                        ctx.fillStyle = '#888';
+                        ctx.font = '10px Roboto';
+                        let labelX = origin.x + 5;
+                        if (labelX > simState.canvasWidth - 30) labelX = simState.canvasWidth - 5; // Prevent label from going off right
+                        if (labelX < 15) labelX = 15; // Prevent label from going off left
+                        ctx.textAlign = (labelX === origin.x + 5) ? 'left' : 'right';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText(currentY.toFixed(0), labelX, p.y);
+                    }
+                }
+                currentY += yGridInterval;
+            }
+        }
+
+
+        function drawFunction() {
+            ctx.strokeStyle = '#4a90e2';
+            ctx.lineWidth = 3;
+
+            const step = (simState.x_max - simState.x_min) / simState.canvasWidth; // One pixel per step
+            let firstPointOfSegment = true;
+
+            for (let i = 0; i <= simState.canvasWidth; i++) {
+                const x = simState.x_min + i * step;
+                const transformedX = simState.B * x + simState.C;
+
+                let y;
+                let isAsymptote = false;
+
+                // Handle B = 0 special case
+                if (Math.abs(simState.B) < 1e-6) {
+                    if (Math.abs(Math.cos(simState.C)) < ASYMPTOTE_THRESHOLD) {
+                        // tan(C) is undefined, draw nothing for B=0 and specific C
+                        isAsymptote = true;
+                    } else {
+                        // B=0, A tan(C) + D is a constant line
+                        y = simState.A * Math.tan(simState.C) + simState.D;
+                    }
+                } else if (Math.abs(simState.A) < 1e-6) {
+                    // Handle A = 0 special case
+                    y = simState.D; // y = D
+                } else {
+                    const cosVal = Math.cos(transformedX);
+                    if (Math.abs(cosVal) < ASYMPTOTE_THRESHOLD) {
+                        isAsymptote = true;
+                    } else {
+                        y = simState.A * Math.tan(transformedX) + simState.D;
+                    }
+                }
+
+                if (isAsymptote) {
+                    ctx.stroke(); // End current segment
+                    firstPointOfSegment = true;
+                } else {
+                    // Clamp y values to prevent drawing excessively long lines near asymptotes
+                    const maxPlotY = simState.y_max + (simState.y_max - simState.y_min) * 0.1; // A little extra buffer
+                    const minPlotY = simState.y_min - (simState.y_max - simState.y_min) * 0.1;
+                    y = Math.max(minPlotY, Math.min(maxPlotY, y));
+
+                    const p = worldToCanvas(x, y);
+
+                    // Check if point is within a reasonable rendering range (slightly outside visible canvas)
+                    if (p.x >= -100 && p.x <= simState.canvasWidth + 100 &&
+                        p.y >= -100 && p.y <= simState.canvasHeight + 100) {
+                        if (firstPointOfSegment) {
+                            ctx.beginPath();
+                            ctx.moveTo(p.x, p.y);
+                            firstPointOfSegment = false;
+                        } else {
+                            ctx.lineTo(p.x, p.y);
+                        }
+                    } else {
+                        ctx.stroke(); // Point is off-screen, break segment
+                        firstPointOfSegment = true;
+                    }
+                }
+            }
+            ctx.stroke(); // Ensure the last segment is drawn
+        }
+
+        function drawAsymptotes() {
+            if (!simState.showAsymptotes || Math.abs(simState.B) < 1e-6) return;
+
+            ctx.strokeStyle = '#ff6b6b';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([5, 5]); // Dashed line
+
+            const period = PI / Math.abs(simState.B);
+            // General form for asymptotes: Bx + C = π/2 + nπ => x = (π/2 - C)/B + n(π/B)
+            // Find the first asymptote within or just before x_min
+            let firstAsymptoteX = (PI / 2 - simState.C) / simState.B;
+            
+            // Adjust to find the first asymptote that is >= x_min
+            while (firstAsymptoteX < simState.x_min - period/2) { // Give a little buffer
+                firstAsymptoteX += period;
+            }
+            while (firstAsymptoteX > simState.x_max + period/2) { // Give a little buffer
+                firstAsymptoteX -= period;
+            }
+
+
+            for (let x = firstAsymptoteX; x <= simState.x_max + period/2; x += period) {
+                // Ensure asymptote is actually within view or just slightly outside
+                if (x >= simState.x_min - period && x <= simState.x_max + period) {
+                    const p = worldToCanvas(x, 0);
+                    ctx.beginPath();
+                    ctx.moveTo(p.x, 0);
+                    ctx.lineTo(p.x, simState.canvasHeight);
+                    ctx.stroke();
+                }
+            }
+
+            ctx.setLineDash([]); // Reset line dash
+        }
+
+        function drawKeyPoints() {
+            if (!simState.showKeyPoints || Math.abs(simState.B) < 1e-6) return;
+
+            ctx.fillStyle = '#28a745';
+            ctx.strokeStyle = '#28a745';
+            ctx.lineWidth = 1.5;
+            ctx.font = '12px Roboto';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            const period = PI / Math.abs(simState.B);
+
+            // X-intercepts (where y = D) and Midpoints (inflection points)
+            // For A tan(Bx + C) + D, they are where Bx+C = nπ
+            let firstMidpointX = (-simState.C) / simState.B;
+            while (firstMidpointX < simState.x_min - period) {
+                firstMidpointX += period;
+            }
+            while (firstMidpointX > simState.x_max + period) {
+                firstMidpointX -= period;
+            }
+
+            for (let x = firstMidpointX; x <= simState.x_max + period; x += period) {
+                const y = simState.D; // The y-value at these key points is always D
+                const p = worldToCanvas(x, y);
+
+                if (p.x >= 0 && p.x <= simState.canvasWidth && p.y >= 0 && p.y <= simState.canvasHeight) {
+                    ctx.beginPath();
+                    // Draw a filled circle for actual x-intercepts (y=0) and a stroked circle for midpoints (y=D)
+                    if (Math.abs(simState.D) < 1e-6) { // If D is close to zero, it's an x-intercept
+                        ctx.arc(p.x, p.y, 4, 0, TWO_PI);
+                        ctx.fill();
+                    } else {
+                        ctx.arc(p.x, p.y, 4, 0, TWO_PI);
+                        ctx.stroke();
+                    }
+                }
+            }
+        }
+
+
+        function drawUnitCircle() {
+            if (!simState.showUnitCircle) {
+                // Clear current point values if unit circle is hidden
+                currentXValEl.innerHTML = `X: <strong>N/A</strong>`;
+                currentYValEl.innerHTML = `Y: <strong>N/A</strong>`;
+                currentTanValEl.innerHTML = `tan(&#x03B8;): <strong>N/A</strong>`;
+                currentSinValEl.innerHTML = `sin(&#x03B8;): <strong>N/A</strong>`;
+                currentCosValEl.innerHTML = `cos(&#x03B8;): <strong>N/A</strong>`;
+                return;
+            }
+
+            const unitCircleRadius = Math.min(simState.canvasWidth, simState.canvasHeight) * 0.2; // Radius for the unit circle
+            const unitCirclePadding = 30; // Padding from right and top
+            const unitCircleCenterX = simState.canvasWidth - unitCircleRadius - unitCirclePadding; // Position on the right
+            const unitCircleCenterY = unitCircleRadius + unitCirclePadding;
+
+            // Draw unit circle
+            ctx.beginPath();
+            ctx.arc(unitCircleCenterX, unitCircleCenterY, unitCircleRadius, 0, TWO_PI);
+            ctx.strokeStyle = '#aaa';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            // Draw unit circle axes
+            ctx.beginPath();
+            ctx.moveTo(unitCircleCenterX - unitCircleRadius, unitCircleCenterY);
+            ctx.lineTo(unitCircleCenterX + unitCircleRadius, unitCircleCenterY);
+            ctx.moveTo(unitCircleCenterX, unitCircleCenterY - unitCircleRadius);
+            ctx.lineTo(unitCircleCenterX, unitCircleCenterY + unitCircleRadius);
+            ctx.strokeStyle = '#ccc';
+            ctx.stroke();
+
+            // Angle point on circle
+            const angleX = unitCircleCenterX + unitCircleRadius * Math.cos(simState.theta);
+            const angleY = unitCircleCenterY - unitCircleRadius * Math.sin(simState.theta); // Y-axis inverted
+
+            ctx.beginPath();
+            ctx.arc(angleX, angleY, 5, 0, TWO_PI);
+            ctx.fillStyle = '#f39c12';
+            ctx.fill();
+
+            // Draw radius
+            ctx.beginPath();
+            ctx.moveTo(unitCircleCenterX, unitCircleCenterY);
+            ctx.lineTo(angleX, angleY);
+            ctx.strokeStyle = '#f39c12';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Draw cos(theta) (adjacent side)
+            ctx.beginPath();
+            ctx.moveTo(angleX, angleY);
+            ctx.lineTo(angleX, unitCircleCenterY);
+            ctx.strokeStyle = '#2ecc71';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Draw sin(theta) (opposite side)
+            ctx.beginPath();
+            ctx.moveTo(angleX, angleY);
+            ctx.lineTo(unitCircleCenterX, angleY);
+            ctx.strokeStyle = '#e74c3c';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Draw tan(theta) as segment on x=1 line
+            const currentCos = Math.cos(simState.theta);
+            if (Math.abs(currentCos) > ASYMPTOTE_THRESHOLD) {
+                const tanY = unitCircleRadius * Math.tan(simState.theta);
+                const tanEndPointY = unitCircleCenterY - tanY;
+
+                ctx.beginPath();
+                ctx.moveTo(unitCircleCenterX + unitCircleRadius, unitCircleCenterY); // Point (1,0)
+                ctx.lineTo(unitCircleCenterX + unitCircleRadius, tanEndPointY);
+                ctx.strokeStyle = '#4a90e2';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                // Extend radius line to tangent line
+                ctx.beginPath();
+                ctx.moveTo(unitCircleCenterX, unitCircleCenterY); // Origin
+                ctx.lineTo(unitCircleCenterX + unitCircleRadius, tanEndPointY); // Intersection with x=1
+                ctx.strokeStyle = '#4a90e2';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([2, 2]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+
+            // Label sin, cos, tan
+            ctx.fillStyle = '#333';
+            ctx.font = '12px Roboto';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('cos(&#x03B8;)', unitCircleCenterX + unitCircleRadius * currentCos / 2, unitCircleCenterY + 15);
+            ctx.fillText('sin(&#x03B8;)', unitCircleCenterX + unitCircleRadius * currentCos + 15, unitCircleCenterY - unitCircleRadius * Math.sin(simState.theta) / 2);
+            if (Math.abs(currentCos) > ASYMPTOTE_THRESHOLD) {
+                ctx.fillText('tan(&#x03B8;)', unitCircleCenterX + unitCircleRadius + 20, unitCircleCenterY - unitCircleRadius * Math.tan(simState.theta) / 2);
+            } else {
+                ctx.fillText('tan(&#x03B8;) (Undef)', unitCircleCenterX + unitCircleRadius + 20, unitCircleCenterY - unitCircleRadius * Math.sign(Math.sin(simState.theta)) * 0.8);
+            }
+
+
+            // Draw a point on the main graph corresponding to theta
+            const currentGraphX = simState.theta;
+            let currentGraphY;
+            const transformedXForGraph = simState.B * currentGraphX + simState.C;
+            const cosValForGraph = Math.cos(transformedXForGraph);
+
+            if (Math.abs(simState.B) < 1e-6) { // B=0 case
+                 if (Math.abs(Math.cos(simState.C)) < ASYMPTOTE_THRESHOLD) {
+                    currentGraphY = Infinity * Math.sign(simState.A * Math.sin(simState.C));
+                 } else {
+                    currentGraphY = simState.A * Math.tan(simState.C) + simState.D;
+                 }
+            } else if (Math.abs(simState.A) < 1e-6) { // A=0 case
+                currentGraphY = simState.D;
+            } else if (Math.abs(cosValForGraph) < ASYMPTOTE_THRESHOLD) {
+                currentGraphY = Infinity * Math.sign(simState.A * Math.sin(transformedXForGraph));
+            } else {
+                currentGraphY = simState.A * Math.tan(transformedXForGraph) + simState.D;
+            }
+
+
+            if (currentGraphX >= simState.x_min && currentGraphX <= simState.x_max &&
+                currentGraphY >= simState.y_min && currentGraphY <= simState.y_max) {
+
+                const graphPoint = worldToCanvas(currentGraphX, currentGraphY);
+                ctx.beginPath();
+                ctx.arc(graphPoint.x, graphPoint.y, 7, 0, TWO_PI);
+                ctx.fillStyle = '#4a90e2';
+                ctx.fill();
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+
+            // Update value display for the currently selected theta
+            const currentSin = Math.sin(simState.theta);
+            const currentCosTheta = Math.cos(simState.theta);
+            const currentTanTheta = Math.abs(currentCosTheta) > ASYMPTOTE_THRESHOLD ? Math.tan(simState.theta) : Infinity * Math.sign(currentSin); // Indicate infinity
+
+            currentXValEl.innerHTML = `X: <strong>${(simState.theta / PI).toFixed(2)}π (${simState.theta.toFixed(2)})</strong>`;
+            currentYValEl.innerHTML = `Y: <strong>${currentGraphY.toFixed(2)}</strong>`;
+            currentTanValEl.innerHTML = `tan(&#x03B8;): <strong>${currentTanTheta.toFixed(2)}</strong>`;
+            currentSinValEl.innerHTML = `sin(&#x03B8;): <strong>${currentSin.toFixed(2)}</strong>`;
+            currentCosValEl.innerHTML = `cos(&#x03B8;): <strong>${currentCosTheta.toFixed(2)}</strong>`;
+        }
+
+        // --- Main Animation Loop ---
+        function animate() {
+            resizeCanvas();
+            ctx.clearRect(0, 0, simState.canvasWidth, simState.canvasHeight);
+
+            drawGrid();
+            drawAxes();
+            drawAsymptotes();
+            drawFunction();
+            drawKeyPoints();
+            drawUnitCircle(); // Must be last to overlay the point on graph
+
+            updateInfoPanel();
+            requestAnimationFrame(animate);
+        }
+
+        function updateInfoPanel() {
+            let periodText = 'Undefined (B=0)';
+            let asymptoteText = 'Undefined (B=0)';
+
+            if (Math.abs(simState.B) > 1e-6) {
+                const period = PI / Math.abs(simState.B);
+                periodText = `π / |${simState.B.toFixed(2)}| = ${period.toFixed(2)}`;
+
+                const C_term = simState.C === 0 ? '' : (simState.C < 0 ? ` + ${Math.abs(simState.C).toFixed(2)}` : ` - ${simState.C.toFixed(2)}`);
+                const B_term = simState.B.toFixed(2);
+
+                asymptoteText = `x = (π/2 ${C_term})/${B_term} + nπ/${B_term}`;
+            }
+
+            periodValEl.innerHTML = periodText;
+            asymptoteEqEl.innerHTML = asymptoteText;
+        }
+
+        function updateSliderDisplay(prop) {
+            const slider = Object.values(sliders).find(s => s.prop === prop);
+            if (slider) {
+                slider.valEl.textContent = slider.format(simState[prop]);
+            }
+        }
+
+        function setupEventListeners() {
+            // Sliders
+            for (const key in sliders) {
+                const slider = sliders[key];
+                slider.el.addEventListener('input', () => {
+                    simState[slider.prop] = parseFloat(slider.el.value);
+                    updateSliderDisplay(slider.prop);
+                });
+            }
+
+            // Checkboxes
+            for (const key in checkboxes) {
+                const checkbox = checkboxes[key];
+                checkbox.el.addEventListener('change', () => {
+                    simState[checkbox.prop] = checkbox.el.checked;
+                });
+            }
+
+            // Reset button
+            resetBtn.addEventListener('click', resetSimulation);
+
+            // Initial updates
+            updateInfoPanel();
+            for (const key in sliders) {
+                updateSliderDisplay(sliders[key].prop);
+            }
+            for (const key in checkboxes) {
+                checkboxes[key].el.checked = simState[checkboxes[key].prop];
+            }
+        }
+
+        function resetSimulation() {
+            simState.A = 1.0;
+            simState.B = 1.0;
+            simState.C = 0.0;
+            simState.D = 0.0;
+            simState.x_min = -2 * PI;
+            simState.x_max = 2 * PI;
+            simState.y_min = -10;
+            simState.y_max = 10;
+            simState.theta = 0;
+            simState.showUnitCircle = true;
+            simState.showAsymptotes = true;
+            simState.showKeyPoints = true;
+
+            // Update UI elements
+            for (const key in sliders) {
+                const slider = sliders[key];
+                slider.el.value = simState[slider.prop];
+                updateSliderDisplay(slider.prop);
+            }
+            for (const key in checkboxes) {
+                const checkbox = checkboxes[key];
+                checkbox.el.checked = simState[checkbox.prop];
+            }
+        }
+
+        // Initialize
+        resizeCanvas(); // Set initial canvas size
+        window.addEventListener('resize', resizeCanvas); // Re-size on window resize
+        setupEventListeners();
+        resetSimulation(); // Apply initial state to UI
+        animate(); // Start the animation loop
+
+    </script>
+</body>
+</html>

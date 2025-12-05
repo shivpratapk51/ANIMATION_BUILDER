@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Advanced SHM Pendulum Simulation</title>
+    <style>
+      :root {
+        --bg-color: #1a1a1a;
+        --panel-color: #2d2d2d;
+        --text-color: #e0e0e0;
+        --accent-color: #4caf50;
+        --danger-color: #f44336;
+        --vector-vel: #00bcd4;
+        --vector-acc: #ff9800;
+        --vector-force: #e91e63;
+      }
+
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        margin: 0;
+        padding: 0;
+        background-color: var(--bg-color);
+        color: var(--text-color);
+        display: flex;
+        height: 100vh;
+        overflow: hidden;
+      }
+
+      /* Sidebar Controls */
+      .controls {
+        width: 320px;
+        background-color: var(--panel-color);
+        padding: 20px;
+        overflow-y: auto;
+        border-right: 1px solid #444;
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+        box-shadow: 2px 0 10px rgba(0, 0, 0, 0.5);
+      }
+
+      .control-group {
+        background: rgba(0, 0, 0, 0.2);
+        padding: 10px;
+        border-radius: 8px;
+      }
+
+      h2,
+      h3 {
+        margin-top: 0;
+        font-weight: 400;
+        color: var(--accent-color);
+      }
+      h3 {
+        font-size: 1rem;
+        margin-bottom: 10px;
+      }
+
+      label {
+        display: block;
+        font-size: 0.85rem;
+        margin-bottom: 5px;
+      }
+
+      input[type="range"] {
+        width: 100%;
+        margin-bottom: 5px;
+      }
+
+      .value-display {
+        float: right;
+        font-weight: bold;
+        color: var(--accent-color);
+      }
+
+      select {
+        width: 100%;
+        padding: 5px;
+        background: #444;
+        color: white;
+        border: none;
+        border-radius: 4px;
+      }
+
+      button {
+        background-color: var(--accent-color);
+        color: white;
+        border: none;
+        padding: 8px 12px;
+        border-radius: 4px;
+        cursor: pointer;
+        width: 100%;
+        margin-top: 5px;
+        transition: background 0.2s;
+      }
+      button:hover {
+        background-color: #45a049;
+      }
+      button.reset {
+        background-color: var(--danger-color);
+      }
+      button.reset:hover {
+        background-color: #d32f2f;
+      }
+
+      /* Toggles */
+      .toggle-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 5px;
+      }
+      .legend-box {
+        width: 12px;
+        height: 12px;
+        display: inline-block;
+        margin-right: 5px;
+        border-radius: 2px;
+      }
+
+      /* Main Display Area */
+      .main-display {
+        flex-grow: 1;
+        display: flex;
+        flex-direction: column;
+        position: relative;
+      }
+
+      canvas#simCanvas {
+        background-color: var(--bg-color);
+        cursor: grab;
+        width: 100%;
+        height: 60%;
+      }
+      canvas#simCanvas:active {
+        cursor: grabbing;
+      }
+
+      /* Graphs Panel */
+      .graphs-panel {
+        height: 40%;
+        background-color: #222;
+        border-top: 1px solid #444;
+        display: flex;
+        padding: 10px;
+        gap: 10px;
+      }
+
+      .graph-container {
+        flex: 1;
+        background: rgba(0, 0, 0, 0.3);
+        border-radius: 4px;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .graph-title {
+        text-align: center;
+        font-size: 0.8rem;
+        padding: 5px;
+        color: #aaa;
+      }
+
+      canvas.graph {
+        width: 100%;
+        height: 100%;
+      }
+
+      /* Energy Bar */
+      #energy-container {
+        position: absolute;
+        top: 20px;
+        right: 20px;
+        width: 250px;
+        background: rgba(0, 0, 0, 0.6);
+        padding: 10px;
+        border-radius: 8px;
+        pointer-events: none;
+      }
+      .energy-bar-wrapper {
+        height: 20px;
+        background: #444;
+        border-radius: 10px;
+        overflow: hidden;
+        display: flex;
+        margin-top: 5px;
+      }
+      .bar-segment {
+        height: 100%;
+        transition: width 0.1s linear;
+      }
+      .energy-label {
+        font-size: 0.8rem;
+        margin-top: 2px;
+        display: flex;
+        justify-content: space-between;
+      }
+
+      /* Stopwatch Overlay */
+      #stopwatch-display {
+        position: absolute;
+        top: 20px;
+        left: 20px;
+        background: rgba(0, 0, 0, 0.6);
+        padding: 10px;
+        border-radius: 8px;
+        font-family: monospace;
+        font-size: 1.2rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="controls">
+      <h2>Pendulum Lab</h2>
+
+      <!-- Physical Properties -->
+      <div class="control-group">
+        <h3>Properties</h3>
+        <label
+          >String Length (m)
+          <span id="val-len" class="value-display">1.50</span></label
+        >
+        <input
+          type="range"
+          id="length"
+          min="0.1"
+          max="3.0"
+          step="0.1"
+          value="1.5"
+        />
+
+        <label
+          >Bob Mass (kg)
+          <span id="val-mass" class="value-display">1.00</span></label
+        >
+        <input
+          type="range"
+          id="mass"
+          min="0.1"
+          max="10.0"
+          step="0.1"
+          value="1.0"
+        />
+
+        <label
+          >Gravity (m/s²)
+          <span id="val-grav" class="value-display">9.81</span></label
+        >
+        <select id="gravity-preset">
+          <option value="9.81" selected>Earth (9.81)</option>
+          <option value="1.62">Moon (1.62)</option>
+          <option value="3.72">Mars (3.72)</option>
+          <option value="24.79">Jupiter (24.79)</option>
+          <option value="0">Zero G (0.00)</option>
+          <option value="custom">Custom Slider</option>
+        </select>
+        <input
+          type="range"
+          id="gravity"
+          min="0"
+          max="30"
+          step="0.1"
+          value="9.81"
+          style="display: none; margin-top: 5px"
+        />
+
+        <label
+          >Damping (Air Resistance)
+          <span id="val-damp" class="value-display">0.00</span></label
+        >
+        <input
+          type="range"
+          id="damping"
+          min="0.00"
+          max="1.0"
+          step="0.01"
+          value="0.00"
+        />
+      </div>
+
+      <!-- Initial Conditions -->
+      <div class="control-group">
+        <h3>Controls</h3>
+        <label>Initial Angle (°)</label>
+        <input type="number" id="init-angle" value="45" min="-179" max="179" />
+        <button onclick="resetSimulation()">Set / Restart</button>
+        <button class="reset" onclick="stopSimulation()">Pause / Play</button>
+      </div>
+
+      <!-- Visual Toggles -->
+      <div class="control-group">
+        <h3>Visualization</h3>
+        <div class="toggle-row">
+          <span>Velocity Vector</span>
+          <input type="checkbox" id="show-vel" />
+          <div class="legend-box" style="background: var(--vector-vel)"></div>
+        </div>
+        <div class="toggle-row">
+          <span>Acceleration Vector</span>
+          <input type="checkbox" id="show-acc" />
+          <div class="legend-box" style="background: var(--vector-acc)"></div>
+        </div>
+        <div class="toggle-row">
+          <span>Forces (Grav/Tension)</span>
+          <input type="checkbox" id="show-force" />
+          <div class="legend-box" style="background: var(--vector-force)"></div>
+        </div>
+        <div class="toggle-row">
+          <span>Trace Path</span>
+          <input type="checkbox" id="show-trace" checked />
+        </div>
+      </div>
+
+      <!-- Stopwatch -->
+      <div class="control-group">
+        <h3>Stopwatch</h3>
+        <button onclick="toggleStopwatch()">Start / Stop</button>
+        <button onclick="resetStopwatch()" style="background: #555">
+          Reset
+        </button>
+      </div>
+    </div>
+
+    <div class="main-display">
+      <div id="stopwatch-display">00:00.00</div>
+
+      <!-- Energy Overlay -->
+      <div id="energy-container">
+        <div class="energy-label">
+          <span>Total Energy (J)</span> <span id="total-energy-val">0</span>
+        </div>
+        <div class="energy-bar-wrapper">
+          <div
+            id="bar-pe"
+            class="bar-segment"
+            style="background: #2196f3; width: 0%"
+            title="Potential"
+          ></div>
+          <div
+            id="bar-ke"
+            class="bar-segment"
+            style="background: #ffc107; width: 0%"
+            title="Kinetic"
+          ></div>
+          <div
+            id="bar-th"
+            class="bar-segment"
+            style="background: #f44336; width: 0%"
+            title="Thermal"
+          ></div>
+        </div>
+        <div
+          class="energy-label"
+          style="font-size: 0.7rem; margin-top: 5px; color: #aaa"
+        >
+          <span style="color: #2196f3">Potential</span>
+          <span style="color: #ffc107">Kinetic</span>
+          <span style="color: #f44336">Thermal (Loss)</span>
+        </div>
+      </div>
+
+      <canvas id="simCanvas"></canvas>
+
+      <div class="graphs-panel">
+        <div class="graph-container">
+          <div class="graph-title">Position (Angle) vs Time</div>
+          <canvas id="graph-pos" class="graph"></canvas>
+        </div>
+        <div class="graph-container">
+          <div class="graph-title">Velocity vs Time</div>
+          <canvas id="graph-vel" class="graph"></canvas>
+        </div>
+        <div class="graph-container">
+          <div class="graph-title">Energy vs Time</div>
+          <canvas id="graph-energy" class="graph"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // --- Configuration & State ---
+      const canvas = document.getElementById("simCanvas");
+      const ctx = canvas.getContext("2d");
+
+      // Physics State
+      let state = {
+        angle: Math.PI / 4, // Radians
+        omega: 0, // Angular velocity
+        alpha: 0, // Angular acceleration
+        length: 1.5, // Meters
+        mass: 1.0, // kg
+        gravity: 9.81, // m/s^2
+        damping: 0.0, // Coefficient
+        time: 0,
+      };
+
+      // System
+      let isPaused = false;
+      let isDragging = false;
+      let pixelsPerMeter = 150;
+      let pivot = { x: 0, y: 0 };
+      let initialEnergy = 0;
+      let thermalEnergy = 0;
+      let trail = [];
+      const maxTrail = 200;
+
+      // Stopwatch
+      let sw = { running: false, startTime: 0, elapsed: 0 };
+
+      // DOM Elements
+      const ui = {
+        len: document.getElementById("length"),
+        mass: document.getElementById("mass"),
+        gravPreset: document.getElementById("gravity-preset"),
+        gravSlider: document.getElementById("gravity"),
+        damp: document.getElementById("damping"),
+        initAngle: document.getElementById("init-angle"),
+        valLen: document.getElementById("val-len"),
+        valMass: document.getElementById("val-mass"),
+        valGrav: document.getElementById("val-grav"),
+        valDamp: document.getElementById("val-damp"),
+        barPE: document.getElementById("bar-pe"),
+        barKE: document.getElementById("bar-ke"),
+        barTH: document.getElementById("bar-th"),
+        totalE: document.getElementById("total-energy-val"),
+        swDisplay: document.getElementById("stopwatch-display"),
+      };
+
+      // Graphs Data
+      const graphHistory = {
+        pos: [],
+        vel: [],
+        pe: [],
+        ke: [],
+        th: [],
+        maxLen: 300,
+      };
+
+      // --- Initialization ---
+      function resize() {
+        canvas.width = canvas.offsetWidth;
+        canvas.height = canvas.offsetHeight;
+        pivot = { x: canvas.width / 2, y: 50 };
+
+        // Resize graphs
+        ["graph-pos", "graph-vel", "graph-energy"].forEach((id) => {
+          const g = document.getElementById(id);
+          g.width = g.offsetWidth;
+          g.height = g.offsetHeight;
+        });
+      }
+      window.addEventListener("resize", resize);
+      resize();
+
+      // --- Physics Engine ---
+      function updatePhysics(dt) {
+        if (isPaused || isDragging) return;
+
+        // Semi-implicit Euler Integration
+        // Equation: alpha = (-g/L)*sin(theta) - (damping/mass)*omega
+        // Note: Damping term usually -b*v, converted to angular: -b*(L*omega)/(m*L) -> -b*omega/m
+        // To prevent instability with generic damping, we scale it slightly for visual feel
+        let dampForce = state.damping * 0.5 * state.omega;
+
+        // Edge Case: Zero Gravity
+        let gravForce = (state.gravity / state.length) * Math.sin(state.angle);
+
+        state.alpha = -gravForce - dampForce;
+
+        state.omega += state.alpha * dt;
+        state.angle += state.omega * dt;
+        state.time += dt;
+
+        // Trail Logic
+        if (state.time % 0.05 < dt) {
+          // Add point every few frames
+          const bobPos = getBobPosition();
+          trail.push(bobPos);
+          if (trail.length > maxTrail) trail.shift();
+        }
+
+        // Energy Calculations
+        const h = state.length * (1 - Math.cos(state.angle));
+        const v = state.length * state.omega;
+
+        const pe = state.mass * state.gravity * h;
+        const ke = 0.5 * state.mass * (v * v);
+
+        // Thermal energy accumulates whatever mechanical energy is lost
+        // Re-calculate based on initial Conservation of Energy (Energy_total_initial = PE + KE + Thermal)
+        // If gravity changes mid-sim, we reset base energy, otherwise it gets weird.
+        let currentMech = pe + ke;
+        if (initialEnergy === 0 && pe + ke > 0.001) initialEnergy = currentMech; // Latch on start
+
+        // Handle floating point drift or energy injection (if gravity increases)
+        if (currentMech > initialEnergy) initialEnergy = currentMech;
+
+        thermalEnergy = Math.max(0, initialEnergy - currentMech);
+
+        updateEnergyUI(pe, ke, thermalEnergy);
+        updateGraphs(pe, ke, thermalEnergy);
+      }
+
+      function getBobPosition() {
+        return {
+          x: pivot.x + Math.sin(state.angle) * state.length * pixelsPerMeter,
+          y: pivot.y + Math.cos(state.angle) * state.length * pixelsPerMeter,
+        };
+      }
+
+      // --- Rendering ---
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const bob = getBobPosition();
+
+        // 1. Draw Ruler Grid (Subtle)
+        ctx.strokeStyle = "#333";
+        ctx.beginPath();
+        for (let r = 1; r <= 3; r++) {
+          ctx.arc(pivot.x, pivot.y, r * pixelsPerMeter, 0, Math.PI * 2);
+        }
+        ctx.stroke();
+
+        // 2. Draw Trail
+        if (document.getElementById("show-trace").checked && trail.length > 1) {
+          ctx.beginPath();
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.3)";
+          ctx.lineWidth = 2;
+          ctx.moveTo(trail[0].x, trail[0].y);
+          for (let i = 1; i < trail.length; i++) {
+            ctx.lineTo(trail[i].x, trail[i].y);
+          }
+          ctx.stroke();
+        }
+
+        // 3. Draw String
+        ctx.beginPath();
+        ctx.moveTo(pivot.x, pivot.y);
+        ctx.lineTo(bob.x, bob.y);
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // 4. Draw Bob
+        ctx.beginPath();
+        // Scale visual bob size by mass (cube root approximation for density)
+        let radius = 10 + Math.pow(state.mass, 1 / 3) * 5;
+        ctx.arc(bob.x, bob.y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = isDragging ? "#4CAF50" : "#ddd";
+        ctx.fill();
+        ctx.stroke();
+
+        // 5. Draw Pivot
+        ctx.fillStyle = "#888";
+        ctx.fillRect(pivot.x - 10, pivot.y - 5, 20, 10);
+
+        // --- Vector Visualizations ---
+        if (!isDragging) {
+          // Velocity (Tangent)
+          if (document.getElementById("show-vel").checked) {
+            let vx = Math.cos(state.angle) * state.omega * 50; // Scale for vis
+            let vy = -Math.sin(state.angle) * state.omega * 50;
+            drawArrow(
+              ctx,
+              bob.x,
+              bob.y,
+              vx,
+              vy,
+              getComputedStyle(document.body).getPropertyValue("--vector-vel")
+            );
+          }
+
+          // Acceleration (Net)
+          if (document.getElementById("show-acc").checked) {
+            // Tangential
+            let at = state.alpha * state.length;
+            // Centripetal
+            let ac = state.omega * state.omega * state.length;
+
+            let ax_t = Math.cos(state.angle) * at;
+            let ay_t = -Math.sin(state.angle) * at;
+            let ax_c = -Math.sin(state.angle) * ac;
+            let ay_c = -Math.cos(state.angle) * ac;
+
+            drawArrow(
+              ctx,
+              bob.x,
+              bob.y,
+              (ax_t + ax_c) * 10,
+              (ay_t + ay_c) * 10,
+              getComputedStyle(document.body).getPropertyValue("--vector-acc")
+            );
+          }
+
+          // Forces
+          if (document.getElementById("show-force").checked) {
+            // Gravity (mg)
+            let fgScale = 5 * state.mass;
+            if (state.gravity > 0)
+              drawArrow(
+                ctx,
+                bob.x,
+                bob.y,
+                0,
+                state.gravity * fgScale,
+                getComputedStyle(document.body).getPropertyValue(
+                  "--vector-force"
+                )
+              );
+
+            // Tension
+            // T = mg*cos(theta) + m*v^2/L
+            let tensionMag =
+              state.mass * state.gravity * Math.cos(state.angle) +
+              (state.mass * Math.pow(state.omega * state.length, 2)) /
+                state.length;
+            let tx = -Math.sin(state.angle) * tensionMag * fgScale;
+            let ty = -Math.cos(state.angle) * tensionMag * fgScale;
+            drawArrow(ctx, bob.x, bob.y, tx, ty, "#e91e63"); // Tension same color as force category
+          }
+        }
+
+        // Angle Arc Protractor (Mouse over or always?)
+        if (isDragging || Math.abs(state.omega) < 0.1) {
+          ctx.beginPath();
+          ctx.setLineDash([5, 5]);
+          ctx.strokeStyle = "rgba(255,255,255,0.5)";
+          ctx.arc(
+            pivot.x,
+            pivot.y,
+            50,
+            Math.PI / 2,
+            Math.PI / 2 + state.angle,
+            state.angle < 0
+          );
+          ctx.stroke();
+          ctx.setLineDash([]);
+          // Text
+          ctx.fillStyle = "#fff";
+          ctx.font = "12px monospace";
+          ctx.fillText(
+            ((state.angle * 180) / Math.PI).toFixed(1) + "°",
+            pivot.x + Math.sin(state.angle / 2) * 70,
+            pivot.y + 10 + Math.cos(state.angle / 2) * 70
+          );
+        }
+
+        requestAnimationFrame(drawLoop);
+      }
+
+      function drawArrow(ctx, x, y, dx, dy, color) {
+        const headlen = 10;
+        const angle = Math.atan2(dy, dx);
+        const len = Math.sqrt(dx * dx + dy * dy);
+        if (len < 1) return; // Don't draw tiny arrows
+
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = 3;
+
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + dx, y + dy);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(x + dx, y + dy);
+        ctx.lineTo(
+          x + dx - headlen * Math.cos(angle - Math.PI / 6),
+          y + dy - headlen * Math.sin(angle - Math.PI / 6)
+        );
+        ctx.lineTo(
+          x + dx - headlen * Math.cos(angle + Math.PI / 6),
+          y + dy - headlen * Math.sin(angle + Math.PI / 6)
+        );
+        ctx.fill();
+      }
+
+      // --- Graphs & Data ---
+      function updateEnergyUI(pe, ke, th) {
+        let total = pe + ke + th;
+        if (total < 0.0001) total = 0.0001; // Avoid divide by zero
+
+        ui.totalE.innerText = total.toFixed(2);
+        ui.barPE.style.width = (pe / total) * 100 + "%";
+        ui.barKE.style.width = (ke / total) * 100 + "%";
+        ui.barTH.style.width = (th / total) * 100 + "%";
+      }
+
+      function updateGraphs(pe, ke, th) {
+        // Push data
+        graphHistory.pos.push(state.angle);
+        graphHistory.vel.push(state.omega * state.length);
+        graphHistory.pe.push(pe);
+        graphHistory.ke.push(ke);
+        graphHistory.th.push(th);
+
+        if (graphHistory.pos.length > graphHistory.maxLen) {
+          graphHistory.pos.shift();
+          graphHistory.vel.shift();
+          graphHistory.pe.shift();
+          graphHistory.ke.shift();
+          graphHistory.th.shift();
+        }
+
+        // Draw every few frames to save performance, or every frame
+        drawGraph("graph-pos", [graphHistory.pos], ["#4CAF50"], true);
+        drawGraph("graph-vel", [graphHistory.vel], ["#00bcd4"], true);
+        drawGraph(
+          "graph-energy",
+          [graphHistory.pe, graphHistory.ke, graphHistory.th],
+          ["#2196F3", "#FFC107", "#F44336"],
+          false
+        );
+      }
+
+      function drawGraph(canvasId, dataArrays, colors, zeroCentered) {
+        const c = document.getElementById(canvasId);
+        const cx = c.getContext("2d");
+        const w = c.width;
+        const h = c.height;
+
+        cx.clearRect(0, 0, w, h);
+
+        // Find scale
+        let min = 0;
+        let max = 0;
+
+        dataArrays.forEach((arr) => {
+          arr.forEach((v) => {
+            if (v > max) max = v;
+            if (v < min) min = v;
+          });
+        });
+
+        if (zeroCentered) {
+          let range = Math.max(Math.abs(max), Math.abs(min));
+          max = range;
+          min = -range;
+        } else {
+          // Energy is always positive
+          min = 0;
+        }
+
+        // Padding
+        if (max === min) {
+          max = min + 1;
+        } // prevent flatline division error
+
+        // Draw Lines
+        cx.lineWidth = 2;
+
+        dataArrays.forEach((data, idx) => {
+          cx.strokeStyle = colors[idx];
+          cx.beginPath();
+          let step = w / graphHistory.maxLen;
+
+          for (let i = 0; i < data.length; i++) {
+            let x = i * step;
+            // Map y to height
+            let y = h - ((data[i] - min) / (max - min)) * h;
+            if (i === 0) cx.moveTo(x, y);
+            else cx.lineTo(x, y);
+          }
+          cx.stroke();
+        });
+
+        // Zero line
+        if (min < 0 && max > 0) {
+          let y0 = h - ((0 - min) / (max - min)) * h;
+          cx.strokeStyle = "#555";
+          cx.lineWidth = 1;
+          cx.beginPath();
+          cx.moveTo(0, y0);
+          cx.lineTo(w, y0);
+          cx.stroke();
+        }
+      }
+
+      // --- Inputs & Controls ---
+      function updateParams() {
+        state.length = parseFloat(ui.len.value);
+        state.mass = parseFloat(ui.mass.value);
+        state.damping = parseFloat(ui.damp.value);
+
+        if (ui.gravPreset.value === "custom") {
+          ui.gravSlider.style.display = "block";
+          state.gravity = parseFloat(ui.gravSlider.value);
+        } else {
+          ui.gravSlider.style.display = "none";
+          state.gravity = parseFloat(ui.gravPreset.value);
+        }
+
+        // Update Text Labels
+        ui.valLen.innerText = state.length.toFixed(2);
+        ui.valMass.innerText = state.mass.toFixed(2);
+        ui.valGrav.innerText = state.gravity.toFixed(2);
+        ui.valDamp.innerText = state.damping.toFixed(2);
+      }
+
+      function resetSimulation() {
+        state.angle = parseFloat(ui.initAngle.value) * (Math.PI / 180);
+        state.omega = 0;
+        state.alpha = 0;
+        state.time = 0;
+        trail = [];
+        initialEnergy = 0; // Will recalculate on first frame
+
+        // Clear Graphs
+        graphHistory.pos = [];
+        graphHistory.vel = [];
+        graphHistory.pe = [];
+        graphHistory.ke = [];
+        graphHistory.th = [];
+
+        isPaused = false;
+      }
+
+      function stopSimulation() {
+        isPaused = !isPaused;
+      }
+
+      // Event Listeners
+      [ui.len, ui.mass, ui.gravPreset, ui.gravSlider, ui.damp].forEach((el) => {
+        el.addEventListener("input", updateParams);
+      });
+
+      // Mouse Dragging Logic
+      canvas.addEventListener("mousedown", (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const mouseX = e.clientX - rect.left;
+        const mouseY = e.clientY - rect.top;
+
+        // Check if clicking near bob
+        const bob = getBobPosition();
+        const dist = Math.sqrt((mouseX - bob.x) ** 2 + (mouseY - bob.y) ** 2);
+
+        if (dist < 30) {
+          isDragging = true;
+          isPaused = true;
+          canvas.style.cursor = "grabbing";
+        }
+      });
+
+      window.addEventListener("mousemove", (e) => {
+        if (!isDragging) return;
+        const rect = canvas.getBoundingClientRect();
+        const mouseX = e.clientX - rect.left;
+        const mouseY = e.clientY - rect.top;
+
+        const dx = mouseX - pivot.x;
+        const dy = mouseY - pivot.y;
+
+        // Calculate Angle
+        let newAngle = Math.atan2(dx, dy); // atan2(x,y) gives angle from vertical down if x is horizontal
+        state.angle = newAngle;
+        state.omega = 0; // Reset velocity while dragging
+        state.alpha = 0;
+        initialEnergy = 0; // Reset energy tracking
+        trail = [];
+        ui.initAngle.value = ((state.angle * 180) / Math.PI).toFixed(1);
+      });
+
+      window.addEventListener("mouseup", () => {
+        if (isDragging) {
+          isDragging = false;
+          isPaused = false; // Resume physics
+          canvas.style.cursor = "grab";
+        }
+      });
+
+      // Stopwatch Logic
+      function toggleStopwatch() {
+        if (sw.running) {
+          sw.running = false;
+        } else {
+          sw.running = true;
+          sw.startTime = Date.now() - sw.elapsed;
+          requestAnimationFrame(updateStopwatch);
+        }
+      }
+
+      function resetStopwatch() {
+        sw.running = false;
+        sw.elapsed = 0;
+        ui.swDisplay.innerText = "00:00.00";
+      }
+
+      function updateStopwatch() {
+        if (!sw.running) return;
+        sw.elapsed = Date.now() - sw.startTime;
+        let ms = Math.floor((sw.elapsed % 1000) / 10);
+        let s = Math.floor((sw.elapsed / 1000) % 60);
+        let m = Math.floor(sw.elapsed / 60000);
+
+        ui.swDisplay.innerText =
+          (m < 10 ? "0" + m : m) +
+          ":" +
+          (s < 10 ? "0" + s : s) +
+          "." +
+          (ms < 10 ? "0" + ms : ms);
+
+        requestAnimationFrame(updateStopwatch);
+      }
+
+      // --- Main Loop ---
+      let lastTime = 0;
+      function drawLoop(timestamp) {
+        let dt = (timestamp - lastTime) / 1000;
+        lastTime = timestamp;
+
+        // Cap dt to prevent explosion if tab inactive
+        if (dt > 0.1) dt = 0.1;
+
+        // Physics Sub-steps for stability
+        const subSteps = 5;
+        for (let i = 0; i < subSteps; i++) {
+          updatePhysics(dt / subSteps);
+        }
+
+        draw();
+      }
+
+      // Start
+      updateParams();
+      resetSimulation();
+      requestAnimationFrame(drawLoop);
+    </script>
+  </body>
+</html>

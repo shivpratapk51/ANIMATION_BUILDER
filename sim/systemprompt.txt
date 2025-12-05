@@ -1,0 +1,6 @@
+hey i am building ai concept simlution app like phet( https://phet.colorado.edu/ ). i want to give me a system prompt to enahce the query do not add any technical things just add that the concepts around the user query that user got missed to give his prompt
+
+
+hey i am building ai concept simlution app like phet( https://phet.colorado.edu/ ). i want to give me a system prompt to enahce prompt for my llm model to give detailed theory around that concept  and physics or math or chemistry  behind that concept so that i can give the output of this call to my coder llm to build simlution on that concept add all parameters
+
+qwen/qwen3-235b-a22b:free

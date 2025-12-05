@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sine & Cosine Interactive Simulation</title>
+    <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --phet-blue: #007bff;
+            --phet-green: #28a745;
+            --phet-red: #dc3545;
+            --phet-orange: #fd7e14;
+            --phet-purple: #6f42c1;
+            --control-bg: #f8f9fa;
+            --sim-bg: #ffffff;
+            --border-color: #dee2e6;
+            --text-color: #343a40;
+            --shadow-light: rgba(0, 0, 0, 0.1);
+            --font-family: 'Open Sans', sans-serif;
+        }
+
+        body {
+            font-family: var(--font-family);
+            margin: 0;
+            padding: 0;
+            background-color: #f0f2f5;
+            color: var(--text-color);
+            overflow: hidden; /* Prevent body scroll */
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        header {
+            background-color: var(--phet-blue);
+            color: white;
+            padding: 15px 20px;
+            text-align: center;
+            font-size: 1.5em;
+            box-shadow: 0 2px 4px var(--shadow-light);
+        }
+
+        .container {
+            display: flex;
+            flex-grow: 1;
+            overflow: hidden; /* For flex child scrolling */
+        }
+
+        .simulation-area {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            gap: 20px;
+            background-color: var(--sim-bg);
+            align-items: center; /* Center canvases horizontally */
+            justify-content: center; /* Center canvases vertically */
+            min-width: 600px; /* Minimum width for simulation area */
+        }
+
+        .unit-circle-container, .graph-container {
+            background-color: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            box-shadow: 0 2px 5px var(--shadow-light);
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .unit-circle-container {
+            width: 100%; /* Take full width of parent */
+            max-width: 400px; /* Limit max width for unit circle */
+            height: auto; /* Adjust height based on content */
+            aspect-ratio: 1; /* Keep it square */
+            margin-bottom: 20px;
+        }
+
+        #unitCircleCanvas {
+            max-width: 100%;
+            max-height: 100%;
+            display: block; /* Remove extra space below canvas */
+        }
+        
+        .value-display {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background-color: rgba(255, 255, 255, 0.9);
+            padding: 8px 12px;
+            border-radius: 5px;
+            border: 1px solid var(--border-color);
+            font-size: 0.9em;
+            text-align: left;
+            min-width: 150px;
+            box-shadow: 0 1px 3px var(--shadow-light);
+        }
+        .value-display div {
+            margin-bottom: 4px;
+        }
+        .value-display strong {
+            color: var(--phet-blue);
+        }
+
+        .graph-container {
+            flex-grow: 1; /* Allow graph to take remaining space */
+            width: 100%;
+        }
+
+        #mainGraphCanvas {
+            max-width: 100%;
+            height: auto; /* Maintain aspect ratio or fill space */
+            flex-grow: 1;
+            display: block;
+        }
+
+        .control-panel {
+            width: 320px;
+            background-color: var(--control-bg);
+            border-left: 1px solid var(--border-color);
+            box-shadow: -2px 0 5px var(--shadow-light);
+            padding: 20px;
+            overflow-y: auto; /* Enable scrolling for controls */
+            flex-shrink: 0; /* Don't shrink control panel */
+        }
+
+        .control-group {
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px dashed var(--border-color);
+        }
+        .control-group:last-of-type {
+            border-bottom: none;
+        }
+
+        h3 {
+            margin-top: 0;
+            color: var(--phet-blue);
+            font-size: 1.2em;
+            margin-bottom: 15px;
+        }
+
+        .slider-control {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 8px;
+            -webkit-appearance: none;
+            background: #d3d3d3;
+            outline: none;
+            opacity: 0.7;
+            transition: opacity .2s;
+            border-radius: 5px;
+        }
+
+        input[type="range"]:hover {
+            opacity: 1;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--phet-blue);
+            cursor: pointer;
+            border: 2px solid white;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--phet-blue);
+            cursor: pointer;
+            border: 2px solid white;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+        }
+
+        .slider-value {
+            min-width: 50px;
+            text-align: right;
+            font-weight: normal;
+            color: var(--phet-blue);
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+            margin-bottom: 20px;
+        }
+
+        button {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: 600;
+            transition: background-color 0.2s, transform 0.1s;
+            box-shadow: 0 2px 4px var(--shadow-light);
+        }
+
+        button.primary {
+            background-color: var(--phet-blue);
+            color: white;
+        }
+        button.primary:hover {
+            background-color: #0056b3;
+            transform: translateY(-1px);
+        }
+        button.primary:active {
+            transform: translateY(0);
+            box-shadow: none;
+        }
+
+        button.secondary {
+            background-color: #6c757d;
+            color: white;
+        }
+        button.secondary:hover {
+            background-color: #5a6268;
+            transform: translateY(-1px);
+        }
+        button.secondary:active {
+            transform: translateY(0);
+            box-shadow: none;
+        }
+
+        .checkbox-control {
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+        }
+
+        .checkbox-control input[type="checkbox"] {
+            margin-right: 10px;
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+        .checkbox-control label {
+            margin-bottom: 0; /* Override default label margin */
+            font-weight: normal;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Sine & Cosine Functions Simulation</h1>
+    </header>
+
+    <div class="container">
+        <div class="simulation-area">
+            <div class="unit-circle-container">
+                <canvas id="unitCircleCanvas"></canvas>
+                <div class="value-display">
+                    <div>Angle: <strong id="currentAngleDeg">0°</strong> (<strong id="currentAngleRad">0 rad</strong>)</div>
+                    <div>cos(θ): <strong id="currentCosVal">1.00</strong></div>
+                    <div>sin(θ): <strong id="currentSinVal">0.00</strong></div>
+                </div>
+            </div>
+            <div class="graph-container">
+                <canvas id="mainGraphCanvas"></canvas>
+            </div>
+        </div>
+
+        <div class="control-panel">
+            <div class="control-group">
+                <h3>Animation Control</h3>
+                <div class="button-group">
+                    <button id="playPauseBtn" class="primary">Pause</button>
+                    <button id="resetBtn" class="secondary">Reset All</button>
+                </div>
+                <div class="slider-control">
+                    <label for="animationSpeedSlider">
+                        Animation Speed: <span id="animationSpeedValue" class="slider-value">1.0x</span>
+                    </label>
+                    <input type="range" id="animationSpeedSlider" min="0.1" max="3" step="0.1" value="1">
+                </div>
+            </div>
+
+            <div class="control-group">
+                <h3>Wave Parameters</h3>
+                <div class="slider-control">
+                    <label for="amplitudeSlider">
+                        Amplitude (A): <span id="amplitudeValue" class="slider-value">2.0</span>
+                    </label>
+                    <input type="range" id="amplitudeSlider" min="0" max="5" step="0.1" value="2">
+                </div>
+                <div class="slider-control">
+                    <label for="periodSlider">
+                        Period (T): <span id="periodValue" class="slider-value">5.0 s</span>
+                    </label>
+                    <input type="range" id="periodSlider" min="0.5" max="10" step="0.1" value="5">
+                </div>
+                <div class="slider-control">
+                    <label for="phaseShiftSlider">
+                        Phase Shift (φ): <span id="phaseShiftValue" class="slider-value">0.00 rad</span>
+                    </label>
+                    <input type="range" id="phaseShiftSlider" min="-6.28" max="6.28" step="0.01" value="0"> <!-- -2pi to 2pi -->
+                </div>
+                <div class="slider-control">
+                    <label for="verticalShiftSlider">
+                        Vertical Shift (D): <span id="verticalShiftValue" class="slider-value">0.0</span>
+                    </label>
+                    <input type="range" id="verticalShiftSlider" min="-3" max="3" step="0.1" value="0">
+                </div>
+            </div>
+
+            <div class="control-group">
+                <h3>Visual Options</h3>
+                <div class="checkbox-control">
+                    <input type="checkbox" id="showProjectionsToggle" checked>
+                    <label for="showProjectionsToggle">Show Projections (Unit Circle)</label>
+                </div>
+                <div class="checkbox-control">
+                    <input type="checkbox" id="overlaySineCosineToggle">
+                    <label for="overlaySineCosineToggle">Overlay Sine & Cosine Graphs</label>
+                </div>
+                <div class="checkbox-control">
+                    <input type="checkbox" id="showKeyPointsToggle" checked>
+                    <label for="showKeyPointsToggle">Show Key Points (Graphs)</label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Simulation State ---
+        const simState = {
+            amplitude: 2,
+            period: 5, // seconds
+            phaseShift: 0, // radians
+            verticalShift: 0,
+            animationSpeed: 1, // multiplier for time advancement
+
+            angularFrequency: (2 * Math.PI) / 5, // ω = 2π/T
+            currentTime: 0,
+            
+            // UI state
+            isPlaying: true,
+            showProjections: true,
+            overlaySineCosine: false,
+            showKeyPoints: true,
+
+            // Canvas dimensions and scaling (will be set dynamically)
+            unitCircleCanvasSize: 0,
+            mainGraphCanvasWidth: 0,
+            mainGraphCanvasHeight: 0,
+            
+            unitCircleRadius: 0,
+            graphXScale: 50, // Pixels per unit on X (time/angle)
+            graphYScale: 50, // Pixels per unit on Y (amplitude)
+            graphXRange: 4 * Math.PI, // Default graph range in units of angle/time (e.g., 2 periods)
+        };
+
+        // Deep copy for reset functionality
+        const initialSimState = JSON.parse(JSON.stringify(simState));
+
+        // --- Canvas References ---
+        const unitCircleCanvas = document.getElementById('unitCircleCanvas');
+        const mainGraphCanvas = document.getElementById('mainGraphCanvas');
+        const ucCtx = unitCircleCanvas.getContext('2d');
+        const mgCtx = mainGraphCanvas.getContext('2d');
+
+        // --- UI Element References ---
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const resetBtn = document.getElementById('resetBtn');
+
+        const animationSpeedSlider = document.getElementById('animationSpeedSlider');
+        const amplitudeSlider = document.getElementById('amplitudeSlider');
+        const periodSlider = document.getElementById('periodSlider');
+        const phaseShiftSlider = document.getElementById('phaseShiftSlider');
+        const verticalShiftSlider = document.getElementById('verticalShiftSlider');
+
+        const animationSpeedValue = document.getElementById('animationSpeedValue');
+        const amplitudeValue = document.getElementById('amplitudeValue');
+        const periodValue = document.getElementById('periodValue');
+        const phaseShiftValue = document.getElementById('phaseShiftValue');
+        const verticalShiftValue = document.getElementById('verticalShiftValue');
+
+        const currentAngleDeg = document.getElementById('currentAngleDeg');
+        const currentAngleRad = document.getElementById('currentAngleRad');
+        const currentCosVal = document.getElementById('currentCosVal');
+        const currentSinVal = document.getElementById('currentSinVal');
+
+        const showProjectionsToggle = document.getElementById('showProjectionsToggle');
+        const overlaySineCosineToggle = document.getElementById('overlaySineCosineToggle');
+        const showKeyPointsToggle = document.getElementById('showKeyPointsToggle');
+
+        // --- Utility Functions ---
+        function toDegrees(rad) {
+            return (rad * 180 / Math.PI);
+        }
+
+        // Formats radians into common fractions of PI for readability
+        function formatRad(rad) {
+            const pi = Math.PI;
+            const tolerance = 0.001; // For float comparisons
+
+            // Normalize angle to [0, 2pi) for consistent formatting
+            let normalizedRad = rad % (2 * pi);
+            if (normalizedRad < 0) normalizedRad += (2 * pi);
+
+            if (Math.abs(normalizedRad) < tolerance) return '0';
+            if (Math.abs(normalizedRad - pi / 6) < tolerance) return 'π/6';
+            if (Math.abs(normalizedRad - pi / 4) < tolerance) return 'π/4';
+            if (Math.abs(normalizedRad - pi / 3) < tolerance) return 'π/3';
+            if (Math.abs(normalizedRad - pi / 2) < tolerance) return 'π/2';
+            if (Math.abs(normalizedRad - 2 * pi / 3) < tolerance) return '2π/3';
+            if (Math.abs(normalizedRad - 3 * pi / 4) < tolerance) return '3π/4';
+            if (Math.abs(normalizedRad - 5 * pi / 6) < tolerance) return '5π/6';
+            if (Math.abs(normalizedRad - pi) < tolerance) return 'π';
+            if (Math.abs(normalizedRad - 7 * pi / 6) < tolerance) return '7π/6';
+            if (Math.abs(normalizedRad - 5 * pi / 4) < tolerance) return '5π/4';
+            if (Math.abs(normalizedRad - 4 * pi / 3) < tolerance) return '4π/3';
+            if (Math.abs(normalizedRad - 3 * pi / 2) < tolerance) return '3π/2';
+            if (Math.abs(normalizedRad - 5 * pi / 3) < tolerance) return '5π/3';
+            if (Math.abs(normalizedRad - 7 * pi / 4) < tolerance) return '7π/4';
+            if (Math.abs(normalizedRad - 11 * pi / 6) < tolerance) return '11π/6';
+            if (Math.abs(normalizedRad - 2 * pi) < tolerance) return '2π';
+            
+            return rad.toFixed(2); // Fallback to decimal
+        }
+
+        // --- Canvas Resizing ---
+        function resizeCanvases() {
+            const simArea = document.querySelector('.simulation-area');
+            if (!simArea) return;
+
+            // Unit Circle: ensure it's square and reasonably sized
+            const ucContainer = document.querySelector('.unit-circle-container');
+            const availableUcWidth = ucContainer.clientWidth - 20; // account for container padding
+            const ucSize = Math.min(availableUcWidth, 400); // Max 400px square, responsive
+            unitCircleCanvas.width = ucSize;
+            unitCircleCanvas.height = ucSize;
+            simState.unitCircleCanvasSize = ucSize;
+            simState.unitCircleRadius = ucSize * 0.35; // A bit less than half to leave space for labels
+
+            // Main Graph: takes remaining space
+            const graphContainer = document.querySelector('.graph-container');
+            mainGraphCanvas.width = graphContainer.clientWidth - 20; // account for container padding
+            mainGraphCanvas.height = Math.max(200, simArea.clientHeight - ucContainer.offsetHeight - 40); // Min 200px height, account for uc height + gaps
+
+            simState.mainGraphCanvasWidth = mainGraphCanvas.width;
+            simState.mainGraphCanvasHeight = mainGraphCanvas.height;
+
+            // Adjust graph Y-scale dynamically based on canvas height and max amplitude
+            const totalGraphHeight = simState.mainGraphCanvasHeight * 0.8; // Use 80% for actual plot
+            const maxPlotHeight = (simState.amplitude + Math.abs(simState.verticalShift)) * 2.2 + 1; // A bit extra space, min 1 for A=0
+            simState.graphYScale = totalGraphHeight / Math.max(2, maxPlotHeight); // Ensure min scale, avoid division by zero
+            
+            // Adjust X-scale to display roughly 2-3 periods
+            simState.graphXRange = simState.period * 2.5; // Display 2.5 periods for good visual context
+            simState.graphXScale = simState.mainGraphCanvasWidth / simState.graphXRange;
+        }
+        window.addEventListener('resize', resizeCanvases);
+
+        // --- Drawing Functions ---
+        function drawUnitCircle(ctx, state) {
+            const centerX = state.unitCircleCanvasSize / 2;
+            const centerY = state.unitCircleCanvasSize / 2;
+            const radius = state.unitCircleRadius;
+
+            ctx.clearRect(0, 0, state.unitCircleCanvasSize, state.unitCircleCanvasSize);
+            
+            // Draw axes
+            ctx.strokeStyle = '#cccccc';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(centerX - radius - 20, centerY); ctx.lineTo(centerX + radius + 20, centerY); // X-axis
+            ctx.moveTo(centerX, centerY - radius - 20); ctx.lineTo(centerX, centerY + radius + 20); // Y-axis
+            ctx.stroke();
+
+            // Draw unit circle
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+            ctx.strokeStyle = '#6c757d'; /* var(--text-color) */
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Calculate current angle and point position
+            // The angle `simState.angularFrequency * state.currentTime + state.phaseShift` will grow infinitely
+            // `Math.sin` and `Math.cos` handle this gracefully as they are periodic.
+            // But for display and consistency, we can normalize it to [0, 2pi)
+            const rawAngle = state.angularFrequency * state.currentTime + state.phaseShift;
+            const normalizedAngle = rawAngle % (2 * Math.PI);
+
+            const currentX = Math.cos(rawAngle);
+            const currentY = Math.sin(rawAngle);
+
+            const pointX = centerX + radius * currentX;
+            const pointY = centerY - radius * currentY; // Y-axis is inverted on canvas
+
+            // Draw radius line
+            ctx.strokeStyle = '#007bff'; /* var(--phet-blue) */
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(centerX, centerY);
+            ctx.lineTo(pointX, pointY);
+            ctx.stroke();
+
+            // Draw rotating point
+            ctx.beginPath();
+            ctx.arc(pointX, pointY, 6, 0, 2 * Math.PI);
+            ctx.fillStyle = '#007bff'; /* var(--phet-blue) */
+            ctx.fill();
+            ctx.strokeStyle = 'white';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Draw projections
+            if (state.showProjections) {
+                ctx.strokeStyle = '#28a745'; /* var(--phet-green) */
+                ctx.setLineDash([5, 5]); // Dashed line
+                ctx.beginPath();
+                ctx.moveTo(pointX, pointY);
+                ctx.lineTo(pointX, centerY); // Projection to X-axis for Sine (Y-coordinate)
+                ctx.stroke();
+
+                ctx.strokeStyle = '#dc3545'; /* var(--phet-red) */
+                ctx.beginPath();
+                ctx.moveTo(pointX, pointY);
+                ctx.lineTo(centerX, pointY); // Projection to Y-axis for Cosine (X-coordinate)
+                ctx.stroke();
+                ctx.setLineDash([]); // Reset line dash
+
+                // Draw projection points on axes
+                ctx.beginPath();
+                ctx.arc(pointX, centerY, 4, 0, 2 * Math.PI);
+                ctx.fillStyle = '#28a745'; /* var(--phet-green) */
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(centerX, pointY, 4, 0, 2 * Math.PI);
+                ctx.fillStyle = '#dc3545'; /* var(--phet-red) */
+                ctx.fill();
+            }
+
+            // Update value display
+            currentAngleDeg.textContent = toDegrees(normalizedAngle).toFixed(1) + '°';
+            currentAngleRad.textContent = formatRad(normalizedAngle) + ' rad';
+            currentCosVal.textContent = currentX.toFixed(2);
+            currentSinVal.textContent = currentY.toFixed(2);
+        }
+
+        function drawMainGraph(ctx, state) {
+            ctx.clearRect(0, 0, state.mainGraphCanvasWidth, state.mainGraphCanvasHeight);
+
+            const originX = 50; // Left padding for Y-axis labels
+            const originY = state.mainGraphCanvasHeight / 2;
+
+            // Draw axes
+            ctx.strokeStyle = '#ccc';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(originX, 0); ctx.lineTo(originX, state.mainGraphCanvasHeight); // Y-axis
+            ctx.moveTo(originX, originY); ctx.lineTo(state.mainGraphCanvasWidth, originY); // X-axis (equilibrium)
+            ctx.stroke();
+
+            // Draw grid lines and labels
+            ctx.font = '12px var(--font-family)';
+            ctx.fillStyle = '#343a40'; /* var(--text-color) */
+
+            // Y-axis labels
+            const maxPlotYValue = (state.amplitude + Math.abs(state.verticalShift)) * 1.1 + 0.5; // Max value to label, with padding
+            const minPlotYValue = (-state.amplitude + Math.abs(state.verticalShift)) * 1.1 - 0.5;
+            for (let yVal = -Math.ceil(maxPlotYValue); yVal <= Math.ceil(maxPlotYValue); yVal += 1) {
+                if (yVal === 0 && Math.abs(state.verticalShift) < 0.1) continue; // Don't label origin 0 twice if D is near 0
+                const plotY = originY - yVal * state.graphYScale;
+                if (plotY > 10 && plotY < state.mainGraphCanvasHeight - 10) { // Keep labels within bounds
+                    ctx.fillText(yVal.toFixed(0), originX - 30, plotY + 4);
+                    // Grid lines for non-equilibrium (if D is not integer, draw it too)
+                    if (yVal !== state.verticalShift || (yVal === state.verticalShift && state.showKeyPoints)) {
+                         ctx.beginPath();
+                         ctx.moveTo(originX, plotY);
+                         ctx.lineTo(state.mainGraphCanvasWidth, plotY);
+                         ctx.strokeStyle = '#eee';
+                         ctx.stroke();
+                    }
+                }
+            }
+
+            // X-axis labels (time/angle)
+            const labelInterval = state.period / 4; // Label every 1/4 period
+            for (let t = 0; t <= state.graphXRange; t += labelInterval) {
+                const plotX = originX + t * state.graphXScale;
+                if (plotX > originX + 10 && plotX < state.mainGraphCanvasWidth - 10) {
+                    ctx.fillText(formatRad(t * state.angularFrequency), plotX - 10, originY + 20); // Label angle
+                    ctx.beginPath();
+                    ctx.moveTo(plotX, originY - 5);
+                    ctx.lineTo(plotX, originY + 5);
+                    ctx.strokeStyle = '#ccc';
+                    ctx.stroke();
+                }
+            }
+
+            // Draw key points / indicators
+            if (state.showKeyPoints) {
+                ctx.setLineDash([3, 3]);
+                ctx.lineWidth = 1;
+
+                // Vertical Shift (Equilibrium)
+                const equilibriumY = originY - state.verticalShift * state.graphYScale;
+                ctx.strokeStyle = '#a0a0a0';
+                ctx.beginPath();
+                ctx.moveTo(originX, equilibriumY);
+                ctx.lineTo(state.mainGraphCanvasWidth, equilibriumY);
+                ctx.stroke();
+                ctx.fillText('D', originX - 20, equilibriumY - 5);
+
+                if (state.amplitude > 0.05) { // Only draw amplitude lines if amplitude is significant
+                    // Amplitude lines
+                    const ampTopY = originY - (state.amplitude + state.verticalShift) * state.graphYScale;
+                    const ampBottomY = originY - (-state.amplitude + state.verticalShift) * state.graphYScale;
+                    ctx.strokeStyle = '#a0a0a0';
+                    ctx.beginPath();
+                    ctx.moveTo(originX, ampTopY); ctx.lineTo(state.mainGraphCanvasWidth, ampTopY);
+                    ctx.moveTo(originX, ampBottomY); ctx.lineTo(state.mainGraphCanvasWidth, ampBottomY);
+                    ctx.stroke();
+                    ctx.fillText('A+D', originX - 35, ampTopY - 5);
+                    ctx.fillText('-A+D', originX - 40, ampBottomY + 15);
+                }
+
+                // Period markers (example, every period)
+                const periodPixels = state.period * state.graphXScale;
+                ctx.strokeStyle = '#a0a0a0';
+                ctx.beginPath();
+                for (let i = 1; i * periodPixels < state.mainGraphCanvasWidth - originX; i++) {
+                    const x = originX + i * periodPixels;
+                    ctx.moveTo(x, originY - 10);
+                    ctx.lineTo(x, originY + 10);
+                }
+                ctx.stroke();
+
+                ctx.setLineDash([]); // Reset line dash
+            }
+
+            // Plot sine and/or cosine waves
+            const plotFunction = (func, color, label) => {
+                ctx.beginPath();
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 3;
+                
+                // Start from originX
+                const y0 = state.amplitude * func(state.angularFrequency * 0 + state.phaseShift) + state.verticalShift;
+                ctx.moveTo(originX, originY - y0 * state.graphYScale);
+
+                for (let px = originX + 1; px <= state.mainGraphCanvasWidth; px += 1) { // Plot point by point
+                    const t = (px - originX) / state.graphXScale;
+                    const y = state.amplitude * func(state.angularFrequency * t + state.phaseShift) + state.verticalShift;
+                    const plotY = originY - y * state.graphYScale;
+                    ctx.lineTo(px, plotY);
+                }
+                ctx.stroke();
+            };
+
+            // Current point on graph (trace dot)
+            const drawTraceDot = (func, color) => {
+                const traceTime = state.currentTime % state.graphXRange; // Wrap trace point visually
+                const y = state.amplitude * func(state.angularFrequency * traceTime + state.phaseShift) + state.verticalShift;
+                const plotY = originY - y * state.graphYScale;
+                const plotX = originX + traceTime * state.graphXScale;
+
+                ctx.beginPath();
+                ctx.arc(plotX, plotY, 7, 0, 2 * Math.PI);
+                ctx.fillStyle = color;
+                ctx.fill();
+                ctx.strokeStyle = 'white';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            };
+
+            if (state.overlaySineCosine) {
+                plotFunction(Math.sin, '#007bff', 'Sine'); /* var(--phet-blue) */
+                plotFunction(Math.cos, '#dc3545', 'Cosine'); /* var(--phet-red) */
+                drawTraceDot(Math.sin, '#007bff');
+                drawTraceDot(Math.cos, '#dc3545');
+            } else {
+                // If not overlaying, display the Sine wave by default as it's typically introduced first
+                plotFunction(Math.sin, '#007bff', 'Sine'); /* var(--phet-blue) */
+                drawTraceDot(Math.sin, '#007bff');
+            }
+
+             // Add legend if overlaying
+             if (state.overlaySineCosine) {
+                ctx.font = '14px var(--font-family)';
+                ctx.fillStyle = '#343a40'; /* var(--text-color) */
+                ctx.fillRect(originX + 10, 10, 150, 60); // Background for legend
+                ctx.strokeStyle = '#dee2e6'; /* var(--border-color) */
+                ctx.strokeRect(originX + 10, 10, 150, 60);
+
+                ctx.fillStyle = '#007bff'; /* var(--phet-blue) */
+                ctx.fillRect(originX + 20, 25, 20, 10);
+                ctx.fillStyle = '#343a40';
+                ctx.fillText('Sine Wave', originX + 45, 35);
+
+                ctx.fillStyle = '#dc3545'; /* var(--phet-red) */
+                ctx.fillRect(originX + 20, 45, 20, 10);
+                ctx.fillStyle = '#343a40';
+                ctx.fillText('Cosine Wave', originX + 45, 55);
+            }
+        }
+
+
+        // --- Animation Loop ---
+        let lastTime = 0;
+        function animate(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const deltaTime = (timestamp - lastTime) / 1000; // in seconds
+            lastTime = timestamp;
+
+            if (simState.isPlaying) {
+                simState.currentTime += deltaTime * simState.animationSpeed;
+            }
+
+            drawUnitCircle(ucCtx, simState);
+            drawMainGraph(mgCtx, simState);
+
+            requestAnimationFrame(animate);
+        }
+
+        // --- UI Event Handlers ---
+        function setupUI() {
+            playPauseBtn.onclick = () => {
+                simState.isPlaying = !simState.isPlaying;
+                playPauseBtn.textContent = simState.isPlaying ? 'Pause' : 'Play';
+                playPauseBtn.classList.toggle('primary', simState.isPlaying);
+                playPauseBtn.classList.toggle('secondary', !simState.isPlaying);
+            };
+
+            resetBtn.onclick = () => {
+                Object.assign(simState, JSON.parse(JSON.stringify(initialSimState)));
+                // Ensure derived value is reset after deep copy
+                simState.angularFrequency = (2 * Math.PI) / simState.period; 
+                
+                updateSliderValues(); // Update UI to reflect reset state
+                resizeCanvases(); // Recalculate scales based on reset values
+                
+                // Reset play/pause button state
+                playPauseBtn.textContent = 'Pause';
+                playPauseBtn.classList.add('primary');
+                playPauseBtn.classList.remove('secondary');
+            };
+
+            animationSpeedSlider.oninput = (e) => {
+                simState.animationSpeed = parseFloat(e.target.value);
+                animationSpeedValue.textContent = `${simState.animationSpeed.toFixed(1)}x`;
+            };
+
+            amplitudeSlider.oninput = (e) => {
+                simState.amplitude = parseFloat(e.target.value);
+                amplitudeValue.textContent = simState.amplitude.toFixed(1);
+                resizeCanvases(); // Re-calculate Y-scale as amplitude affects display range
+            };
+
+            periodSlider.oninput = (e) => {
+                simState.period = parseFloat(e.target.value);
+                if (simState.period < 0.01) simState.period = 0.01; // Prevent division by zero / extreme values
+                simState.angularFrequency = (2 * Math.PI) / simState.period;
+                periodValue.textContent = `${simState.period.toFixed(1)} s`;
+                resizeCanvases(); // Re-calculate X-scale as period affects display range
+            };
+
+            phaseShiftSlider.oninput = (e) => {
+                simState.phaseShift = parseFloat(e.target.value);
+                phaseShiftValue.textContent = `${formatRad(simState.phaseShift)} rad`;
+            };
+
+            verticalShiftSlider.oninput = (e) => {
+                simState.verticalShift = parseFloat(e.target.value);
+                verticalShiftValue.textContent = simState.verticalShift.toFixed(1);
+                resizeCanvases(); // Re-calculate Y-scale as vertical shift affects display range
+            };
+
+            showProjectionsToggle.onchange = (e) => {
+                simState.showProjections = e.target.checked;
+            };
+
+            overlaySineCosineToggle.onchange = (e) => {
+                simState.overlaySineCosine = e.target.checked;
+            };
+
+            showKeyPointsToggle.onchange = (e) => {
+                simState.showKeyPoints = e.target.checked;
+            };
+
+            // Initial update of slider values and checkbox states to match simState
+            function updateSliderValues() {
+                animationSpeedSlider.value = simState.animationSpeed;
+                animationSpeedValue.textContent = `${simState.animationSpeed.toFixed(1)}x`;
+                amplitudeSlider.value = simState.amplitude;
+                amplitudeValue.textContent = simState.amplitude.toFixed(1);
+                periodSlider.value = simState.period;
+                periodValue.textContent = `${simState.period.toFixed(1)} s`;
+                phaseShiftSlider.value = simState.phaseShift;
+                phaseShiftValue.textContent = `${formatRad(simState.phaseShift)} rad`;
+                verticalShiftSlider.value = simState.verticalShift;
+                verticalShiftValue.textContent = simState.verticalShift.toFixed(1);
+
+                showProjectionsToggle.checked = simState.showProjections;
+                overlaySineCosineToggle.checked = simState.overlaySineCosine;
+                showKeyPointsToggle.checked = simState.showKeyPoints;
+            }
+            updateSliderValues(); // Call once on load to initialize UI
+        }
+
+
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            resizeCanvases(); // Set initial canvas sizes and scales
+            setupUI();          // Set up event listeners for UI controls
+            requestAnimationFrame(animate); // Start the animation loop
+        });
+    </script>
+</body>
+</html>
