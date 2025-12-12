@@ -4,1242 +4,1437 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Newton's Third Law Simulation</title>
-    <!-- Tailwind CSS CDN -->
-    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
-    <!-- Chart.js CDN -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.7.0/dist/chart.min.js"></script>
     <style>
+        /* --- CSS STYLES (Hand-written, utility-first inspired) --- */
+
+        /* Base Styles */
         body {
-            font-family: 'Arial', sans-serif;
-            background-color: #f0f2f5;
-            color: #333;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f0f4f8; /* Light blue-grey background */
+            color: #333; /* Dark grey text */
+            line-height: 1.6;
         }
-        .container {
-            max-width: 1400px;
-            margin: 20px auto;
-            background-color: #fff;
+
+        #app-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background-color: #ffffff;
+            padding: 30px;
             border-radius: 12px;
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
         }
-        .header {
-            background-color: #3b82f6; /* Blue 500 */
-            color: white;
-            padding: 1rem 1.5rem;
-            border-top-left-radius: 12px;
-            border-top-right-radius: 12px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
+
+        h1, h2, h3 {
+            color: #0d47a1; /* Darker blue for headings */
+            margin-bottom: 15px;
+            border-bottom: 2px solid #e0e0e0;
+            padding-bottom: 5px;
         }
-        .main-content {
-            display: flex;
-            flex-grow: 1;
-            padding: 1.5rem;
-            gap: 1.5rem;
-            flex-wrap: wrap; /* Allow wrapping on smaller screens */
-        }
-        .simulation-stage {
-            flex: 3; /* Takes more space */
-            min-width: 500px; /* Minimum width for stage */
-            background-color: #e0f2fe; /* Light blue background for stage */
+
+        h1 { font-size: 2.5em; text-align: center; margin-bottom: 30px; color: #1565c0; }
+        h2 { font-size: 1.8em; margin-top: 30px; }
+        h3 { font-size: 1.3em; margin-top: 20px; color: #1e88e5; }
+
+        /* Description and Prediction Sections */
+        #description-area, #prediction-section, #key-concepts-section {
+            margin-bottom: 30px;
+            padding: 20px;
             border-radius: 8px;
-            position: relative;
-            overflow: hidden;
-            border: 1px solid #bfdbfe;
+            border: 1px solid;
+        }
+        #description-area {
+            background-color: #e3f2fd; /* Light blue background */
+            border-color: #bbdefb;
+        }
+        #prediction-section {
+            background-color: #fffde7; /* Light yellow */
+            border-color: #ffe082;
+        }
+        #key-concepts-section {
+            background-color: #e8f5e9; /* Light green */
+            border-color: #c8e6c9;
+        }
+        #predictionInput {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            font-size: 1em;
+            min-height: 80px;
+        }
+        #predictionOutcome {
+            padding: 10px;
+            background-color: #f5f5f5;
+            border: 1px solid #eee;
+            border-radius: 5px;
+            margin-top: 10px;
+        }
+        .hidden { display: none; } /* Utility class to hide elements */
+
+        /* Controls Section */
+        #controls-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); /* Responsive grid for controls */
+            gap: 20px;
+            margin-bottom: 30px;
+            padding: 20px;
+            background-color: #f5faff; /* Very light blue */
+            border-radius: 8px;
+            border: 1px solid #e0f2f7;
+        }
+
+        .control-group {
+            background-color: #ffffff;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #e1f5fe;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+            color: #424242;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 8px;
+            -webkit-appearance: none; /* Hide default browser styling */
+            background: #e0e0e0; /* Track color */
+            border-radius: 5px;
+            margin-top: 5px;
+            margin-bottom: 15px;
+            outline: none;
+        }
+
+        /* Styling for the slider thumb (handle) */
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #1e88e5; /* Blue thumb */
+            cursor: grab;
+            border: 2px solid #fff;
+            box-shadow: 0 0 5px rgba(0,0,0,0.2);
+        }
+        input[type="range"]::-webkit-slider-thumb:active {
+            cursor: grabbing;
+        }
+
+        input[type="checkbox"] {
+            margin-right: 8px;
+            transform: scale(1.2); /* Make checkbox slightly larger */
+        }
+
+        select {
+            padding: 8px 12px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            background-color: #fff;
+            appearance: none; /* Remove default select arrow */
+            background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23000000%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-6.5%200-12.3%203.4-15.8%208.8-3.5%205.4-3.4%2012.3.4%2017.6l128.8%20132.3c3.5%203.5%208.4%205.6%2013.8%205.6s10.3-2.1%2013.8-5.6l128.7-132.3c3.8-5.3%203.9-12.2.4-17.6z%22%2F%3E%3C%2Fsvg%3E'); /* Custom arrow */
+            background-repeat: no-repeat;
+            background-position: right 10px center;
+            background-size: 10px;
+            cursor: pointer;
+        }
+
+        /* Buttons */
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background-color 0.2s ease, transform 0.1s ease;
+            margin-right: 10px;
+        }
+        button:last-child { margin-right: 0; } /* No margin on the last button in a row */
+
+        /* Button Colors (mimicking Tailwind classes) */
+        .bg-blue-500 { background-color: #3b82f6; color: white; }
+        .bg-blue-500:hover { background-color: #2563eb; transform: translateY(-1px); }
+        .bg-blue-600 { background-color: #2563eb; color: white; }
+        .bg-blue-600:hover { background-color: #1d4ed8; transform: translateY(-2px); }
+        .bg-red-500 { background-color: #ef4444; color: white; }
+        .bg-red-500:hover { background-color: #dc2626; transform: translateY(-1px); }
+        .bg-red-600 { background-color: #dc2626; color: white; } /* Darker red for active state */
+        .bg-red-600:hover { background-color: #b91c1c; transform: translateY(-2px); }
+        .bg-green-500 { background-color: #22c55e; color: white; }
+        .bg-green-500:hover { background-color: #16a34a; transform: translateY(-1px); }
+        .bg-yellow-500 { background-color: #eab308; color: white; }
+        .bg-yellow-500:hover { background-color: #ca8a04; transform: translateY(-1px); }
+
+        /* Simulation Area */
+        #simulation-area {
+            margin-top: 30px;
+            text-align: center;
+        }
+        #physicsCanvas {
+            background-color: #e8f5e9; /* Lightest green for canvas background */
+            border: 2px solid #b2dfdb;
+            border-radius: 8px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+        }
+
+        /* Numerical Readouts */
+        #numerical-readouts {
+            display: grid;
+            grid-template-columns: 1fr 1fr; /* Two columns */
+            gap: 20px;
+            margin-top: 25px;
+            text-align: left;
+        }
+        #numerical-readouts > div {
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        .bg-blue-100 { background-color: #e3f2fd; border: 1px solid #90caf9; } /* Object A background color */
+        .bg-green-100 { background-color: #e8f5e9; border: 1px solid #a5d6a7; } /* Object B background color */
+
+        /* Graphs Section */
+        #graphs-section {
+            margin-top: 40px;
+        }
+        #graphs-section .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); /* Responsive graph grid */
+            gap: 30px;
+            justify-items: center; /* Center graphs in their columns */
+        }
+        #graphs-section > div {
+            background-color: #ffffff;
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.07);
+            text-align: center;
         }
         canvas {
             width: 100%;
-            height: 100%;
-            display: block;
-        }
-        .control-panel {
-            flex: 1; /* Takes less space */
-            min-width: 300px; /* Minimum width for controls */
-            background-color: #f8fafc; /* Lighter background for controls */
-            padding: 1.5rem;
-            border-radius: 8px;
-            display: flex;
-            flex-direction: column;
-            gap: 1rem;
-            border: 1px solid #e2e8f0;
-        }
-        .control-group {
-            margin-bottom: 1rem;
-            padding-bottom: 1rem;
-            border-bottom: 1px dashed #e2e8f0;
-        }
-        .control-group:last-child {
-            border-bottom: none;
-            margin-bottom: 0;
-            padding-bottom: 0;
-        }
-        label {
-            display: block;
-            margin-bottom: 0.5rem;
-            font-weight: 600;
-            color: #475569;
-        }
-        input[type="range"] {
-            width: 100%;
-            -webkit-appearance: none;
-            height: 8px;
-            background: #d1d5db;
-            border-radius: 5px;
-            outline: none;
-            opacity: 0.7;
-            transition: opacity .2s;
-        }
-        input[type="range"]:hover {
-            opacity: 1;
-        }
-        input[type="range"]::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 20px;
-            height: 20px;
-            border-radius: 50%;
-            background: #3b82f6;
-            cursor: pointer;
-            border: 2px solid white;
-            box-shadow: 0 0 0 1px #3b82f6;
-        }
-        input[type="range"]::-moz-range-thumb {
-            width: 20px;
-            height: 20px;
-            border-radius: 50%;
-            background: #3b82f6;
-            cursor: pointer;
-            border: 2px solid white;
-            box-shadow: 0 0 0 1px #3b82f6;
-        }
-        .value-display {
-            font-weight: 500;
-            color: #3b82f6;
-            margin-left: 0.5rem;
-            min-width: 60px; /* Ensure space for value */
-            display: inline-block;
-            text-align: right;
-        }
-        .btn {
-            padding: 0.6rem 1.2rem;
-            border-radius: 0.5rem;
-            font-weight: 600;
-            cursor: pointer;
-            transition: background-color 0.2s, transform 0.1s;
-        }
-        .btn-primary {
-            background-color: #3b82f6;
-            color: white;
-        }
-        .btn-primary:hover {
-            background-color: #2563eb;
-            transform: translateY(-1px);
-        }
-        .btn-secondary {
-            background-color: #e2e8f0;
-            color: #475569;
-            border: 1px solid #cbd5e1;
-        }
-        .btn-secondary:hover {
-            background-color: #cbd5e1;
-            transform: translateY(-1px);
-        }
-        .radio-group label {
-            display: inline-flex;
-            align-items: center;
-            margin-right: 1rem;
-            cursor: pointer;
-            color: #475569;
-            font-weight: normal;
-        }
-        .radio-group input[type="radio"] {
-            margin-right: 0.5rem;
-            -webkit-appearance: none;
-            -moz-appearance: none;
-            appearance: none;
-            width: 18px;
-            height: 18px;
-            border-radius: 50%;
-            border: 2px solid #94a3b8;
-            outline: none;
-            transition: border-color 0.2s;
-        }
-        .radio-group input[type="radio"]:checked {
-            border-color: #3b82f6;
-            background-color: #3b82f6;
-            box-shadow: inset 0 0 0 4px #fff;
-        }
-        .checkbox-group label {
-            display: flex;
-            align-items: center;
-            margin-bottom: 0.5rem;
-            font-weight: normal;
-            cursor: pointer;
-            color: #475569;
-        }
-        .checkbox-group input[type="checkbox"] {
-            margin-right: 0.6rem;
-            -webkit-appearance: none;
-            -moz-appearance: none;
-            appearance: none;
-            width: 18px;
-            height: 18px;
-            border: 2px solid #94a3b8;
+            max-width: 400px; /* Constrain graph width */
+            height: 200px;
+            border: 1px solid #e0e0e0;
             border-radius: 4px;
-            outline: none;
-            cursor: pointer;
-            position: relative;
-            transition: background-color 0.2s, border-color 0.2s;
+            margin-top: 10px;
+            background-color: #fcfcfc;
         }
-        .checkbox-group input[type="checkbox"]:checked {
-            background-color: #3b82f6;
-            border-color: #3b82f6;
+        .graph-description {
+            font-size: 0.9em;
+            color: #616161;
+            margin-top: 10px;
         }
-        .checkbox-group input[type="checkbox"]:checked::before {
-            content: '✔';
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            color: white;
-            font-size: 12px;
-            line-height: 1;
-        }
-        .data-display {
-            background-color: #e0f2fe; /* Light blue */
-            padding: 1rem;
-            border-radius: 8px;
-            border: 1px solid #bfdbfe;
-            margin-top: 1rem;
-        }
-        .data-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-            gap: 0.5rem 1rem;
-        }
-        .data-item {
-            font-size: 0.9rem;
-            color: #1e3a8a; /* Darker blue */
-        }
-        .data-item strong {
-            color: #0b1c4e; /* Even darker blue */
-            min-width: 60px;
-            display: inline-block;
-        }
-        .chart-container {
-            margin-top: 1rem;
-            background-color: white;
-            padding: 1rem;
-            border-radius: 8px;
-            border: 1px solid #bfdbfe;
-        }
-        @media (max-width: 1024px) {
-            .main-content {
-                flex-direction: column;
-            }
-            .simulation-stage, .control-panel {
-                min-width: unset;
-                width: 100%;
-            }
+
+        /* Utility classes (mimicking Tailwind for consistency in HTML) */
+        .w-full { width: 100%; }
+        .p-2 { padding: 0.5rem; }
+        .p-3 { padding: 0.75rem; }
+        .px-4 { padding-left: 1rem; padding-right: 1rem; }
+        .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+        .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+        .px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
+        .rounded { border-radius: 0.25rem; }
+        .rounded-lg { border-radius: 0.5rem; }
+        .mt-2 { margin-top: 0.5rem; }
+        .mt-4 { margin-top: 1rem; }
+        .mt-8 { margin-top: 2rem; }
+        .ml-2 { margin-left: 0.5rem; }
+        .mb-1 { margin-bottom: 0.25rem; }
+        .block { display: block; }
+        .font-semibold { font-weight: 600; }
+        .text-white { color: white; }
+        .text-lg { font-size: 1.125rem; }
+        .border { border-width: 1px; border-style: solid; border-color: #ccc; }
+        .border-gray-400 { border-color: #9e9e9e; }
+        .grid { display: grid; }
+        .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+        .gap-4 { gap: 1rem; }
+        .gap-8 { gap: 2rem; }
+        /* Media query for responsiveness */
+        @media (min-width: 768px) { /* Medium breakpoint */
+            .md\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
     </style>
 </head>
-<body class="bg-gray-100 antialiased">
-    <div class="container">
-        <div class="header">
-            <h1 class="text-2xl font-bold">Newton's Third Law</h1>
-            <div class="radio-group flex items-center">
-                <label class="text-white">
-                    <input type="radio" name="scenario" value="blocks" checked> Blocks
-                </label>
-                <label class="text-white">
-                    <input type="radio" name="scenario" value="rocket"> Rocket
-                </label>
-            </div>
-            <button id="resetButton" class="btn btn-secondary !bg-white !text-blue-500 hover:!bg-gray-100">Reset All</button>
+<body>
+    <div id="app-container">
+        <h1>Newton's Third Law: Action-Reaction!</h1>
+
+        <div id="description-area">
+            <p>Welcome to the Action-Reaction Lab! Here, you'll see Newton's Third Law in action: <strong>"For every action, there is an equal and opposite reaction."</strong></p>
+            <p>This means when one object pushes another, the second object pushes back with the exact same strength, but in the opposite direction. These forces always happen at the same time and act on *different* objects!</p>
+            <p>Even if objects have different weights (masses), the forces they exert on each other are always equal.</p>
         </div>
 
-        <div class="main-content">
-            <div class="simulation-stage relative" id="simulationStage">
-                <canvas id="simulationCanvas" width="900" height="600"></canvas>
+        <div id="prediction-section">
+            <h2>Your Prediction</h2>
+            <p>Before running a scenario, try to predict what will happen! For example, if a heavy object pushes a light object, which one will move faster? Which one will feel a stronger push?</p>
+            <textarea id="predictionInput" placeholder="Write your prediction here..." rows="4" class="w-full p-2 border rounded"></textarea>
+            <button id="showSolutionBtn" class="bg-blue-500 text-white px-4 py-2 rounded mt-2">Reveal Outcome</button>
+            <div id="predictionOutcome" class="mt-2 p-2 bg-gray-100 border rounded hidden"></div>
+        </div>
+
+        <div id="controls-section">
+            <div id="scenario-selector">
+                <label for="scenarioSelect" class="block font-semibold mb-1">Choose a Scenario:</label>
+                <select id="scenarioSelect" class="p-2 border rounded">
+                    <option value="pushing">Pushing Carts</option>
+                    <option value="collision">Collision Course</option>
+                    <option value="fixedObject">Pushing a Wall</option>
+                    <option value="rocket">Rocket Launch</option>
+                </select>
+                <button id="resetSimulationBtn" class="bg-red-500 text-white px-4 py-2 rounded ml-2">Reset Scenario</button>
             </div>
 
-            <div class="control-panel flex flex-col">
-                <div id="blocksControls" class="scenario-controls">
-                    <div class="control-group">
-                        <label for="massA">Mass of Block A: <span id="massAValue" class="value-display"></span> kg</label>
-                        <input type="range" id="massA" min="1" max="50" value="10" step="1">
-                    </div>
-                    <div class="control-group">
-                        <label for="massB">Mass of Block B: <span id="massBValue" class="value-display"></span> kg</label>
-                        <input type="range" id="massB" min="1" max="50" value="20" step="1">
-                    </div>
-                    <div class="control-group">
-                        <label for="appliedForce">Applied Push Force: <span id="appliedForceValue" class="value-display"></span> N</label>
-                        <input type="range" id="appliedForce" min="0" max="200" value="50" step="1">
-                    </div>
-                    <div class="control-group">
-                        <label for="frictionCoeff">Surface Friction (μ): <span id="frictionCoeffValue" class="value-display"></span></label>
-                        <input type="range" id="frictionCoeff" min="0" max="1" value="0.2" step="0.01">
-                    </div>
-                    <div class="checkbox-group">
-                        <label><input type="checkbox" id="showForceVectors" checked> Show Force Vectors</label>
-                        <label><input type="checkbox" id="showAccelerationVectors" checked> Show Acceleration Vectors</label>
-                        <label><input type="checkbox" id="showVelocityVectors" checked> Show Velocity Vectors</label>
-                    </div>
+            <div id="mass-controls" class="control-group">
+                <h3>Object Masses</h3>
+                <div>
+                    <label for="massA">Object A Mass (kg): <span id="massAValue">50</span></label>
+                    <input type="range" id="massA" min="1" max="100" value="50" class="w-full">
                 </div>
-
-                <div id="rocketControls" class="scenario-controls hidden">
-                    <div class="control-group">
-                        <label for="rocketMass">Rocket Initial Mass: <span id="rocketMassValue" class="value-display"></span> kg</label>
-                        <input type="range" id="rocketMass" min="100" max="1000" value="500" step="10">
-                    </div>
-                    <div class="control-group">
-                        <label for="exhaustVelocity">Exhaust Velocity: <span id="exhaustVelocityValue" class="value-display"></span> m/s</label>
-                        <input type="range" id="exhaustVelocity" min="100" max="1000" value="300" step="10">
-                    </div>
-                    <div class="control-group">
-                        <label for="massFlowRate">Mass Flow Rate: <span id="massFlowRateValue" class="value-display"></span> kg/s</label>
-                        <input type="range" id="massFlowRate" min="0.1" max="10" value="1" step="0.1">
-                    </div>
-                    <div class="control-group flex items-center justify-between">
-                        <button id="fireEngineButton" class="btn btn-primary w-full">Fire Engine</button>
-                    </div>
-                    <div class="checkbox-group">
-                        <label><input type="checkbox" id="showRocketForceVectors" checked> Show Force Vectors</label>
-                        <label><input type="checkbox" id="showRocketVelocityVectors" checked> Show Velocity Vectors</label>
-                    </div>
-                </div>
-
-                <div class="data-display flex-grow">
-                    <h3 class="text-lg font-semibold mb-2 text-blue-800">Real-time Data</h3>
-                    <div id="blocksData" class="data-grid scenario-data">
-                        <div class="data-item">Mass A: <strong id="dataMassA"></strong> kg</div>
-                        <div class="data-item">Mass B: <strong id="dataMassB"></strong> kg</div>
-                        <div class="data-item">Applied Force: <strong id="dataAppliedForce"></strong> N</div>
-                        <div class="data-item">Friction (μ): <strong id="dataFrictionCoeff"></strong></div>
-                        <div class="data-item">Force A on B: <strong id="dataForceAonB"></strong> N</div>
-                        <div class="data-item">Force B on A: <strong id="dataForceBonA"></strong> N</div>
-                        <div class="data-item">Acc. A: <strong id="dataAccA"></strong> m/s²</div>
-                        <div class="data-item">Acc. B: <strong id="dataAccB"></strong> m/s²</div>
-                        <div class="data-item">Vel. A: <strong id="dataVelA"></strong> m/s</div>
-                        <div class="data-item">Vel. B: <strong id="dataVelB"></strong> m/s</div>
-                    </div>
-                    <div id="rocketData" class="data-grid scenario-data hidden">
-                        <div class="data-item">Rocket Mass: <strong id="dataRocketMass"></strong> kg</div>
-                        <div class="data-item">Exhaust Vel.: <strong id="dataExhaustVel"></strong> m/s</div>
-                        <div class="data-item">Mass Flow Rate: <strong id="dataMassFlowRate"></strong> kg/s</div>
-                        <div class="data-item">Thrust Force: <strong id="dataThrustForce"></strong> N</div>
-                        <div class="data-item">Acc. Rocket: <strong id="dataAccRocket"></strong> m/s²</div>
-                        <div class="data-item">Vel. Rocket: <strong id="dataVelRocket"></strong> m/s</div>
-                        <div class="data-item">Force on Exhaust: <strong id="dataForceOnExhaust"></strong> N</div>
-                    </div>
-
-                    <div class="chart-container">
-                        <h4 class="text-md font-semibold mb-1 text-blue-700">Force vs. Time</h4>
-                        <canvas id="forceChart"></canvas>
-                    </div>
-                    <div class="chart-container">
-                        <h4 class="text-md font-semibold mb-1 text-blue-700">Velocity vs. Time</h4>
-                        <canvas id="velocityChart"></canvas>
-                    </div>
+                <div>
+                    <label for="massB">Object B Mass (kg): <span id="massBValue">50</span></label>
+                    <input type="range" id="massB" min="1" max="100" value="50" class="w-full">
                 </div>
             </div>
+
+            <div id="interaction-controls" class="control-group">
+                <h3>Interaction Settings</h3>
+                <div id="appliedForceControl">
+                    <label for="appliedForce">Applied Force (N): <span id="appliedForceValue">0</span></label>
+                    <input type="range" id="appliedForce" min="0" max="500" value="0" step="10" class="w-full">
+                    <button id="applyForceBtn" class="bg-green-500 text-white px-4 py-2 rounded mt-2">Apply Push!</button>
+                    <button id="releaseForceBtn" class="bg-yellow-500 text-white px-4 py-2 rounded mt-2 ml-2">Release Push</button>
+                </div>
+                <div id="restitutionControl" class="hidden">
+                    <label for="restitution">Bounciness (Coefficient of Restitution): <span id="restitutionValue">0.8</span></label>
+                    <input type="range" id="restitution" min="0" max="1" step="0.1" value="0.8" class="w-full">
+                </div>
+                <div id="frictionControl">
+                    <label for="friction">Surface Friction (μ): <span id="frictionValue">0.1</span></label>
+                    <input type="range" id="friction" min="0" max="0.5" step="0.01" value="0.1" class="w-full">
+                </div>
+                 <div id="initialVelocityControl" class="hidden">
+                    <label for="initialVelA">Initial Velocity A (m/s): <span id="initialVelAValue">0</span></label>
+                    <input type="range" id="initialVelA" min="-10" max="10" step="0.1" value="0" class="w-full">
+                    <label for="initialVelB">Initial Velocity B (m/s): <span id="initialVelBValue">0</span></label>
+                    <input type="range" id="initialVelB" min="-10" max="10" step="0.1" value="0" class="w-full">
+                </div>
+            </div>
+
+            <div id="visualization-toggles" class="control-group">
+                <h3>Visualization Options</h3>
+                <label class="block mb-1"><input type="checkbox" id="showForceVectorsToggle" checked> Show Force Vectors</label>
+                <label class="block mb-1"><input type="checkbox" id="showVelocityVectorsToggle"> Show Velocity Vectors</label>
+                <label class="block mb-1"><input type="checkbox" id="showAccelerationVectorsToggle"> Show Acceleration Vectors</label>
+                <label class="block mb-1"><input type="checkbox" id="showTraceToggle"> Show Object Trace</label>
+            </div>
+
+            <button id="startStopBtn" class="bg-blue-600 text-white px-6 py-3 rounded-lg text-lg mt-4 w-full">Start Simulation</button>
+        </div>
+
+        <div id="simulation-area">
+            <h2>Simulation View</h2>
+            <canvas id="physicsCanvas" width="800" height="400" class="bg-gray-200 border border-gray-400"></canvas>
+            <div id="numerical-readouts" class="grid grid-cols-2 gap-4 mt-4">
+                <div class="p-3 bg-blue-100 rounded">
+                    <h3>Object A (<span id="objA_ID">A</span>)</h3>
+                    <p>Mass: <span id="objA_mass"></span> kg</p>
+                    <p>Force: <span id="objA_force"></span> N</p>
+                    <p>Acceleration: <span id="objA_accel"></span> m/s²</p>
+                    <p>Velocity: <span id="objA_vel"></span> m/s</p>
+                </div>
+                <div class="p-3 bg-green-100 rounded">
+                    <h3>Object B (<span id="objB_ID">B</span>)</h3>
+                    <p>Mass: <span id="objB_mass"></span> kg</p>
+                    <p>Force: <span id="objB_force"></span> N</p>
+                    <p>Acceleration: <span id="objB_accel"></span> m/s²</p>
+                    <p>Velocity: <span id="objB_vel"></span> m/s</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="graphs-section" class="mt-8">
+            <h2>Graphs Over Time</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div>
+                    <h3>Force vs. Time</h3>
+                    <canvas id="forceGraphCanvas" width="400" height="200" class="bg-white border"></canvas>
+                    <p class="graph-description">Observe how the forces on Object A and Object B are always equal in strength and opposite in sign *during interaction*. This is the core of Newton's Third Law!</p>
+                </div>
+                <div>
+                    <h3>Acceleration vs. Time</h3>
+                    <canvas id="accelerationGraphCanvas" width="400" height="200" class="bg-white border"></canvas>
+                    <p class="graph-description">Even with equal forces, objects with different masses will have different accelerations (F=ma). The lighter object accelerates more!</p>
+                </div>
+                <div>
+                    <h3>Velocity vs. Time</h3>
+                    <canvas id="velocityGraphCanvas" width="400" height="200" class="bg-white border"></canvas>
+                    <p class="graph-description">See how the velocity changes over time. Big changes mean big momentum transfer during interaction. The total momentum of the system is conserved in isolated systems!</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="key-concepts-section" class="mt-8 p-4 bg-yellow-100 rounded-lg">
+            <h2>Key Concepts to Remember:</h2>
+            <ul>
+                <li><strong>Equal & Opposite:</strong> The action force and reaction force are always the same strength but point in opposite directions.</li>
+                <li><strong>Different Objects:</strong> Action and reaction forces *always* act on *different* objects. They never cancel each other out because of this!</li>
+                <li><strong>Simultaneous:</strong> They happen at the exact same moment. You can't have one without the other.</li>
+                <li><strong>F=ma:</strong> Even if forces are equal, lighter objects will accelerate more (change speed faster) than heavier objects.</li>
+                <li><strong>Momentum Transfer & Impulse:</strong> Interactions (like pushes or collisions) transfer momentum. Impulse is the force applied over time that causes this change in momentum. The total momentum before and after an interaction remains constant if no external forces are involved.</li>
+            </ul>
         </div>
     </div>
-
     <script>
-        const canvas = document.getElementById('simulationCanvas');
-        const ctx = canvas.getContext('2d');
-        let animationFrameId;
+        // --- Description of Components ---
+        // The entire setup is within a single HTML file to demonstrate a self-contained simulation.
 
-        // Simulation Constants
-        const G = 9.81; // m/s^2 (gravity for normal force, not directly used for motion in space scenario)
-        const PIXELS_PER_METER = 20; // Scale factor for drawing
+        // 1. App Container (#app-container):
+        //    - The main wrapper for all simulation elements, providing a consistent layout and styling.
 
-        // UI Elements
-        const scenarioRadios = document.querySelectorAll('input[name="scenario"]');
-        const blocksControls = document.getElementById('blocksControls');
-        const rocketControls = document.getElementById('rocketControls');
-        const blocksData = document.getElementById('blocksData');
-        const rocketData = document.getElementById('rocketData');
-        const resetButton = document.getElementById('resetButton');
+        // 2. Description Area (#description-area):
+        //    - Provides a friendly introduction to Newton's Third Law for children, explaining the core concept.
 
-        // Block A controls
-        const massASlider = document.getElementById('massA');
+        // 3. Prediction Section (#prediction-section):
+        //    - Encourages active learning by prompting users to predict outcomes before running simulations.
+        //    - Includes a text area for predictions and a button to reveal the simulation's results.
+
+        // 4. Controls Section (#controls-section):
+        //    - Houses all interactive elements that allow users to customize the simulation.
+        //    - Scenario Selector (#scenario-selector): Dropdown to choose different physics scenarios (pushing, collision, etc.).
+        //    - Mass Controls (#mass-controls): Sliders for setting the mass of Object A and Object B.
+        //    - Interaction Controls (#interaction-controls):
+        //        - Applied Force (#appliedForceControl): Slider for setting a continuous pushing force, with buttons to apply/release.
+        //        - Restitution (#restitutionControl): Slider for controlling the "bounciness" of collisions (coefficient of restitution). Hidden for non-collision scenarios.
+        //        - Friction (#frictionControl): Slider for adjusting surface friction.
+        //        - Initial Velocity (#initialVelocityControl): Sliders to set starting velocities for objects in collision scenarios. Hidden for non-collision scenarios.
+        //    - Visualization Toggles (#visualization-toggles): Checkboxes to show/hide force, velocity, acceleration vectors and object trace paths.
+        //    - Start/Stop Button (#startStopBtn): Controls the simulation's playback.
+        //    - Reset Button (#resetSimulationBtn): Resets the current scenario to its initial state.
+
+        // 5. Simulation Area (#simulation-area):
+        //    - Simulation View:
+        //        - Physics Canvas (#physicsCanvas): The primary drawing surface where objects, their motion, and vectors are visually represented.
+        //    - Numerical Readouts (#numerical-readouts):
+        //        - Displays real-time data for Object A and Object B, including mass, total force, acceleration, and velocity, aiding in understanding the quantitative aspects of the law.
+
+        // 6. Graphs Section (#graphs-section):
+        //    - Presents three canvases for graphing key physics variables over time:
+        //        - Force vs. Time Graph (#forceGraphCanvas): Visually proves action-reaction forces are equal and opposite.
+        //        - Acceleration vs. Time Graph (#accelerationGraphCanvas): Demonstrates F=ma, showing different accelerations for different masses under equal forces.
+        //        - Velocity vs. Time Graph (#velocityGraphCanvas): Illustrates changes in momentum due to interactions.
+        //    - Each graph has a short description explaining its relevance to Newton's Third Law.
+
+        // 7. Key Concepts Section (#key-concepts-section):
+        //    - Summarizes the main takeaways from the simulation, reinforcing the core principles of Newton's Third Law and related concepts like F=ma, momentum, and impulse.
+
+        // --- JavaScript Logic ---
+
+        // DOM Elements
+        const physicsCanvas = document.getElementById('physicsCanvas');
+        const ctx = physicsCanvas.getContext('2d');
+        const startStopBtn = document.getElementById('startStopBtn');
+        const resetSimulationBtn = document.getElementById('resetSimulationBtn');
+        const scenarioSelect = document.getElementById('scenarioSelect');
+
+        const massAInput = document.getElementById('massA');
         const massAValueSpan = document.getElementById('massAValue');
-        const massBSlider = document.getElementById('massB');
+        const massBInput = document.getElementById('massB');
         const massBValueSpan = document.getElementById('massBValue');
-        const appliedForceSlider = document.getElementById('appliedForce');
+
+        const appliedForceInput = document.getElementById('appliedForce');
         const appliedForceValueSpan = document.getElementById('appliedForceValue');
-        const frictionCoeffSlider = document.getElementById('frictionCoeff');
-        const frictionCoeffValueSpan = document.getElementById('frictionCoeffValue');
-        const showForceVectorsCheckbox = document.getElementById('showForceVectors');
-        const showAccelerationVectorsCheckbox = document.getElementById('showAccelerationVectors');
-        const showVelocityVectorsCheckbox = document.getElementById('showVelocityVectors');
+        const applyForceBtn = document.getElementById('applyForceBtn');
+        const releaseForceBtn = document.getElementById('releaseForceBtn');
 
-        // Rocket controls
-        const rocketMassSlider = document.getElementById('rocketMass');
-        const rocketMassValueSpan = document.getElementById('rocketMassValue');
-        const exhaustVelocitySlider = document.getElementById('exhaustVelocity');
-        const exhaustVelocityValueSpan = document.getElementById('exhaustVelocityValue');
-        const massFlowRateSlider = document.getElementById('massFlowRate');
-        const massFlowRateValueSpan = document.getElementById('massFlowRateValue');
-        const fireEngineButton = document.getElementById('fireEngineButton');
-        const showRocketForceVectorsCheckbox = document.getElementById('showRocketForceVectors');
-        const showRocketVelocityVectorsCheckbox = document.getElementById('showRocketVelocityVectors');
+        const restitutionInput = document.getElementById('restitution');
+        const restitutionValueSpan = document.getElementById('restitutionValue');
+        const frictionInput = document.getElementById('friction');
+        const frictionValueSpan = document.getElementById('frictionValue');
 
-        // Data Readouts (Blocks)
-        const dataMassA = document.getElementById('dataMassA');
-        const dataMassB = document.getElementById('dataMassB');
-        const dataAppliedForce = document.getElementById('dataAppliedForce');
-        const dataFrictionCoeff = document.getElementById('dataFrictionCoeff');
-        const dataForceAonB = document.getElementById('dataForceAonB');
-        const dataForceBonA = document.getElementById('dataForceBonA');
-        const dataAccA = document.getElementById('dataAccA');
-        const dataAccB = document.getElementById('dataAccB');
-        const dataVelA = document.getElementById('dataVelA');
-        const dataVelB = document.getElementById('dataVelB');
+        const initialVelAInput = document.getElementById('initialVelA');
+        const initialVelAValueSpan = document.getElementById('initialVelAValue');
+        const initialVelBInput = document.getElementById('initialVelB');
+        const initialVelBValueSpan = document.getElementById('initialVelBValue');
 
-        // Data Readouts (Rocket)
-        const dataRocketMass = document.getElementById('dataRocketMass');
-        const dataExhaustVel = document.getElementById('dataExhaustVel');
-        const dataMassFlowRate = document.getElementById('dataMassFlowRate');
-        const dataThrustForce = document.getElementById('dataThrustForce');
-        const dataAccRocket = document.getElementById('dataAccRocket');
-        const dataVelRocket = document.getElementById('dataVelRocket');
-        const dataForceOnExhaust = document.getElementById('dataForceOnExhaust');
+        const showForceVectorsToggle = document.getElementById('showForceVectorsToggle');
+        const showVelocityVectorsToggle = document.getElementById('showVelocityVectorsToggle');
+        const showAccelerationVectorsToggle = document.getElementById('showAccelerationVectorsToggle');
+        const showTraceToggle = document.getElementById('showTraceToggle');
 
-        // Chart.js instances
-        let forceChart, velocityChart;
+        const objA_ID_span = document.getElementById('objA_ID');
+        const objA_mass_span = document.getElementById('objA_mass');
+        const objA_force_span = document.getElementById('objA_force');
+        const objA_accel_span = document.getElementById('objA_accel');
+        const objA_vel_span = document.getElementById('objA_vel');
 
-        // Simulation State
-        const simState = {
-            currentScenario: 'blocks', // 'blocks' or 'rocket'
-            running: false, // Flag to control physics updates
-            time: 0,
-            dt: 1 / 60, // Time step for physics updates (60fps)
+        const objB_ID_span = document.getElementById('objB_ID');
+        const objB_mass_span = document.getElementById('objB_mass');
+        const objB_force_span = document.getElementById('objB_force');
+        const objB_accel_span = document.getElementById('objB_accel');
+        const objB_vel_span = document.getElementById('objB_vel');
 
-            // Blocks Scenario
-            blocks: {
-                massA: 10, massB: 20, appliedForce: 50, frictionCoeff: 0.2,
-                blockA: { x: 2, y: 0, vx: 0, vy: 0, ax: 0, ay: 0, width: 2, height: 2 }, // in meters
-                blockB: { x: 4, y: 0, vx: 0, vy: 0, ax: 0, ay: 0, width: 2, height: 2 }, // in meters
-                forceAonB: 0, forceBonA: 0,
-                showForceVectors: true, showAccelerationVectors: true, showVelocityVectors: true,
-                initialState: null, // To store initial state for reset
-                minX: 0, // blocks can move up to this point
-            },
+        const forceGraphCanvas = document.getElementById('forceGraphCanvas');
+        const forceGraphCtx = forceGraphCanvas.getContext('2d');
+        const accelerationGraphCanvas = document.getElementById('accelerationGraphCanvas');
+        const accelerationGraphCtx = accelerationGraphCanvas.getContext('2d');
+        const velocityGraphCanvas = document.getElementById('velocityGraphCanvas');
+        const velocityGraphCtx = velocityGraphCanvas.getContext('2d');
 
-            // Rocket Scenario
-            rocket: {
-                initialMass: 500, currentMass: 500, exhaustVelocity: 300, massFlowRate: 1,
-                isEngineFiring: false,
-                rocket: { x: 5, y: 0, vx: 0, vy: 0, ax: 0, ay: 0, width: 4, height: 2 }, // in meters
-                thrustForce: 0, forceOnExhaust: 0,
-                showForceVectors: true, showVelocityVectors: true,
-                initialState: null, // To store initial state for reset
-            },
+        const predictionInput = document.getElementById('predictionInput');
+        const showSolutionBtn = document.getElementById('showSolutionBtn');
+        const predictionOutcome = document.getElementById('predictionOutcome');
 
-            // Chart Data
-            chartData: {
-                time: [],
-                forceAonB: [], forceBonA: [],
-                velA: [], velB: [],
-                rocketThrust: [], rocketVel: []
-            },
-            maxChartPoints: 1200 // Max 20 seconds at 60fps for graphs
+        // --- Simulation Core Variables ---
+        let animationFrameId = null;
+        let simulationRunning = false;
+        let objects = [];
+        let lastTime = 0;
+        let totalTime = 0;
+        const dt = 1 / 60; // Fixed time step for physics updates (60 frames per second)
+        const PIXELS_PER_METER = 10; // Scaling factor for visualizing size/position on canvas
+
+        let currentAppliedForce = 0; // Magnitude of force set by slider
+        let isPushingActive = false; // Flag for when an applied force is actively engaged (e.g., button pressed)
+        let currentScenario = 'pushing';
+
+        // Graph Data History
+        const maxGraphDataPoints = 400; // Keep graph history reasonable for performance
+        let graphData = {
+            time: [],
+            forceA: [], forceB: [],
+            accelA: [], accelB: [],
+            velA: [], velB: []
         };
 
-        // --- Utility Functions ---
-        function clamp(value, min, max) {
-            return Math.max(min, Math.min(value, max));
-        }
+        // PhysicsObject Class: Represents a physical object in the simulation.
+        class PhysicsObject {
+            constructor(id, mass, x, y, radius, color, isFixed = false) {
+                this.id = id; // Identifier (e.g., 'A', 'B', 'Wall')
+                this.mass = mass; // Mass in kg
+                this.x = x; // Position X (pixels)
+                this.y = y; // Position Y (pixels)
+                this.vx = 0; // Velocity X (m/s) - conceptual, scaled for drawing
+                this.vy = 0; // Velocity Y (m/s) - conceptual, scaled for drawing
+                this.fx = 0; // Total force X (N) from external/applied sources
+                this.fy = 0; // Total force Y (N) from external/applied sources
+                this.radius = radius; // Radius in pixels
+                this.color = color; // Color for drawing
+                this.ax = 0; // Acceleration X (m/s^2)
+                this.ay = 0; // Acceleration Y (m/s^2)
+                this.trace = []; // Path history for visualization
+                this.isFixed = isFixed; // If true, object doesn't move or accelerate (e.g., a wall)
 
-        function toPixels(meters) {
-            return meters * PIXELS_PER_METER;
-        }
-
-        function toMeters(pixels) {
-            return pixels / PIXELS_PER_METER;
-        }
-
-        // Draw an arrow vector
-        function drawArrow(x, y, angle, length, color, headLength = 10, headWidth = 6) {
-            ctx.save();
-            ctx.translate(x, y);
-            ctx.rotate(angle);
-            ctx.beginPath();
-            ctx.moveTo(0, 0);
-            ctx.lineTo(length, 0);
-            ctx.lineTo(length - headLength, -headWidth / 2);
-            ctx.moveTo(length, 0);
-            ctx.lineTo(length - headLength, headWidth / 2);
-            ctx.strokeStyle = color;
-            ctx.lineWidth = 2;
-            ctx.stroke();
-            ctx.restore();
-        }
-
-        // --- Chart Initialization ---
-        function initCharts() {
-            const forceCtx = document.getElementById('forceChart').getContext('2d');
-            if (forceChart) forceChart.destroy(); // Destroy previous chart instance
-            forceChart = new Chart(forceCtx, {
-                type: 'line',
-                data: {
-                    labels: [],
-                    datasets: [
-                        {
-                            label: 'Force A on B (N)',
-                            data: [],
-                            borderColor: '#1d4ed8', // Blue 700
-                            backgroundColor: 'rgba(29, 78, 216, 0.2)',
-                            borderWidth: 2,
-                            pointRadius: 0,
-                            fill: false,
-                            tension: 0.1
-                        },
-                        {
-                            label: 'Force B on A (N)',
-                            data: [],
-                            borderColor: '#ef4444', // Red 500
-                            backgroundColor: 'rgba(239, 68, 68, 0.2)',
-                            borderWidth: 2,
-                            pointRadius: 0,
-                            fill: false,
-                            tension: 0.1
-                        },
-                        {
-                            label: 'Thrust Force (N)',
-                            data: [],
-                            borderColor: '#059669', // Green 600
-                            backgroundColor: 'rgba(5, 150, 105, 0.2)',
-                            borderWidth: 2,
-                            pointRadius: 0,
-                            fill: false,
-                            tension: 0.1,
-                            hidden: true // Hidden by default for blocks scenario
-                        },
-                         {
-                            label: 'Force on Exhaust (N)',
-                            data: [],
-                            borderColor: '#f97316', // Orange 500
-                            backgroundColor: 'rgba(249, 115, 22, 0.2)',
-                            borderWidth: 2,
-                            pointRadius: 0,
-                            fill: false,
-                            tension: 0.1,
-                            hidden: true // Hidden by default for blocks scenario
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    scales: {
-                        x: {
-                            title: { display: true, text: 'Time (s)' }
-                        },
-                        y: {
-                            title: { display: true, text: 'Force (N)' }
-                        }
-                    },
-                    animation: {
-                        duration: 0 // Disable animation for real-time update
-                    }
-                }
-            });
-
-            const velocityCtx = document.getElementById('velocityChart').getContext('2d');
-            if (velocityChart) velocityChart.destroy(); // Destroy previous chart instance
-            velocityChart = new Chart(velocityCtx, {
-                type: 'line',
-                data: {
-                    labels: [],
-                    datasets: [
-                        {
-                            label: 'Velocity A (m/s)',
-                            data: [],
-                            borderColor: '#1d4ed8',
-                            backgroundColor: 'rgba(29, 78, 216, 0.2)',
-                            borderWidth: 2,
-                            pointRadius: 0,
-                            fill: false,
-                            tension: 0.1
-                        },
-                        {
-                            label: 'Velocity B (m/s)',
-                            data: [],
-                            borderColor: '#ef4444',
-                            backgroundColor: 'rgba(239, 68, 68, 0.2)',
-                            borderWidth: 2,
-                            pointRadius: 0,
-                            fill: false,
-                            tension: 0.1
-                        },
-                        {
-                            label: 'Rocket Velocity (m/s)',
-                            data: [],
-                            borderColor: '#059669',
-                            backgroundColor: 'rgba(5, 150, 105, 0.2)',
-                            borderWidth: 2,
-                            pointRadius: 0,
-                            fill: false,
-                            tension: 0.1,
-                            hidden: true // Hidden by default
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    scales: {
-                        x: {
-                            title: { display: true, text: 'Time (s)' }
-                        },
-                        y: {
-                            title: { display: true, text: 'Velocity (m/s)' }
-                        }
-                    },
-                    animation: {
-                        duration: 0
-                    }
-                }
-            });
-        }
-
-        function updateCharts() {
-            const { chartData, currentScenario, maxChartPoints } = simState;
-            const t = simState.time.toFixed(1);
-
-            if (currentScenario === 'blocks') {
-                chartData.time.push(t);
-                chartData.forceAonB.push(simState.blocks.forceAonB);
-                chartData.forceBonA.push(simState.blocks.forceBonA);
-                chartData.velA.push(simState.blocks.blockA.vx);
-                chartData.velB.push(simState.blocks.blockB.vx);
-                chartData.rocketThrust.push(NaN); // Clear rocket data for this scenario
-                chartData.rocketVel.push(NaN);
-
-                // Show blocks data, hide rocket data
-                forceChart.data.datasets[0].hidden = false; // Force A on B
-                forceChart.data.datasets[1].hidden = false; // Force B on A
-                forceChart.data.datasets[2].hidden = true;  // Thrust
-                forceChart.data.datasets[3].hidden = true;  // Force on Exhaust
-
-                velocityChart.data.datasets[0].hidden = false; // Vel A
-                velocityChart.data.datasets[1].hidden = false; // Vel B
-                velocityChart.data.datasets[2].hidden = true;  // Rocket Vel
-            } else { // rocket scenario
-                chartData.time.push(t);
-                chartData.rocketThrust.push(simState.rocket.thrustForce);
-                chartData.rocketVel.push(simState.rocket.rocket.vx);
-                chartData.forceAonB.push(NaN); // Clear block data
-                chartData.forceBonA.push(NaN);
-                chartData.velA.push(NaN);
-                chartData.velB.push(NaN);
-
-                // Show rocket data, hide blocks data
-                forceChart.data.datasets[0].hidden = true;
-                forceChart.data.datasets[1].hidden = true;
-                forceChart.data.datasets[2].hidden = false;
-                forceChart.data.datasets[3].hidden = false;
-
-                velocityChart.data.datasets[0].hidden = true;
-                velocityChart.data.datasets[1].hidden = true;
-                velocityChart.data.datasets[2].hidden = false;
-            }
-
-            if (chartData.time.length > maxChartPoints) {
-                chartData.time.shift();
-                chartData.forceAonB.shift();
-                chartData.forceBonA.shift();
-                chartData.velA.shift();
-                chartData.velB.shift();
-                chartData.rocketThrust.shift();
-                chartData.rocketVel.shift();
-            }
-
-            forceChart.data.labels = chartData.time;
-            forceChart.data.datasets[0].data = chartData.forceAonB;
-            forceChart.data.datasets[1].data = chartData.forceBonA;
-            forceChart.data.datasets[2].data = chartData.rocketThrust;
-            forceChart.data.datasets[3].data = chartData.rocketThrust.map(f => -f); // Force on exhaust is opposite to thrust
-
-            velocityChart.data.labels = chartData.time;
-            velocityChart.data.datasets[0].data = chartData.velA;
-            velocityChart.data.datasets[1].data = chartData.velB;
-            velocityChart.data.datasets[2].data = chartData.rocketVel;
-
-            forceChart.update();
-            velocityChart.update();
-        }
-
-
-        // --- Simulation Physics Updates ---
-        function updateBlocksPhysics(dt) {
-            const { blocks } = simState;
-            const { blockA, blockB, massA, massB, appliedForce, frictionCoeff, minX } = blocks;
-
-            // Define maxX based on canvas width to keep blocks visible
-            const maxX = toMeters(canvas.width - toPixels(blockA.width)); 
-
-            // Friction forces (kinetic for now, simple model)
-            const F_friction_A = frictionCoeff * massA * G;
-            const F_friction_B = frictionCoeff * massB * G;
-
-            let currentAppliedForce = appliedForce;
-            let F_AB = 0; // Force A on B
-            let F_BA = 0; // Force B on A
-
-            // Collision detection and interaction force calculation
-            const blockARight = blockA.x + blockA.width;
-            const blockBLeft = blockB.x;
-
-            if (blockARight >= blockBLeft - 0.01) { // Blocks are in contact or very close
-                // Assume they push together unless relative velocity suggests separation
-                if (blockA.vx >= blockB.vx - 0.01) { // A is trying to push B, or they are moving together
-                    
-                    // Determine if the blocks should move at all (overcome static friction)
-                    let totalFriction = 0;
-                    if (Math.abs(blockA.vx) < 0.01 && Math.abs(blockB.vx) < 0.01) { // Both stationary
-                        totalFriction = frictionCoeff * (massA + massB) * G;
-                    } else { // At least one is moving, use kinetic friction for both
-                        totalFriction = F_friction_A + F_friction_B;
-                    }
-
-                    if (currentAppliedForce <= totalFriction && Math.abs(blockA.vx) < 0.01 && Math.abs(blockB.vx) < 0.01) {
-                         blockA.ax = 0; blockA.vx = 0;
-                         blockB.ax = 0; blockB.vx = 0;
-                         F_AB = 0; F_BA = 0;
-                         blocks.forceAonB = 0; blocks.forceBonA = 0;
-                         return; // No movement, effective static friction holds them
-                    }
-                    
-                    // If moving or exceeding static friction, apply kinetic friction
-                    // Calculate acceleration of the combined system
-                    let a_common = (currentAppliedForce - F_friction_A - F_friction_B) / (massA + massB);
-                    a_common = Math.max(0, a_common); // Acceleration can't be negative from a push in this setup
-                    
-                    blockA.ax = a_common;
-                    blockB.ax = a_common;
-
-                    // Now calculate the internal interaction force F_AB
-                    // F_AB - F_friction_B = massB * a_common
-                    F_AB = (massB * a_common) + F_friction_B;
-                    F_BA = F_AB; // Action-reaction pair
-
-                } else { // Block A is separating from Block B or B is faster (not pushing)
-                    F_AB = 0; F_BA = 0;
-                    // Block A's motion
-                    let netForceA = currentAppliedForce - F_friction_A * Math.sign(blockA.vx || currentAppliedForce || 1);
-                    if (Math.abs(blockA.vx) < 0.01 && Math.abs(netForceA) < F_friction_A && currentAppliedForce === 0) netForceA = 0;
-                    blockA.ax = netForceA / massA;
-                    
-                    // Block B's motion (no force from A)
-                    let netForceB = -F_friction_B * Math.sign(blockB.vx || -1); // Friction opposes motion
-                    if (Math.abs(blockB.vx) < 0.01 && Math.abs(netForceB) < F_friction_B) netForceB = 0;
-                    blockB.ax = netForceB / massB;
-                }
-
-                // Correct for overlap - push them apart slightly if they are overlapping
-                if (blockARight > blockBLeft) {
-                    const overlap = blockARight - blockBLeft;
-                    blockA.x -= overlap / 2;
-                    blockB.x += overlap / 2;
-                }
-            } else { // Blocks are not in contact
-                F_AB = 0; F_BA = 0;
-
-                // Block A's motion
-                let netForceA = currentAppliedForce - F_friction_A * Math.sign(blockA.vx || currentAppliedForce || 1);
-                if (Math.abs(blockA.vx) < 0.01 && Math.abs(netForceA) < F_friction_A && currentAppliedForce === 0) netForceA = 0;
-                blockA.ax = netForceA / massA;
-
-                // Block B's motion
-                let netForceB = -F_friction_B * Math.sign(blockB.vx || -1);
-                if (Math.abs(blockB.vx) < 0.01 && Math.abs(netForceB) < F_friction_B) netForceB = 0;
-                blockB.ax = netForceB / massB;
-            }
-
-            // Update velocities and positions for Block A
-            blockA.vx += blockA.ax * dt;
-            if (Math.abs(blockA.vx) < 0.05 && Math.abs(blockA.ax) < 0.01 && appliedForce === 0 && F_AB === 0) blockA.vx = 0; // Stop if nearly stationary
-            blockA.x += blockA.vx * dt;
-            blockA.x = clamp(blockA.x, minX, maxX); 
-
-            // If blockA hits left wall and has negative velocity, stop it
-            if (blockA.x <= minX && blockA.vx < 0) {
-                blockA.vx = 0;
-                blockA.x = minX;
-            }
-
-            // Update velocities and positions for Block B
-            blockB.vx += blockB.ax * dt;
-            if (Math.abs(blockB.vx) < 0.05 && Math.abs(blockB.ax) < 0.01 && F_AB === 0) blockB.vx = 0; // Stop if nearly stationary and not pushed
-            blockB.x += blockB.vx * dt;
-            blockB.x = clamp(blockB.x, minX, maxX + blockB.width); // Allow B to go slightly off-screen if A is pushing
-
-            // If blockB hits left wall and has negative velocity, stop it
-            if (blockB.x <= minX && blockB.vx < 0) {
-                blockB.vx = 0;
-                blockB.x = minX;
-            }
-
-            // Ensure Block A doesn't go past Block B if it's not pushing it
-            if (blockA.x + blockA.width > blockB.x && blockA.vx < blockB.vx && F_AB === 0) {
-                blockA.vx = blockB.vx; // Snap A's velocity to B's if it's lagging and not pushing
-                blockA.x = blockB.x - blockA.width; // Snap position
-            }
-
-            blocks.forceAonB = F_AB;
-            blocks.forceBonA = F_BA;
-
-            // Handle "Pushing a Wall" edge case: If Block B mass is extremely high, it won't move much
-            if (massBSlider.value == massBSlider.max) { // Assuming max value is "infinite" mass for a wall
-                blockB.vx = 0;
-                blockB.ax = 0;
-                blockB.x = simState.blocks.initialState.blockB.x; // Keep it fixed
-            }
-        }
-
-        function updateRocketPhysics(dt) {
-            const { rocket } = simState;
-            const { rocket: r, exhaustVelocity, massFlowRate, isEngineFiring } = rocket;
-
-            let thrust = 0;
-            if (isEngineFiring && rocket.currentMass > 0.1) { // Keep a tiny bit of mass to avoid /0
-                thrust = exhaustVelocity * massFlowRate;
+                // For visualizing collision/reaction forces during interaction (impulse forces are brief)
+                this.reactionForceX = 0;
+                this.reactionForceY = 0;
+                this.reactionForceTimer = 0; // Timer to fade out collision forces visual
                 
-                // Reduce rocket mass
-                rocket.currentMass -= massFlowRate * dt;
-                if (rocket.currentMass < 0.1) {
-                    rocket.currentMass = 0.1; // Minimum mass
-                    thrust = 0; // No more fuel, thrust stops
-                    rocket.isEngineFiring = false; // Engine stops if no mass
+                // Store initial state for resetting
+                this.initialX = x;
+                this.initialY = y;
+                this.initialVX = 0;
+                this.initialVY = 0;
+            }
+
+            // Apply an instantaneous force to the object
+            applyForce(forceX, forceY) {
+                this.fx += forceX;
+                this.fy += forceY;
+            }
+
+            // Reset object to its initial state
+            reset() {
+                this.x = this.initialX;
+                this.y = this.initialY;
+                this.vx = this.initialVX;
+                this.vy = this.initialVY;
+                this.fx = 0;
+                this.fy = 0;
+                this.ax = 0;
+                this.ay = 0;
+                this.reactionForceX = 0;
+                this.reactionForceY = 0;
+                this.reactionForceTimer = 0;
+                this.trace = [];
+            }
+
+            // Update object's physics state (velocity, position)
+            update(deltaTime, frictionCoefficient) {
+                if (this.isFixed) {
+                    this.vx = 0; this.vy = 0;
+                    this.ax = 0; this.ay = 0;
+                    this.fx = 0; this.fy = 0; // Clear any forces applied to fixed object
+                    this.reactionForceX = 0; this.reactionForceY = 0; this.reactionForceTimer = 0;
+                    return;
                 }
-            } else {
-                rocket.isEngineFiring = false; // Stop engine if currentMass is too low or button released
-            }
-            
-            // Calculate acceleration for the rocket
-            if (rocket.currentMass > 0.1) { // Avoid division by zero
-                r.ax = thrust / rocket.currentMass;
-            } else {
-                r.ax = 0;
-            }
 
-            r.vx += r.ax * dt;
-            r.x += r.vx * dt;
-
-            // Update forces for display
-            rocket.thrustForce = thrust;
-            rocket.forceOnExhaust = -thrust; // Equal and opposite
-        }
-
-
-        // --- Simulation Drawing ---
-        function drawBlocksSimulation() {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            const { blocks } = simState;
-            const { blockA, blockB, showForceVectors, showAccelerationVectors, showVelocityVectors } = blocks;
-
-            // Draw ground
-            ctx.fillStyle = '#6b7280'; // Gray 500
-            ctx.fillRect(0, canvas.height - 30, canvas.width, 30);
-
-            // Calculate y-position for blocks to rest on the ground
-            const groundY = canvas.height - 30;
-            const blockBaseY = groundY - toPixels(blockA.height);
-
-            // Draw Block A
-            ctx.fillStyle = '#3b82f6'; // Blue 500
-            ctx.fillRect(toPixels(blockA.x), blockBaseY, toPixels(blockA.width), toPixels(blockA.height));
-            ctx.strokeStyle = '#1e40af';
-            ctx.lineWidth = 2;
-            ctx.strokeRect(toPixels(blockA.x), blockBaseY, toPixels(blockA.width), toPixels(blockA.height));
-            ctx.fillStyle = 'white';
-            ctx.font = '16px Arial';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText("A", toPixels(blockA.x) + toPixels(blockA.width) / 2, blockBaseY + toPixels(blockA.height) / 2);
-
-            // Draw Block B
-            ctx.fillStyle = '#ef4444'; // Red 500
-            ctx.fillRect(toPixels(blockB.x), blockBaseY, toPixels(blockB.width), toPixels(blockB.height));
-            ctx.strokeStyle = '#b91c1c';
-            ctx.lineWidth = 2;
-            ctx.strokeRect(toPixels(blockB.x), blockBaseY, toPixels(blockB.width), toPixels(blockB.height));
-            ctx.fillStyle = 'white';
-            ctx.fillText("B", toPixels(blockB.x) + toPixels(blockB.width) / 2, blockBaseY + toPixels(blockB.height) / 2);
-
-
-            // Draw Vectors
-            const blockACenterX = toPixels(blockA.x + blockA.width / 2);
-            const blockACenterY = blockBaseY + toPixels(blockA.height / 2);
-            const blockBCenterX = toPixels(blockB.x + blockB.width / 2);
-            const blockBCenterY = blockBaseY + toPixels(blockB.height / 2);
-
-            const vecScale = 0.2; // Scale for vector visualization length, adjust as needed
-
-            // Applied Force on A (always points right)
-            if (blocks.appliedForce > 0) {
-                drawArrow(toPixels(blockA.x), blockACenterY - 30, 0, toPixels(blocks.appliedForce * vecScale), 'orange', 10, 6);
-                ctx.fillStyle = 'orange';
-                ctx.fillText(`F_app (${blocks.appliedForce.toFixed(0)} N)`, toPixels(blockA.x) + toPixels(blocks.appliedForce * vecScale) + 5, blockACenterY - 45);
-            }
-
-            // Force A on B (action)
-            if (showForceVectors && blocks.forceAonB > 0.1) {
-                drawArrow(toPixels(blockB.x), blockBCenterY - 30, 0, toPixels(blocks.forceAonB * vecScale), 'green', 10, 6);
-                ctx.fillStyle = 'green';
-                ctx.fillText(`F_AB (${blocks.forceAonB.toFixed(1)} N)`, toPixels(blockB.x) + toPixels(blocks.forceAonB * vecScale) + 5, blockBCenterY - 45);
-            }
-
-            // Force B on A (reaction)
-            if (showForceVectors && blocks.forceBonA > 0.1) {
-                drawArrow(toPixels(blockA.x + blockA.width), blockACenterY - 30, Math.PI, toPixels(blocks.forceBonA * vecScale), 'purple', 10, 6);
-                ctx.fillStyle = 'purple';
-                ctx.fillText(`F_BA (${blocks.forceBonA.toFixed(1)} N)`, toPixels(blockA.x + blockA.width - blocks.forceBonA * vecScale) - 50, blockACenterY - 45);
-            }
-
-            // Acceleration vectors
-            if (showAccelerationVectors) {
-                if (Math.abs(blockA.ax) > 0.01) {
-                    drawArrow(blockACenterX, blockACenterY + 20, blockA.ax > 0 ? 0 : Math.PI, Math.abs(toPixels(blockA.ax * vecScale * 10)), 'black', 10, 6); // Scale acceleration
-                    ctx.fillStyle = 'black';
-                    ctx.fillText(`aA (${blockA.ax.toFixed(2)} m/s²)`, blockACenterX + (blockA.ax > 0 ? 1 : -1) * (Math.abs(toPixels(blockA.ax * vecScale * 10)) / 2 + 10), blockACenterY + 20 + 10);
+                // Apply friction (opposes current velocity)
+                const speed = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+                if (speed > 0.05) { // Only apply friction if moving significantly
+                    const frictionMagnitude = frictionCoefficient * this.mass * 9.81; // Approx. mu * Normal Force (mg)
+                    const frictionDirectionX = -this.vx / speed;
+                    const frictionDirectionY = -this.vy / speed;
+                    this.fx += frictionDirectionX * frictionMagnitude;
+                    this.fy += frictionDirectionY * frictionMagnitude;
+                } else if (speed > 0) { // If very slow, just stop it to prevent tiny jitters
+                     this.vx = 0;
+                     this.vy = 0;
                 }
-                if (Math.abs(blockB.ax) > 0.01) {
-                    drawArrow(blockBCenterX, blockBCenterY + 20, blockB.ax > 0 ? 0 : Math.PI, Math.abs(toPixels(blockB.ax * vecScale * 10)), 'black', 10, 6); // Scale acceleration
-                    ctx.fillStyle = 'black';
-                    ctx.fillText(`aB (${blockB.ax.toFixed(2)} m/s²)`, blockBCenterX + (blockB.ax > 0 ? 1 : -1) * (Math.abs(toPixels(blockB.ax * vecScale * 10)) / 2 + 10), blockBCenterY + 20 + 10);
+
+                // Combine all forces (external + reaction for visualization)
+                const totalFx = this.fx + this.reactionForceX;
+                const totalFy = this.fy + this.reactionForceY;
+
+                // Newton's Second Law: F = ma => a = F/m
+                this.ax = totalFx / this.mass;
+                this.ay = totalFy / this.mass;
+
+                // Update velocity (scaled to meters per second)
+                this.vx += this.ax * deltaTime;
+                this.vy += this.ay * deltaTime;
+
+                // Update position (scaled to pixels per second)
+                this.x += this.vx * deltaTime * PIXELS_PER_METER;
+                this.y += this.vy * deltaTime * PIXELS_PER_METER;
+
+                // Simple wall collision (boundary bouncing)
+                if (this.x - this.radius < 0) {
+                    this.x = this.radius;
+                    this.vx *= -0.8; // Lose some energy on bounce
+                } else if (this.x + this.radius > physicsCanvas.width) {
+                    this.x = physicsCanvas.width - this.radius;
+                    this.vx *= -0.8;
                 }
+                if (this.y - this.radius < 0) {
+                    this.y = this.radius;
+                    this.vy *= -0.8;
+                } else if (this.y + this.radius > physicsCanvas.height) {
+                    this.y = physicsCanvas.height - this.radius;
+                    this.vy *= -0.8;
+                }
+
+                // Store trace for path visualization
+                if (showTraceToggle.checked) {
+                    // Only add point if it moved a significant distance to avoid too many points
+                    if (this.trace.length === 0 || Math.abs(this.trace[this.trace.length-1].x - this.x) > 2 || Math.abs(this.trace[this.trace.length-1].y - this.y) > 2) {
+                         this.trace.push({ x: this.x, y: this.y });
+                    }
+                    if (this.trace.length > 100) { // Keep trace length reasonable
+                        this.trace.shift();
+                    }
+                }
+
+                // Decay reaction forces for visualization over a short time
+                if (this.reactionForceTimer > 0) {
+                    this.reactionForceTimer -= deltaTime;
+                    if (this.reactionForceTimer <= 0) {
+                        this.reactionForceX = 0;
+                        this.reactionForceY = 0;
+                    }
+                }
+
+                // Reset external forces for next frame (reaction forces handled separately)
+                this.fx = 0;
+                this.fy = 0;
             }
 
-            // Velocity vectors
-            if (showVelocityVectors) {
-                if (Math.abs(blockA.vx) > 0.05) {
-                    drawArrow(blockACenterX, blockACenterY + 40, blockA.vx > 0 ? 0 : Math.PI, Math.abs(toPixels(blockA.vx * vecScale * 5)), 'blue', 10, 6); // Scale velocity
-                    ctx.fillStyle = 'blue';
-                    ctx.fillText(`vA (${blockA.vx.toFixed(2)} m/s)`, blockACenterX + (blockA.vx > 0 ? 1 : -1) * (Math.abs(toPixels(blockA.vx * vecScale * 5)) / 2 + 10), blockACenterY + 40 + 10);
-                }
-                if (Math.abs(blockB.vx) > 0.05) {
-                    drawArrow(blockBCenterX, blockBCenterY + 40, blockB.vx > 0 ? 0 : Math.PI, Math.abs(toPixels(blockB.vx * vecScale * 5)), 'blue', 10, 6); // Scale velocity
-                    ctx.fillStyle = 'blue';
-                    ctx.fillText(`vB (${blockB.vx.toFixed(2)} m/s)`, blockBCenterX + (blockB.vx > 0 ? 1 : -1) * (Math.abs(toPixels(blockB.vx * vecScale * 5)) / 2 + 10), blockBCenterY + 40 + 10);
-                }
-            }
-        }
-
-        function drawRocketSimulation() {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            const { rocket } = simState;
-            const { rocket: r, isEngineFiring, showForceVectors, showVelocityVectors } = rocket;
-
-            const rocketPxX = toPixels(r.x);
-            const rocketPxY = canvas.height / 2 - toPixels(r.height / 2); // Center rocket vertically
-            const rocketPxWidth = toPixels(r.width);
-            const rocketPxHeight = toPixels(r.height);
-
-            // Draw Rocket Body
-            ctx.fillStyle = '#a855f7'; // Purple 500
-            ctx.beginPath();
-            ctx.moveTo(rocketPxX, rocketPxY);
-            ctx.lineTo(rocketPxX + rocketPxWidth, rocketPxY);
-            ctx.lineTo(rocketPxX + rocketPxWidth + 15, rocketPxY + rocketPxHeight / 2); // Nose cone tip
-            ctx.lineTo(rocketPxX + rocketPxWidth, rocketPxY + rocketPxHeight);
-            ctx.lineTo(rocketPxX, rocketPxY + rocketPxHeight);
-            ctx.closePath();
-            ctx.fill();
-            ctx.strokeStyle = '#7e22ce';
-            ctx.lineWidth = 2;
-            ctx.stroke();
-            ctx.fillStyle = 'white';
-            ctx.font = '16px Arial';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText("Rocket", rocketPxX + rocketPxWidth / 2, rocketPxY + rocketPxHeight / 2);
-
-
-            // Draw Exhaust Plume
-            if (isEngineFiring) {
-                const exhaustX = rocketPxX;
-                const exhaustY = rocketPxY + rocketPxHeight / 2;
-                const exhaustLength = 30 + Math.random() * 20; // Dynamic length for visual effect
-                const exhaustWidth = rocketPxHeight * 0.8;
-
-                ctx.fillStyle = 'orange'; // Hot gas color
-                ctx.beginPath();
-                ctx.moveTo(exhaustX, exhaustY - exhaustWidth / 2);
-                ctx.lineTo(exhaustX - exhaustLength, exhaustY);
-                ctx.lineTo(exhaustX, exhaustY + exhaustWidth / 2);
-                ctx.closePath();
-                ctx.fill();
-
-                // Add some smaller orange particles for plume effect
-                for (let i = 0; i < 5; i++) {
+            // Draw the object and its vectors on the canvas
+            draw(ctx) {
+                // Draw trace path
+                if (showTraceToggle.checked && this.trace.length > 1) {
                     ctx.beginPath();
-                    ctx.arc(exhaustX - Math.random() * exhaustLength * 1.5, exhaustY + (Math.random() - 0.5) * exhaustWidth * 1.5, Math.random() * 3 + 1, 0, Math.PI * 2);
-                    ctx.fill();
+                    ctx.strokeStyle = this.color;
+                    ctx.lineWidth = 1;
+                    ctx.moveTo(this.trace[0].x, this.trace[0].y);
+                    for (let i = 1; i < this.trace.length; i++) {
+                        ctx.lineTo(this.trace[i].x, this.trace[i].y);
+                    }
+                    ctx.stroke();
+                }
+
+                // Draw object body
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.strokeStyle = 'black';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Draw object ID
+                ctx.fillStyle = 'white';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.font = 'bold 16px Arial';
+                ctx.fillText(this.id, this.x, this.y);
+
+                // Draw force vectors (total force, including reaction force for visualization)
+                // Scale vectors for visibility: e.g., 0.5 pixels per Newton
+                const forceVectorScale = 0.5;
+                const currentForceX = this.fx + this.reactionForceX; // Use reaction force for display
+                const currentForceY = this.fy + this.reactionForceY;
+
+                if (showForceVectorsToggle.checked) {
+                    this.drawVector(ctx, currentForceX * forceVectorScale, currentForceY * forceVectorScale, 'red', 'F', true);
+                }
+                if (showVelocityVectorsToggle.checked) {
+                    this.drawVector(ctx, this.vx * PIXELS_PER_METER, this.vy * PIXELS_PER_METER, 'blue', 'V', true); // Scale velocity to pixels
+                }
+                if (showAccelerationVectorsToggle.checked) {
+                    this.drawVector(ctx, this.ax * PIXELS_PER_METER * 2, this.ay * PIXELS_PER_METER * 2, 'green', 'A', true); // Scale acceleration
                 }
             }
 
-            // Draw Force Vectors
-            const rocketCenterY = rocketPxY + rocketPxHeight / 2;
-            const vecScale = 0.05; // Scale force vectors differently for rocket scenario
+            // Helper to draw an arrow representing a vector
+            drawVector(ctx, dx, dy, color, label, isVisible) {
+                if (!isVisible) return;
+                const magnitude = Math.sqrt(dx * dx + dy * dy);
+                if (magnitude < 0.5) return; // Don't draw tiny vectors
 
-            if (showForceVectors && rocket.thrustForce > 0.1) {
-                // Thrust force on rocket
-                drawArrow(rocketPxX + rocketPxWidth / 2, rocketCenterY - 20, 0, toPixels(rocket.thrustForce * vecScale), 'green', 10, 6);
-                ctx.fillStyle = 'green';
-                ctx.fillText(`Thrust (${rocket.thrustForce.toFixed(1)} N)`, rocketPxX + rocketPxWidth / 2 + toPixels(rocket.thrustForce * vecScale) + 5, rocketCenterY - 35);
+                const startX = this.x;
+                const startY = this.y;
+                const endX = startX + dx;
+                const endY = startY + dy;
 
-                // Reaction force on exhaust gas (acting backward)
-                drawArrow(rocketPxX + rocketPxWidth / 2, rocketCenterY + 20, Math.PI, toPixels(rocket.thrustForce * vecScale), 'purple', 10, 6); 
-                ctx.fillStyle = 'purple';
-                ctx.fillText(`F_Exhaust (${rocket.thrustForce.toFixed(1)} N)`, rocketPxX + rocketPxWidth / 2 - toPixels(rocket.thrustForce * vecScale) - 80, rocketCenterY + 35);
+                ctx.beginPath();
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 3; // Thicker lines for visibility
+                ctx.moveTo(startX, startY);
+                ctx.lineTo(endX, endY);
+                ctx.stroke();
+
+                // Arrowhead
+                const headlen = 10;
+                const angle = Math.atan2(endY - startY, endX - startX);
+                ctx.lineTo(endX - headlen * Math.cos(angle - Math.PI / 6), endY - headlen * Math.sin(angle - Math.PI / 6));
+                ctx.moveTo(endX, endY);
+                ctx.lineTo(endX - headlen * Math.cos(angle + Math.PI / 6), endY - headlen * Math.sin(angle + Math.PI / 6));
+                ctx.stroke();
+
+                // Label
+                ctx.fillStyle = color;
+                ctx.font = 'bold 12px Arial';
+                const labelOffsetX = (dx > 0 ? 10 : -10) * (Math.abs(dx) / (Math.abs(dx) + Math.abs(dy) + 0.001) || 1);
+                const labelOffsetY = (dy > 0 ? 10 : -10) * (Math.abs(dy) / (Math.abs(dx) + Math.abs(dy) + 0.001) || 1);
+                ctx.fillText(label, endX + labelOffsetX, endY + labelOffsetY);
             }
+        }
 
-            // Draw Velocity Vector for Rocket
-            if (showVelocityVectors && Math.abs(r.vx) > 0.05) {
-                drawArrow(rocketPxX + rocketPxWidth / 2, rocketCenterY, r.vx > 0 ? 0 : Math.PI, Math.abs(toPixels(r.vx * 0.5)), 'blue', 10, 6); // Scale velocity
-                ctx.fillStyle = 'blue';
-                ctx.fillText(`v (${r.vx.toFixed(2)} m/s)`, rocketPxX + rocketPxWidth / 2 + (r.vx > 0 ? 1 : -1) * (Math.abs(toPixels(r.vx * 0.5)) / 2 + 10), rocketCenterY - 5);
+        // --- Physics Engine Functions ---
+
+        // Get distance between two objects (center to center)
+        function getDistance(obj1, obj2) {
+            const dx = obj1.x - obj2.x;
+            const dy = obj1.y - obj2.y;
+            return Math.sqrt(dx * dx + dy * dy);
+        }
+
+        // Check and resolve collision between two objects using impulse method
+        function checkAndResolveCollision(obj1, obj2, restitution) {
+            if (obj1.isFixed && obj2.isFixed) return; // No collision between two fixed objects
+
+            const dx = (obj2.x - obj1.x);
+            const dy = (obj2.y - obj1.y);
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            const minDistance = obj1.radius + obj2.radius;
+
+            if (distance < minDistance) {
+                // Collision detected!
+
+                // Prevent objects from sticking by slightly separating them
+                const overlap = minDistance - distance;
+                const normalX = dx / distance; // Normal vector points from obj1 to obj2
+                const normalY = dy / distance;
+
+                if (!obj1.isFixed && !obj2.isFixed) {
+                    // Adjust positions to prevent overlap for both moving objects
+                    obj1.x -= normalX * overlap / 2;
+                    obj1.y -= normalY * overlap / 2;
+                    obj2.x += normalX * overlap / 2;
+                    obj2.y += normalY * overlap / 2;
+                } else if (!obj1.isFixed) { // Only obj1 moves, obj2 is fixed
+                    obj1.x -= normalX * overlap;
+                    obj1.y -= normalY * overlap;
+                } else if (!obj2.isFixed) { // Only obj2 moves, obj1 is fixed
+                    obj2.x += normalX * overlap;
+                    obj2.y += normalY * overlap;
+                }
+
+                // Relative velocity (velocity of obj2 relative to obj1)
+                const relativeVX = obj2.vx - obj1.vx;
+                const relativeVY = obj2.vy - obj1.vy;
+
+                // Velocity along the normal vector
+                const velocityAlongNormal = relativeVX * normalX + relativeVY * normalY;
+
+                // If objects are already moving apart or just touching, don't apply impulse
+                if (velocityAlongNormal > 0) return;
+
+                // Calculate impulse magnitude (J) using coefficient of restitution
+                // J = -(1+e) * vr.n / (1/m1 + 1/m2)
+                const totalInverseMass = (obj1.isFixed ? 0 : 1 / obj1.mass) + (obj2.isFixed ? 0 : 1 / obj2.mass);
+                if (totalInverseMass === 0) return; // Both objects are fixed, no impulse can be applied
+
+                const impulseMagnitude = -(1 + restitution) * velocityAlongNormal / totalInverseMass;
+
+                // Impulse vector
+                const impulseX = impulseMagnitude * normalX;
+                const impulseY = impulseMagnitude * normalY;
+
+                // Apply impulse (change in momentum)
+                // v_final = v_initial + J/m
+                if (!obj1.isFixed) {
+                    obj1.vx -= impulseX / obj1.mass; // Impulse on obj1 is opposite to normal
+                    obj1.vy -= impulseY / obj1.mass;
+                }
+                if (!obj2.isFixed) {
+                    obj2.vx += impulseX / obj2.mass; // Impulse on obj2 is along normal
+                    obj2.vy += impulseY / obj2.mass;
+                }
+
+                // Visualize the action-reaction forces during collision (temporary display)
+                const collisionForceDisplayDuration = 0.1; // Seconds to show collision force vectors
+
+                // F = J / dt_visualisation (conceptual for display, not physics dt)
+                const visualForceX = impulseX / collisionForceDisplayDuration;
+                const visualForceY = impulseY / collisionForceDisplayDuration;
+
+                if (!obj1.isFixed) {
+                    obj1.reactionForceX = -visualForceX; // Reaction force on obj1 from obj2
+                    obj1.reactionForceY = -visualForceY;
+                    obj1.reactionForceTimer = collisionForceDisplayDuration;
+                }
+                if (!obj2.isFixed) {
+                    obj2.reactionForceX = visualForceX; // Action force on obj2 from obj1
+                    obj2.reactionForceY = visualForceY;
+                    obj2.reactionForceTimer = collisionForceDisplayDuration;
+                }
             }
         }
 
 
-        // --- Render Loop ---
-        let lastTime = 0;
+        // --- Scenario Management ---
+
+        // Initialize the 'Pushing Carts' scenario
+        function initPushingScenario() {
+            objects = [];
+            const massA = parseFloat(massAInput.value);
+            const massB = parseFloat(massBInput.value);
+            const radius = 30; // pixels
+
+            // Place objects side-by-side in the middle
+            const startX = physicsCanvas.width / 2 - radius * 2 - 2;
+            const startY = physicsCanvas.height / 2;
+
+            const objA = new PhysicsObject('A', massA, startX, startY, radius, '#ff5722'); // Orange-red
+            const objB = new PhysicsObject('B', massB, startX + radius * 2 + 4, startY, radius, '#4caf50'); // Green
+
+            objects.push(objA, objB);
+
+            // UI adjustments
+            document.getElementById('appliedForceControl').classList.remove('hidden');
+            document.getElementById('restitutionControl').classList.add('hidden');
+            document.getElementById('initialVelocityControl').classList.add('hidden');
+            applyForceBtn.textContent = 'Apply Push!';
+            releaseForceBtn.classList.remove('hidden');
+            objA_ID_span.textContent = objA.id;
+            objB_ID_span.textContent = objB.id;
+        }
+
+        // Initialize the 'Collision Course' scenario
+        function initCollisionScenario() {
+            objects = [];
+            const massA = parseFloat(massAInput.value);
+            const massB = parseFloat(massBInput.value);
+            const initialVelA = parseFloat(initialVelAInput.value);
+            const initialVelB = parseFloat(initialVelBInput.value);
+            const radius = 30;
+
+            const objA = new PhysicsObject('A', massA, physicsCanvas.width * 0.2, physicsCanvas.height / 2, radius, '#ff5722');
+            const objB = new PhysicsObject('B', massB, physicsCanvas.width * 0.8, physicsCanvas.height / 2, radius, '#4caf50');
+
+            objA.initialVX = initialVelA; objA.initialVY = 0;
+            objB.initialVX = initialVelB; objB.initialVY = 0;
+
+            objA.vx = initialVelA;
+            objB.vx = initialVelB;
+
+            objects.push(objA, objB);
+
+            // UI adjustments
+            document.getElementById('appliedForceControl').classList.add('hidden');
+            document.getElementById('restitutionControl').classList.remove('hidden');
+            document.getElementById('initialVelocityControl').classList.remove('hidden');
+            objA_ID_span.textContent = objA.id;
+            objB_ID_span.textContent = objB.id;
+        }
+
+        // Initialize the 'Pushing a Wall' scenario
+        function initFixedObjectScenario() {
+            objects = [];
+            const massA = parseFloat(massAInput.value);
+            const radius = 30;
+            const wallMass = 100000; // Simulate a very heavy, fixed wall
+            const wallRadius = 50;
+
+            const objA = new PhysicsObject('Car', massA, physicsCanvas.width * 0.2, physicsCanvas.height / 2, radius, '#ff5722');
+            const objB = new PhysicsObject('Wall', wallMass, physicsCanvas.width * 0.8, physicsCanvas.height / 2, wallRadius, '#9e9e9e', true); // Wall is fixed
+
+            objects.push(objA, objB);
+
+            // UI adjustments
+            document.getElementById('appliedForceControl').classList.remove('hidden');
+            document.getElementById('restitutionControl').classList.remove('hidden'); // Wall collisions can have restitution
+            document.getElementById('initialVelocityControl').classList.add('hidden');
+            applyForceBtn.textContent = 'Push Car!'; // For pushing the car towards the wall
+            releaseForceBtn.classList.remove('hidden');
+            
+            // Disable mass B slider for wall, show it's fixed
+            massBInput.setAttribute('disabled', 'true');
+            massBValueSpan.textContent = "Fixed (Very Large)";
+            objA_ID_span.textContent = objA.id;
+            objB_ID_span.textContent = objB.id;
+        }
+
+        // Initialize the 'Rocket Launch' scenario
+        function initRocketScenario() {
+            objects = [];
+            const massA = parseFloat(massAInput.value); // Mass of the rocket
+            const radius = 30;
+
+            const rocket = new PhysicsObject('Rocket', massA, physicsCanvas.width * 0.1, physicsCanvas.height / 2, radius, '#673ab7'); // Purple rocket
+
+            objects.push(rocket);
+
+            // UI adjustments
+            document.getElementById('appliedForceControl').classList.remove('hidden');
+            document.getElementById('restitutionControl').classList.add('hidden');
+            document.getElementById('initialVelocityControl').classList.add('hidden');
+            appliedForceInput.value = 200; // Default rocket thrust
+            appliedForceValueSpan.textContent = appliedForceInput.value;
+            applyForceBtn.textContent = 'Fire Thrusters!';
+            releaseForceBtn.classList.add('hidden'); // Rocket thrust is usually continuous until off.
+            objA_ID_span.textContent = rocket.id;
+            objB_ID_span.textContent = 'N/A'; // No second object
+        }
+
+        // Main function to set up the chosen scenario
+        function setupScenario(scenarioType) {
+            stopSimulation(); // Stop any running simulation
+            totalTime = 0;
+            graphData = { // Clear graph history
+                time: [],
+                forceA: [], forceB: [],
+                accelA: [], accelB: [],
+                velA: [], velB: []
+            };
+            
+            // Re-enable mass B slider if it was disabled for fixed object
+            massBInput.removeAttribute('disabled');
+            massBValueSpan.textContent = massBInput.value; // Reset display
+
+            currentScenario = scenarioType;
+            currentAppliedForce = 0; // Reset applied force
+            isPushingActive = false; // Reset pushing state
+            appliedForceInput.value = 0;
+            appliedForceValueSpan.textContent = 0;
+            predictionOutcome.classList.add('hidden'); // Hide prediction outcome
+
+            // Hide/show scenario-specific controls
+            document.getElementById('restitutionControl').classList.add('hidden');
+            document.getElementById('initialVelocityControl').classList.add('hidden');
+            document.getElementById('appliedForceControl').classList.add('hidden'); // Hide by default, scenario specific functions will unhide
+            releaseForceBtn.classList.remove('hidden'); // Show by default, rocket scenario hides it
+
+            switch (scenarioType) {
+                case 'pushing':
+                    initPushingScenario();
+                    break;
+                case 'collision':
+                    initCollisionScenario();
+                    break;
+                case 'fixedObject':
+                    initFixedObjectScenario();
+                    break;
+                case 'rocket':
+                    initRocketScenario();
+                    break;
+                default:
+                    initPushingScenario(); // Default scenario
+            }
+            // Reset object positions and velocities (important for re-running same scenario)
+            objects.forEach(obj => obj.reset());
+            drawSimulation(); // Draw initial state
+            updateReadouts(); // Update initial readouts
+            clearAndDrawGraphs(); // Clear graphs
+        }
+
+        // --- Simulation Loop & Drawing ---
+
+        // Main animation loop
         function animate(currentTime) {
-            if (!simState.running) {
-                animationFrameId = requestAnimationFrame(animate);
-                return;
-            }
+            if (!simulationRunning) return;
 
-            const deltaTime = (currentTime - lastTime) / 1000; // Convert to seconds
+            // Calculate deltaTime, clamped to prevent physics glitches if browser tab is inactive for long
+            let deltaTime = (currentTime - lastTime) / 1000; // Convert ms to seconds
+            if (deltaTime > 0.1) deltaTime = 0.1; // Cap delta time to max 100ms
+            
             lastTime = currentTime;
+            totalTime += deltaTime;
 
-            simState.time += deltaTime;
+            updatePhysics(deltaTime);
+            drawSimulation();
+            updateReadouts();
+            updateGraphs();
 
-            if (simState.currentScenario === 'blocks') {
-                updateBlocksPhysics(simState.dt);
-                drawBlocksSimulation();
-                updateBlocksData();
-            } else { // rocket
-                updateRocketPhysics(simState.dt);
-                drawRocketSimulation();
-                updateRocketData();
-            }
-
-            updateCharts();
             animationFrameId = requestAnimationFrame(animate);
         }
 
-        // --- UI Update Functions ---
-        function updateBlocksData() {
-            const { blocks } = simState;
-            dataMassA.textContent = blocks.massA.toFixed(1);
-            dataMassB.textContent = blocks.massB.toFixed(1);
-            dataAppliedForce.textContent = blocks.appliedForce.toFixed(1);
-            dataFrictionCoeff.textContent = blocks.frictionCoeff.toFixed(2);
-            dataForceAonB.textContent = blocks.forceAonB.toFixed(1);
-            dataForceBonA.textContent = blocks.forceBonA.toFixed(1);
-            dataAccA.textContent = blocks.blockA.ax.toFixed(2);
-            dataAccB.textContent = blocks.blockB.ax.toFixed(2);
-            dataVelA.textContent = blocks.blockA.vx.toFixed(2);
-            dataVelB.textContent = blocks.blockB.vx.toFixed(2);
+        // Update physics for all objects
+        function updatePhysics(deltaTime) {
+            const frictionCoefficient = parseFloat(frictionInput.value);
+            const restitution = parseFloat(restitutionInput.value);
+
+            // Apply continuous force based on scenario and isPushingActive state
+            if (isPushingActive && currentAppliedForce > 0) {
+                if (currentScenario === 'pushing' && objects[0] && objects[1]) {
+                    const distance = getDistance(objects[0], objects[1]);
+                    const minDistance = objects[0].radius + objects[1].radius;
+                    if (distance <= minDistance + 1) { // If in contact or very close
+                        const pushForce = currentAppliedForce; // Force by A on B
+                        
+                        // Force on B (action)
+                        objects[1].applyForce(pushForce, 0);
+                        objects[1].reactionForceX = pushForce;
+                        objects[1].reactionForceY = 0;
+                        objects[1].reactionForceTimer = 0.05;
+
+                        // Force on A (reaction)
+                        objects[0].applyForce(-pushForce, 0);
+                        objects[0].reactionForceX = -pushForce;
+                        objects[0].reactionForceY = 0;
+                        objects[0].reactionForceTimer = 0.05;
+                    } else {
+                        // If objects separate during a push, the contact force ceases.
+                        currentAppliedForce = 0;
+                        appliedForceInput.value = 0;
+                        appliedForceValueSpan.textContent = 0;
+                        isPushingActive = false; // End the pushing action
+                    }
+                } else if (currentScenario === 'fixedObject' && objects[0] && objects[1]) {
+                    const distance = getDistance(objects[0], objects[1]);
+                    const minDistance = objects[0].radius + objects[1].radius;
+                    if (distance <= minDistance + 1) {
+                        const pushForce = currentAppliedForce; // Force by A on Wall (B)
+
+                        // Force on Wall (B) (action) - for visualization, as wall doesn't move
+                        objects[1].reactionForceX = pushForce;
+                        objects[1].reactionForceY = 0;
+                        objects[1].reactionForceTimer = 0.05;
+
+                        // Force on A (reaction from Wall B)
+                        objects[0].applyForce(-pushForce, 0);
+                        objects[0].reactionForceX = -pushForce;
+                        objects[0].reactionForceY = 0;
+                        objects[0].reactionForceTimer = 0.05;
+                    } else {
+                        // Object A is being pushed externally towards the wall.
+                        objects[0].applyForce(currentAppliedForce, 0);
+                    }
+                } else if (currentScenario === 'rocket' && objects[0]) {
+                    // Rocket thrust is an internal force, so it applies to the rocket regardless of "contact"
+                    objects[0].applyForce(currentAppliedForce, 0);
+                    objects[0].reactionForceX = -currentAppliedForce; // Conceptual reaction from exhaust
+                    objects[0].reactionForceY = 0;
+                    objects[0].reactionForceTimer = 0.05;
+                }
+            }
+
+            // Update each object's state
+            objects.forEach(obj => obj.update(deltaTime, frictionCoefficient));
+
+            // Check for collisions between all pairs (only relevant for collision/fixed object)
+            if (currentScenario === 'collision' || currentScenario === 'fixedObject') {
+                for (let i = 0; i < objects.length; i++) {
+                    for (let j = i + 1; j < objects.length; j++) {
+                        checkAndResolveCollision(objects[i], objects[j], restitution);
+                    }
+                }
+            }
         }
 
-        function updateRocketData() {
-            const { rocket } = simState;
-            dataRocketMass.textContent = rocket.currentMass.toFixed(1);
-            dataExhaustVel.textContent = rocket.exhaustVelocity.toFixed(1);
-            dataMassFlowRate.textContent = rocket.massFlowRate.toFixed(2);
-            dataThrustForce.textContent = rocket.thrustForce.toFixed(1);
-            dataAccRocket.textContent = rocket.rocket.ax.toFixed(2);
-            dataVelRocket.textContent = rocket.rocket.vx.toFixed(2);
-            dataForceOnExhaust.textContent = rocket.forceOnExhaust.toFixed(1);
+        // Draw all objects on the canvas
+        function drawSimulation() {
+            ctx.clearRect(0, 0, physicsCanvas.width, physicsCanvas.height);
+            objects.forEach(obj => obj.draw(ctx));
         }
 
-        function updateSliderValues() {
-            // Blocks
-            massASlider.value = simState.blocks.massA;
-            massAValueSpan.textContent = simState.blocks.massA.toFixed(0);
-            massBSlider.value = simState.blocks.massB;
-            massBValueSpan.textContent = simState.blocks.massB.toFixed(0);
-            appliedForceSlider.value = simState.blocks.appliedForce;
-            appliedForceValueSpan.textContent = simState.blocks.appliedForce.toFixed(0);
-            frictionCoeffSlider.value = simState.blocks.frictionCoeff;
-            frictionCoeffValueSpan.textContent = simState.blocks.frictionCoeff.toFixed(2);
+        // Update numerical readouts in the UI
+        function updateReadouts() {
+            if (objects.length > 0) {
+                const objA = objects[0];
+                objA_mass_span.textContent = objA.mass.toFixed(1);
+                // Total force includes any external force + reaction force for display
+                const totalForceA = Math.sqrt((objA.fx + objA.reactionForceX)**2 + (objA.fy + objA.reactionForceY)**2);
+                objA_force_span.textContent = totalForceA.toFixed(2);
+                objA_accel_span.textContent = Math.sqrt(objA.ax**2 + objA.ay**2).toFixed(2);
+                objA_vel_span.textContent = Math.sqrt(objA.vx**2 + objA.vy**2).toFixed(2);
+                objA_ID_span.textContent = objA.id;
+            } else {
+                objA_mass_span.textContent = 'N/A';
+                objA_force_span.textContent = 'N/A';
+                objA_accel_span.textContent = 'N/A';
+                objA_vel_span.textContent = 'N/A';
+                objA_ID_span.textContent = 'A';
+            }
 
-            // Rocket
-            rocketMassSlider.value = simState.rocket.initialMass;
-            rocketMassValueSpan.textContent = simState.rocket.initialMass.toFixed(0);
-            exhaustVelocitySlider.value = simState.rocket.exhaustVelocity;
-            exhaustVelocityValueSpan.textContent = simState.rocket.exhaustVelocity.toFixed(0);
-            massFlowRateSlider.value = simState.rocket.massFlowRate;
-            massFlowRateValueSpan.textContent = simState.rocket.massFlowRate.toFixed(1);
+            if (objects.length > 1) {
+                const objB = objects[1];
+                objB_mass_span.textContent = objB.mass.toFixed(1);
+                const totalForceB = Math.sqrt((objB.fx + objB.reactionForceX)**2 + (objB.fy + objB.reactionForceY)**2);
+                objB_force_span.textContent = totalForceB.toFixed(2);
+                objB_accel_span.textContent = Math.sqrt(objB.ax**2 + objB.ay**2).toFixed(2);
+                objB_vel_span.textContent = Math.sqrt(objB.vx**2 + objB.vy**2).toFixed(2);
+                objB_ID_span.textContent = objB.id;
+            } else {
+                objB_ID_span.textContent = 'B';
+                objB_mass_span.textContent = 'N/A';
+                objB_force_span.textContent = 'N/A';
+                objB_accel_span.textContent = 'N/A';
+                objB_vel_span.textContent = 'N/A';
+            }
+        }
+
+        // --- Graphing Functions ---
+
+        // Clear and redraw all graph canvases
+        function clearAndDrawGraphs() {
+            clearGraph(forceGraphCtx, forceGraphCanvas);
+            clearGraph(accelerationGraphCtx, accelerationGraphCanvas);
+            clearGraph(velocityGraphCtx, velocityGraphCanvas);
+
+            // Draw initial empty axes
+            drawGraphAxes(forceGraphCtx, forceGraphCanvas, 0, 1, 'Time (s)', 'Force (N)');
+            drawGraphAxes(accelerationGraphCtx, accelerationGraphCanvas, 0, 0.1, 'Time (s)', 'Accel (m/s²)');
+            drawGraphAxes(velocityGraphCtx, velocityGraphCanvas, 0, 0.1, 'Time (s)', 'Velocity (m/s)');
+        }
+
+        // Update graph data and redraw graphs
+        function updateGraphs() {
+            // Collect data points
+            graphData.time.push(totalTime);
+            // Record forces (total force including reaction)
+            graphData.forceA.push(objects.length > 0 ? (objects[0].fx + objects[0].reactionForceX) : 0);
+            graphData.forceB.push(objects.length > 1 ? (objects[1].fx + objects[1].reactionForceX) : 0);
+            graphData.accelA.push(objects.length > 0 ? objects[0].ax : 0);
+            graphData.accelB.push(objects.length > 1 ? objects[1].ax : 0);
+            graphData.velA.push(objects.length > 0 ? objects[0].vx : 0);
+            graphData.velB.push(objects.length > 1 ? objects[1].vx : 0);
+
+            // Limit data points for performance
+            if (graphData.time.length > maxGraphDataPoints) {
+                for (const key in graphData) {
+                    graphData[key].shift();
+                }
+            }
+
+            // Find max absolute values for dynamic scaling of Y-axis
+            const maxForce = Math.max(...graphData.forceA.map(Math.abs), ...graphData.forceB.map(Math.abs), 1);
+            const maxAccel = Math.max(...graphData.accelA.map(Math.abs), ...graphData.accelB.map(Math.abs), 0.1);
+            const maxVel = Math.max(...graphData.velA.map(Math.abs), ...graphData.velB.map(Math.abs), 0.1);
+
+            // Redraw graphs
+            clearGraph(forceGraphCtx, forceGraphCanvas);
+            drawGraphAxes(forceGraphCtx, forceGraphCanvas, totalTime, maxForce, 'Time (s)', 'Force (N)');
+            drawGraphLine(forceGraphCtx, graphData.forceA, 'red', maxForce);
+            drawGraphLine(forceGraphCtx, graphData.forceB, 'green', maxForce);
+
+            clearGraph(accelerationGraphCtx, accelerationGraphCanvas);
+            drawGraphAxes(accelerationGraphCtx, accelerationGraphCanvas, totalTime, maxAccel, 'Time (s)', 'Accel (m/s²)');
+            drawGraphLine(accelerationGraphCtx, graphData.accelA, 'red', maxAccel);
+            drawGraphLine(accelerationGraphCtx, graphData.accelB, 'green', maxAccel);
+
+            clearGraph(velocityGraphCtx, velocityGraphCanvas);
+            drawGraphAxes(velocityGraphCtx, velocityGraphCanvas, totalTime, maxVel, 'Time (s)', 'Velocity (m/s)');
+            drawGraphLine(velocityGraphCtx, graphData.velA, 'red', maxVel);
+            drawGraphLine(velocityGraphCtx, graphData.velB, 'green', maxVel);
+        }
+
+        // Clear a specific graph canvas
+        function clearGraph(ctx, canvas) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // Draw axes for a graph
+        function drawGraphAxes(ctx, canvas, maxTime, maxYValue, xLabel, yLabel) {
+            const padding = 30;
+            const width = canvas.width - padding * 2;
+            const height = canvas.height - padding * 2;
+
+            ctx.strokeStyle = '#ccc';
+            ctx.lineWidth = 1;
+            ctx.font = '10px Arial';
+            ctx.fillStyle = '#333';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            // X-axis (time)
+            ctx.beginPath();
+            ctx.moveTo(padding, padding + height / 2); // Zero line for y (middle)
+            ctx.lineTo(padding + width, padding + height / 2);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(padding, padding); // Top line for y (max positive)
+            ctx.lineTo(padding, padding + height); // Bottom line for y (max negative)
+            ctx.stroke();
+
+            // X-axis label
+            ctx.fillText(xLabel, padding + width / 2, canvas.height - 10);
+
+            // Y-axis label
+            ctx.save();
+            ctx.translate(10, padding + height / 2);
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillText(yLabel, 0, 0);
+            ctx.restore();
+
+            // Y-axis positive/negative indicators
+            ctx.fillText((maxYValue).toFixed(1), padding - 15, padding);
+            ctx.fillText(0, padding - 15, padding + height / 2);
+            ctx.fillText((-maxYValue).toFixed(1), padding - 15, padding + height);
+
+            // Time ticks (every 1 second)
+            const displayMaxTime = Math.max(5, maxTime); // Ensure at least 5 seconds are displayed for clarity
+            const timeScale = width / displayMaxTime;
+            for (let t = 0; t <= displayMaxTime + dt; t += 1) {
+                const x = padding + t * timeScale;
+                if (x > padding && x < padding + width) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, padding + height / 2 - 3);
+                    ctx.lineTo(x, padding + height / 2 + 3);
+                    ctx.stroke();
+                    if (t % 5 === 0 && t > 0) { // Label every 5 seconds, exclude 0
+                        ctx.fillText(t.toFixed(0), x, padding + height / 2 + 15);
+                    }
+                }
+            }
+        }
+
+        // Draw a data line on a graph
+        function drawGraphLine(ctx, data, color, maxYValue) {
+            if (data.length < 2) return;
+
+            const padding = 30;
+            const width = ctx.canvas.width - padding * 2;
+            const height = ctx.canvas.height - padding * 2;
+
+            ctx.beginPath();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2;
+
+            const displayMaxTime = Math.max(5, Math.max(...graphData.time));
+            const timeScale = width / displayMaxTime;
+            const yScale = height / (maxYValue * 2 || 1); // MaxYValue is absolute, so range is -Y to +Y
+
+            for (let i = 0; i < data.length; i++) {
+                const x = padding + (graphData.time[i] - graphData.time[0]) * timeScale; // Scale x relative to start time
+                const y = padding + height / 2 - data[i] * yScale; // Y-axis origin is middle
+
+                if (i === 0) {
+                    ctx.moveTo(x, y);
+                } else {
+                    ctx.lineTo(x, y);
+                }
+            }
+            ctx.stroke();
         }
 
         // --- Event Listeners ---
-        function setupEventListeners() {
-            // Scenario selection
-            scenarioRadios.forEach(radio => {
-                radio.addEventListener('change', (e) => {
-                    simState.currentScenario = e.target.value;
-                    switchScenario();
-                    resetSimulation(); // Reset when switching scenarios
-                });
-            });
 
-            // Reset button
-            resetButton.addEventListener('click', resetSimulation);
-
-            // Blocks controls
-            massASlider.addEventListener('input', (e) => { simState.blocks.massA = parseFloat(e.target.value); massAValueSpan.textContent = simState.blocks.massA.toFixed(0); });
-            massBSlider.addEventListener('input', (e) => { simState.blocks.massB = parseFloat(e.target.value); massBValueSpan.textContent = simState.blocks.massB.toFixed(0); });
-            appliedForceSlider.addEventListener('input', (e) => { simState.blocks.appliedForce = parseFloat(e.target.value); appliedForceValueSpan.textContent = simState.blocks.appliedForce.toFixed(0); });
-            frictionCoeffSlider.addEventListener('input', (e) => { simState.blocks.frictionCoeff = parseFloat(e.target.value); frictionCoeffValueSpan.textContent = simState.blocks.frictionCoeff.toFixed(2); });
-            showForceVectorsCheckbox.addEventListener('change', (e) => { simState.blocks.showForceVectors = e.target.checked; });
-            showAccelerationVectorsCheckbox.addEventListener('change', (e) => { simState.blocks.showAccelerationVectors = e.target.checked; });
-            showVelocityVectorsCheckbox.addEventListener('change', (e) => { simState.blocks.showVelocityVectors = e.target.checked; });
-
-            // Rocket controls
-            rocketMassSlider.addEventListener('input', (e) => { simState.rocket.initialMass = parseFloat(e.target.value); rocketMassValueSpan.textContent = simState.rocket.initialMass.toFixed(0); });
-            exhaustVelocitySlider.addEventListener('input', (e) => { simState.rocket.exhaustVelocity = parseFloat(e.target.value); exhaustVelocityValueSpan.textContent = simState.rocket.exhaustVelocity.toFixed(0); });
-            massFlowRateSlider.addEventListener('input', (e) => { simState.rocket.massFlowRate = parseFloat(e.target.value); massFlowRateValueSpan.textContent = simState.rocket.massFlowRate.toFixed(1); });
-            fireEngineButton.addEventListener('click', () => {
-                simState.rocket.isEngineFiring = !simState.rocket.isEngineFiring;
-                fireEngineButton.textContent = simState.rocket.isEngineFiring ? 'Stop Engine' : 'Fire Engine';
-            });
-            showRocketForceVectorsCheckbox.addEventListener('change', (e) => { simState.rocket.showForceVectors = e.target.checked; });
-            showRocketVelocityVectorsCheckbox.addEventListener('change', (e) => { simState.rocket.showVelocityVectors = e.target.checked; });
-        }
-
-        function switchScenario() {
-            blocksControls.classList.toggle('hidden', simState.currentScenario !== 'blocks');
-            rocketControls.classList.toggle('hidden', simState.currentScenario !== 'rocket');
-            blocksData.classList.toggle('hidden', simState.currentScenario !== 'blocks');
-            rocketData.classList.toggle('hidden', simState.currentScenario !== 'rocket');
-            
-            // Adjust chart dataset visibility
-            if (simState.currentScenario === 'blocks') {
-                forceChart.data.datasets[0].label = 'Force A on B (N)';
-                forceChart.data.datasets[1].label = 'Force B on A (N)';
-                forceChart.data.datasets[2].label = 'Thrust Force (N)'; // Ensure labels are consistent for toggling
-                forceChart.data.datasets[3].label = 'Force on Exhaust (N)';
-                forceChart.options.scales.y.title.text = 'Force (N)';
-                
-                velocityChart.data.datasets[0].label = 'Velocity A (m/s)';
-                velocityChart.data.datasets[1].label = 'Velocity B (m/s)';
-                velocityChart.data.datasets[2].label = 'Rocket Velocity (m/s)';
-                velocityChart.options.scales.y.title.text = 'Velocity (m/s)';
+        startStopBtn.addEventListener('click', () => {
+            if (simulationRunning) {
+                stopSimulation();
             } else {
-                forceChart.data.datasets[0].label = 'Force A on B (N)';
-                forceChart.data.datasets[1].label = 'Force B on A (N)';
-                forceChart.data.datasets[2].label = 'Thrust Force (N)';
-                forceChart.data.datasets[3].label = 'Force on Exhaust (N)';
-                forceChart.options.scales.y.title.text = 'Force (N)';
-
-                velocityChart.data.datasets[0].label = 'Velocity A (m/s)';
-                velocityChart.data.datasets[1].label = 'Velocity B (m/s)';
-                velocityChart.data.datasets[2].label = 'Rocket Velocity (m/s)';
-                velocityChart.options.scales.y.title.text = 'Velocity (m/s)';
-            }
-            forceChart.update();
-            velocityChart.update();
-        }
-
-        function resetSimulation() {
-            cancelAnimationFrame(animationFrameId); // Stop current animation
-            simState.time = 0;
-            simState.chartData.time = [];
-            simState.chartData.forceAonB = [];
-            simState.chartData.forceBonA = [];
-            simState.chartData.velA = [];
-            simState.chartData.velB = [];
-            simState.chartData.rocketThrust = [];
-            simState.chartData.rocketVel = [];
-
-            if (simState.currentScenario === 'blocks') {
-                simState.blocks.blockA = { ...simState.blocks.initialState.blockA };
-                simState.blocks.blockB = { ...simState.blocks.initialState.blockB };
-                simState.blocks.massA = simState.blocks.initialState.massA;
-                simState.blocks.massB = simState.blocks.initialState.massB;
-                simState.blocks.appliedForce = simState.blocks.initialState.appliedForce;
-                simState.blocks.frictionCoeff = simState.blocks.initialState.frictionCoeff;
-                simState.blocks.forceAonB = 0;
-                simState.blocks.forceBonA = 0;
-                updateBlocksData(); // Update data readouts
-            } else { // rocket
-                simState.rocket.rocket = { ...simState.rocket.initialState.rocket };
-                simState.rocket.currentMass = simState.rocket.initialState.currentMass;
-                simState.rocket.initialMass = simState.rocket.initialState.initialMass;
-                simState.rocket.exhaustVelocity = simState.rocket.initialState.exhaustVelocity;
-                simState.rocket.massFlowRate = simState.rocket.initialState.massFlowRate;
-                simState.rocket.isEngineFiring = false;
-                simState.rocket.thrustForce = 0;
-                simState.rocket.forceOnExhaust = 0;
-                fireEngineButton.textContent = 'Fire Engine';
-                updateRocketData(); // Update data readouts
-            }
-            
-            updateSliderValues();
-            initCharts(); // Re-initialize charts to clear old data
-            
-            simState.running = true; // Resume simulation after reset
-            lastTime = performance.now(); // Reset lastTime for smooth animation start
-            animationFrameId = requestAnimationFrame(animate); // Restart animation loop
-        }
-
-        // --- Initialization ---
-        function init() {
-            // Set canvas size dynamically
-            canvas.width = document.getElementById('simulationStage').offsetWidth;
-            canvas.height = 600; // Fixed height, adjust if needed
-            
-            // Store initial states for reset functionality
-            simState.blocks.initialState = JSON.parse(JSON.stringify(simState.blocks));
-            simState.rocket.initialState = JSON.parse(JSON.stringify(simState.rocket));
-
-            setupEventListeners();
-            updateSliderValues();
-            initCharts();
-            switchScenario(); // Initialize UI based on default scenario
-            
-            simState.running = true; // Start the simulation
-            lastTime = performance.now();
-            animationFrameId = requestAnimationFrame(animate);
-        }
-
-        window.onload = init;
-        window.onresize = () => {
-            canvas.width = document.getElementById('simulationStage').offsetWidth;
-            if (simState.currentScenario === 'blocks') {
-                drawBlocksSimulation(); // Redraw blocks to fit new canvas size
-            } else {
-                drawRocketSimulation(); // Redraw rocket to fit new canvas size
-            }
-        };
-
-        // Pause/play simulation when window loses/gains focus for performance
-        document.addEventListener('visibilitychange', () => {
-            if (document.hidden) {
-                simState.running = false;
-                cancelAnimationFrame(animationFrameId);
-            } else {
-                simState.running = true;
-                lastTime = performance.now(); // Reset lastTime to avoid huge dt jumps
-                animationFrameId = requestAnimationFrame(animate);
+                startSimulation();
             }
         });
 
+        resetSimulationBtn.addEventListener('click', () => {
+            stopSimulation();
+            setupScenario(scenarioSelect.value);
+        });
+
+        scenarioSelect.addEventListener('change', (event) => {
+            setupScenario(event.target.value);
+        });
+
+        massAInput.addEventListener('input', () => {
+            massAValueSpan.textContent = massAInput.value;
+            if (objects.length > 0) {
+                objects[0].mass = parseFloat(massAInput.value);
+            }
+            // If stopped, just redraw to reflect mass change
+            if (!simulationRunning) {
+                drawSimulation(); 
+                updateReadouts();
+            }
+        });
+
+        massBInput.addEventListener('input', () => {
+            massBValueSpan.textContent = massBInput.value;
+            if (objects.length > 1) {
+                objects[1].mass = parseFloat(massBInput.value);
+            }
+            if (!simulationRunning) {
+                drawSimulation(); 
+                updateReadouts();
+            }
+        });
+
+        appliedForceInput.addEventListener('input', () => {
+            appliedForceValueSpan.textContent = appliedForceInput.value;
+            // If a push is active, update its magnitude immediately
+            if (isPushingActive) { 
+                currentAppliedForce = parseFloat(appliedForceInput.value);
+            }
+        });
+
+        applyForceBtn.addEventListener('click', () => {
+            currentAppliedForce = parseFloat(appliedForceInput.value);
+            isPushingActive = true; // Engage the push/thrust
+        });
+
+        releaseForceBtn.addEventListener('click', () => {
+            currentAppliedForce = 0; // Stop applying force
+            appliedForceInput.value = 0;
+            appliedForceValueSpan.textContent = 0;
+            isPushingActive = false; // Disengage the push
+            // Clear any lingering reaction forces visualization
+            objects.forEach(obj => {
+                obj.fx = 0; obj.fy = 0;
+                obj.reactionForceX = 0; obj.reactionForceY = 0; obj.reactionForceTimer = 0;
+            });
+            if (!simulationRunning) drawSimulation(); updateReadouts();
+        });
+
+
+        restitutionInput.addEventListener('input', () => {
+            restitutionValueSpan.textContent = restitutionInput.value;
+        });
+
+        frictionInput.addEventListener('input', () => {
+            frictionValueSpan.textContent = frictionInput.value;
+        });
+
+        initialVelAInput.addEventListener('input', () => {
+            initialVelAValueSpan.textContent = initialVelAInput.value;
+            if (!simulationRunning && currentScenario === 'collision') {
+                // For collision scenario, re-initialize to apply new initial velocity
+                objects[0].initialVX = parseFloat(initialVelAInput.value);
+                setupScenario('collision');
+            }
+        });
+
+        initialVelBInput.addEventListener('input', () => {
+            initialVelBValueSpan.textContent = initialVelBInput.value;
+            if (!simulationRunning && currentScenario === 'collision') {
+                objects[1].initialVX = parseFloat(initialVelBInput.value);
+                setupScenario('collision');
+            }
+        });
+
+
+        // Toggle for visualization vectors and trace
+        showForceVectorsToggle.addEventListener('change', () => { if (!simulationRunning) drawSimulation(); });
+        showVelocityVectorsToggle.addEventListener('change', () => { if (!simulationRunning) drawSimulation(); });
+        showAccelerationVectorsToggle.addEventListener('change', () => { if (!simulationRunning) drawSimulation(); });
+        showTraceToggle.addEventListener('change', () => {
+            objects.forEach(obj => obj.trace = []); // Clear trace on toggle to avoid stale paths
+            if (!simulationRunning) drawSimulation();
+        });
+
+        // Prediction outcome display logic
+        showSolutionBtn.addEventListener('click', () => {
+            const prediction = predictionInput.value.trim();
+            let outcomeText = "Let's see the simulation's outcome!\n\n";
+
+            if (currentScenario === 'pushing' || currentScenario === 'fixedObject') {
+                if (objects.length > 1) {
+                    const objA = objects[0];
+                    const objB = objects[1];
+                    outcomeText += `**Scenario: ${objA.id} (Mass: ${objA.mass.toFixed(1)}kg) pushes ${objB.id} (Mass: ${objB.mass.toFixed(1)}kg)**\n`;
+                    outcomeText += `Expected: Both objects will experience the *same strength* of force, but in *opposite directions*. If ${objA.id} is lighter than ${objB.id}, it will accelerate *more* than ${objB.id}. If ${objB.id} is a fixed wall, it won't move much, but ${objA.id} will still feel the *same* force pushing back from the wall.\n`;
+                    outcomeText += `Outcome during interaction (observe red Force Vectors and numerical readouts):\n`;
+                    outcomeText += `- Force on ${objA.id}: (Magnitude should be equal to force on ${objB.id})\n`;
+                    outcomeText += `- Force on ${objB.id}: (Magnitude should be equal to force on ${objA.id})\n`;
+                    outcomeText += `Notice how the force magnitudes are always similar when interacting, but acceleration depends on mass (check green Acceleration Vectors and readouts)!`;
+                }
+            } else if (currentScenario === 'collision') {
+                 if (objects.length > 1) {
+                    const objA = objects[0];
+                    const objB = objects[1];
+                     outcomeText += `**Scenario: ${objA.id} (Mass: ${objA.mass.toFixed(1)}kg, Initial Vel: ${objA.initialVX.toFixed(1)}m/s) collides with ${objB.id} (Mass: ${objB.mass.toFixed(1)}kg, Initial Vel: ${objB.initialVX.toFixed(1)}m/s)**\n`;
+                     outcomeText += `Expected: During the brief moment of collision, ${objA.id} and ${objB.id} will exert *equal and opposite* forces on each other. Momentum will be transferred. Depending on 'bounciness' (restitution), they might bounce apart or stick together.\n`;
+                     outcomeText += `Outcome after collision (check blue Velocity Vectors and readouts):\n`;
+                     outcomeText += `- Final Velocity of ${objA.id}: ${objA.vx.toFixed(2)} m/s\n`;
+                     outcomeText += `- Final Velocity of ${objB.id}: ${objB.vx.toFixed(2)} m/s\n`;
+                     outcomeText += `The forces during impact, though brief, are equal and opposite! The total momentum of the system (mA*vA + mB*vB) is conserved!`;
+                 }
+            } else if (currentScenario === 'rocket') {
+                if (objects.length > 0) {
+                    const rocket = objects[0];
+                    outcomeText += `**Scenario: ${rocket.id} (Mass: ${rocket.mass.toFixed(1)}kg) with Thruster Force: ${currentAppliedForce.toFixed(1)}N**\n`;
+                    outcomeText += `Expected: The rocket expels gas backward (action), and the gas pushes the rocket forward (reaction). The rocket will accelerate in the opposite direction of the exhaust.\n`;
+                    outcomeText += `Outcome with thrusters on (check green Acceleration and blue Velocity Vectors):\n`;
+                    outcomeText += `- ${rocket.id} Acceleration: ${rocket.ax.toFixed(2)} m/s²\n`;
+                    outcomeText += `- ${rocket.id} Velocity: ${rocket.vx.toFixed(2)} m/s\n`;
+                    outcomeText += `The force shown on the rocket (red vector) is the reaction force from pushing the exhaust out!`;
+                }
+            }
+
+            predictionOutcome.innerHTML = `<strong>Your Prediction:</strong><br>${prediction.replace(/\n/g, '<br>')}<br><br><strong>Simulation Outcome:</strong><br>${outcomeText.replace(/\n/g, '<br>')}`;
+            predictionOutcome.classList.remove('hidden');
+        });
+
+        // --- Simulation Control Functions ---
+
+        function startSimulation() {
+            if (!simulationRunning) {
+                simulationRunning = true;
+                startStopBtn.textContent = 'Stop Simulation';
+                startStopBtn.classList.remove('bg-blue-600');
+                startStopBtn.classList.add('bg-red-600');
+                lastTime = performance.now(); // Initialize lastTime for accurate deltaTime
+                animationFrameId = requestAnimationFrame(animate);
+            }
+        }
+
+        function stopSimulation() {
+            if (simulationRunning) {
+                simulationRunning = false;
+                startStopBtn.textContent = 'Start Simulation';
+                startStopBtn.classList.remove('bg-red-600');
+                startStopBtn.classList.add('bg-blue-600');
+                cancelAnimationFrame(animationFrameId);
+            }
+        }
+
+        // Initialize the simulation on page load
+        window.onload = () => {
+            setupScenario(scenarioSelect.value);
+            // Initial drawing for graphs
+            clearAndDrawGraphs();
+        };
     </script>
 </body>
 </html>

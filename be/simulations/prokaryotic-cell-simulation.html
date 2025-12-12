@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prokaryotic Cell Simulation</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            background-color: #f0f4f8; /* Light blue-gray */
+        }
+        .canvas-container {
+            border: 1px solid #cbd5e1; /* Slate-300 */
+            background-color: white;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            border-radius: 0.5rem;
+        }
+        .control-panel {
+            background-color: #e2e8f0; /* Slate-200 */
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            padding: 1.5rem;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #3b82f6; /* Blue-500 */
+            cursor: pointer;
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.3);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.3);
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 8px;
+            background: #94a3b8; /* Slate-400 */
+            border-radius: 4px;
+        }
+        input[type="range"]::-moz-range-track {
+            height: 8px;
+            background: #94a3b8;
+            border-radius: 4px;
+        }
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+        }
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .slider-toggle {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            -webkit-transition: .4s;
+            transition: .4s;
+            border-radius: 24px;
+        }
+        .slider-toggle:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            -webkit-transition: .4s;
+            transition: .4s;
+            border-radius: 50%;
+        }
+        input:checked + .slider-toggle {
+            background-color: #3b82f6;
+        }
+        input:focus + .slider-toggle {
+            box-shadow: 0 0 1px #3b82f6;
+        }
+        input:checked + .slider-toggle:before {
+            -webkit-transform: translateX(20px);
+            -ms-transform: translateX(20px);
+            transform: translateX(20px);
+        }
+    </style>
+</head>
+<body class="p-4">
+    <div class="container mx-auto max-w-7xl bg-white rounded-lg shadow-xl p-6 md:p-8">
+        <h1 class="text-4xl font-extrabold text-gray-900 mb-8 text-center">Prokaryotic Cell Simulator</h1>
+
+        <div class="flex flex-col lg:flex-row gap-8">
+            <!-- Simulation Stage -->
+            <div class="lg:w-3/4 flex flex-col gap-6">
+                <div class="grid md:grid-cols-2 gap-6">
+                    <!-- Cellular View -->
+                    <div class="flex flex-col gap-2">
+                        <h2 class="text-xl font-semibold text-gray-800">Single Cell View (Magnified)</h2>
+                        <div class="canvas-container p-4 flex-grow relative">
+                            <canvas id="canvasCell" class="w-full h-full" width="400" height="400"></canvas>
+                            <div id="cellStatus" class="absolute top-2 left-2 bg-white bg-opacity-80 p-2 rounded-md text-sm font-mono">
+                                Health: <span id="cellHealthVal">N/A</span><br>
+                                ATP: <span id="cellATPVal">N/A</span><br>
+                                Plasmid: <span id="cellPlasmidVal">N/A</span><br>
+                                Resistant: <span id="cellResistantVal">N/A</span>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Population View -->
+                    <div class="flex flex-col gap-2">
+                        <h2 class="text-xl font-semibold text-gray-800">Population View (Petri Dish)</h2>
+                        <div class="canvas-container p-4 flex-grow relative">
+                            <canvas id="canvasPopulation" class="w-full h-full" width="400" height="400"></canvas>
+                            <div id="populationStatus" class="absolute top-2 left-2 bg-white bg-opacity-80 p-2 rounded-md text-sm font-mono">
+                                Population: <span id="popCountVal">1</span><br>
+                                Gen. Time: <span id="genTimeVal">N/A</span><br>
+                                Resistance: <span id="resistanceLevelVal">0%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Graphs Section -->
+                <div class="flex flex-col gap-4 p-4 canvas-container">
+                    <h2 class="text-xl font-semibold text-gray-800">Real-time Analytics</h2>
+                    <div class="grid md:grid-cols-2 gap-6">
+                        <div>
+                            <h3 class="text-lg font-medium text-gray-700 mb-2">Population Growth</h3>
+                            <canvas id="chartPopulationGrowth" class="bg-gray-50 p-2 rounded"></canvas>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-medium text-gray-700 mb-2">Nutrient & Waste</h3>
+                            <canvas id="chartNutrientWaste" class="bg-gray-50 p-2 rounded"></canvas>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-medium text-gray-700 mb-2">Cell Internal Energy</h3>
+                            <canvas id="chartEnergyLevels" class="bg-gray-50 p-2 rounded"></canvas>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-medium text-gray-700 mb-2">Gene Expression Profile</h3>
+                            <canvas id="chartGeneExpression" class="bg-gray-50 p-2 rounded"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Control Panel -->
+            <div class="lg:w-1/4 control-panel flex flex-col gap-6">
+                <h2 class="text-2xl font-bold text-gray-900 mb-4 text-center">Controls</h2>
+
+                <!-- Environmental Factors -->
+                <div class="bg-white p-4 rounded-md shadow-sm">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-3">Environmental Factors</h3>
+                    <div class="space-y-4">
+                        <div class="flex items-center gap-2">
+                            <label for="tempSlider" class="flex-grow text-gray-700">Temperature: <span id="tempVal">25</span>°C</label>
+                            <input type="range" id="tempSlider" min="0" max="100" value="25" class="w-full h-2 rounded-lg appearance-none cursor-pointer bg-gray-300">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label for="phSlider" class="flex-grow text-gray-700">pH: <span id="phVal">7.0</span></label>
+                            <input type="range" id="phSlider" min="0" max="14" step="0.1" value="7.0" class="w-full h-2 rounded-lg appearance-none cursor-pointer bg-gray-300">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label for="nutrientSlider" class="flex-grow text-gray-700">Nutrient Availability: <span id="nutrientVal">75%</span></label>
+                            <input type="range" id="nutrientSlider" min="0" max="100" value="75" class="w-full h-2 rounded-lg appearance-none cursor-pointer bg-gray-300">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label for="oxygenSlider" class="flex-grow text-gray-700">Oxygen Conc.: <span id="oxygenVal">50%</span></label>
+                            <input type="range" id="oxygenSlider" min="0" max="100" value="50" class="w-full h-2 rounded-lg appearance-none cursor-pointer bg-gray-300">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label for="antibioticToggle" class="flex-grow text-gray-700">Antibiotic Presence:</label>
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="antibioticToggle">
+                                <span class="slider-toggle"></span>
+                            </label>
+                        </div>
+                        <div id="antibioticControls" class="pl-4 space-y-2 hidden">
+                            <div class="flex items-center gap-2">
+                                <label for="antibioticType" class="flex-grow text-gray-700">Type:</label>
+                                <select id="antibioticType" class="p-1 border rounded-md">
+                                    <option value="none">None</option>
+                                    <option value="cellWall">Cell Wall Inhibitor</option>
+                                    <option value="proteinSynth">Protein Synthesis Inhibitor</option>
+                                </select>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <label for="antibioticConc" class="flex-grow text-gray-700">Concentration: <span id="antibioticConcVal">0</span> units</label>
+                                <input type="range" id="antibioticConc" min="0" max="100" value="0" class="w-full h-2 rounded-lg appearance-none cursor-pointer bg-gray-300">
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label for="toxinSlider" class="flex-grow text-gray-700">Toxin Levels: <span id="toxinVal">0</span></label>
+                            <input type="range" id="toxinSlider" min="0" max="100" value="0" class="w-full h-2 rounded-lg appearance-none cursor-pointer bg-gray-300">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Cellular Factors -->
+                <div class="bg-white p-4 rounded-md shadow-sm">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-3">Cellular Factors</h3>
+                    <div class="space-y-4">
+                        <div class="flex items-center gap-2">
+                            <label for="initialCellCount" class="flex-grow text-gray-700">Initial Cell Count: <span id="initialCellCountVal">10</span></label>
+                            <input type="range" id="initialCellCount" min="1" max="100" value="10" class="w-full h-2 rounded-lg appearance-none cursor-pointer bg-gray-300">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label for="mutationRate" class="flex-grow text-gray-700">Mutation Rate: <span id="mutationRateVal">0.1</span>%</label>
+                            <input type="range" id="mutationRate" min="0" max="1" step="0.01" value="0.001" class="w-full h-2 rounded-lg appearance-none cursor-pointer bg-gray-300">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label for="plasmidToggle" class="flex-grow text-gray-700">Plasmid Presence:</label>
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="plasmidToggle">
+                                <span class="slider-toggle"></span>
+                            </label>
+                        </div>
+                        <div id="plasmidControls" class="pl-4 space-y-2 hidden">
+                            <div class="flex items-center gap-2">
+                                <label for="plasmidTransferRate" class="flex-grow text-gray-700">Transfer Rate: <span id="plasmidTransferRateVal">10</span>%</label>
+                                <input type="range" id="plasmidTransferRate" min="0" max="100" value="10" class="w-full h-2 rounded-lg appearance-none cursor-pointer bg-gray-300">
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label for="flagellaToggle" class="flex-grow text-gray-700">Flagella Presence:</label>
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="flagellaToggle" checked>
+                                <span class="slider-toggle"></span>
+                            </label>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label for="piliToggle" class="flex-grow text-gray-700">Pili Presence:</label>
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="piliToggle" checked>
+                                <span class="slider-toggle"></span>
+                            </label>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label for="cellWallType" class="flex-grow text-gray-700">Cell Wall Type:</label>
+                            <select id="cellWallType" class="p-1 border rounded-md">
+                                <option value="gramPositive">Gram-Positive</option>
+                                <option value="gramNegative">Gram-Negative</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Simulation Controls -->
+                <div class="flex flex-col gap-4">
+                    <button id="resetButton" class="bg-red-500 hover:bg-red-600 text-white font-bold py-3 px-6 rounded-lg transition duration-300 ease-in-out shadow-md">
+                        Reset Simulation
+                    </button>
+                    <button id="pausePlayButton" class="bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-3 px-6 rounded-lg transition duration-300 ease-in-out shadow-md">
+                        Pause Simulation
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Simulation State Management ---
+        const simState = {
+            // Environment
+            temperature: 25, // °C
+            pH: 7.0,
+            nutrientAvailability: 75, // %
+            oxygenConcentration: 50, // %
+            antibioticPresent: false,
+            antibioticType: 'none', // 'cellWall', 'proteinSynth'
+            antibioticConcentration: 0, // units
+            toxinLevels: 0, // %
+
+            // Cellular Factors
+            initialCellCount: 10,
+            mutationRate: 0.001, // % chance per division (0.1% as per UI slider initial value)
+            plasmidPresent: false,
+            plasmidTransferRate: 0.1, // % chance per conjugation attempt (10% as per UI slider initial value)
+            flagellaPresent: true,
+            piliPresent: true,
+            cellWallType: 'gramPositive', // 'gramPositive' or 'gramNegative'
+
+            // Simulation Metrics
+            populationCount: 0,
+            avgGenerationTime: 0,
+            avgResistanceLevel: 0,
+            totalNutrients: 10000, // Initial global nutrients
+            totalWaste: 0, // Accumulating waste
+            simTime: 0, // Seconds
+            isPaused: false,
+            quorumSensingActive: false,
+            quorumSignalLevel: 0, // Accumulates based on pop density
+        };
+
+        // --- Constants & Configuration ---
+        const CELL_SIZE = 5; // Radius for population view
+        const CELL_DIVISION_THRESHOLD_ATP = 80; // ATP level needed to divide
+        const NUTRIENT_CONSUMPTION_RATE = 0.5; // per cell per frame
+        const WASTE_PRODUCTION_RATE = 0.1; // per cell per frame
+        const MAX_NUTRIENTS = 10000;
+        const MAX_WASTE = 5000; // Waste can become toxic if too high
+        const CELL_DEATH_HEALTH_THRESHOLD = 10;
+        const OPTIMAL_TEMP_MIN = 20; // Psychrophilic to Thermophilic range can be varied per cell type
+        const OPTIMAL_TEMP_MAX = 45;
+        const OPTIMAL_PH_MIN = 6.0;
+        const OPTIMAL_PH_MAX = 8.0;
+        const QUORUM_SENSING_POP_THRESHOLD = 50; // Cells needed to trigger quorum sensing
+        const MUTATION_RESISTANCE_CHANCE = 0.01; // Base chance for resistance mutation if mutationRate is enabled
+
+        // --- Canvas Setup ---
+        const canvasCell = document.getElementById('canvasCell');
+        const ctxCell = canvasCell.getContext('2d');
+        const canvasPopulation = document.getElementById('canvasPopulation');
+        const ctxPopulation = canvasPopulation.getContext('2d');
+
+        // Adjust canvas resolution for better quality if needed, but keep drawing scaled
+        canvasCell.width = 400; // This defines drawing surface size
+        canvasCell.height = 400;
+        canvasPopulation.width = 400;
+        canvasPopulation.height = 400;
+
+        // --- Cells Array ---
+        let cells = [];
+        let timeSinceLastChartUpdate = 0;
+        const CHART_UPDATE_INTERVAL = 1; // Update charts every 1 second
+
+        // --- Cell Class ---
+        class Cell {
+            constructor(x, y, hasPlasmid = false, isResistant = false, parentWallType = simState.cellWallType) {
+                this.id = Math.random();
+                this.x = x;
+                this.y = y;
+                this.vx = (Math.random() - 0.5) * 0.5; // Initial slight random movement
+                this.vy = (Math.random() - 0.5) * 0.5;
+                this.health = 100; // 0-100
+                this.size = CELL_SIZE;
+                this.color = 'blue'; // Default, changes based on properties
+                this.hasPlasmid = hasPlasmid;
+                this.isResistant = isResistant;
+                this.wallType = parentWallType;
+                this.internalATP = 50; // 0-100
+                this.generationTimeCounter = 0; // Time spent alive, used for generation time avg
+                this.timeToDivide = Math.random() * 10 + 5; // Initial random time to divide, in seconds
+                this.hasFlagella = simState.flagellaPresent;
+                this.hasPili = simState.piliPresent;
+                this.metabolicRate = 1; // Influenced by env. factors
+                this.age = 0; // For tracking generation time
+                this.divisionCount = 0; // How many times this cell has divided
+
+                this.updateColor();
+            }
+
+            updateColor() {
+                if (this.isDead) {
+                    this.color = '#a3b18a'; // Faded green/brown for dead
+                } else if (this.isResistant) {
+                    this.color = '#ef4444'; // Red for resistant
+                } else if (this.hasPlasmid) {
+                    this.color = '#f97316'; // Orange for plasmid
+                } else {
+                    this.color = '#3b82f6'; // Blue for normal
+                }
+            }
+
+            update(deltaTime) {
+                if (this.isDead) return;
+
+                this.age += deltaTime;
+                this.generationTimeCounter += deltaTime;
+
+                // --- Environmental Effects ---
+                let optimalFactor = 1.0;
+
+                // Temperature
+                let tempDiff = Math.abs(simState.temperature - (OPTIMAL_TEMP_MIN + OPTIMAL_TEMP_MAX) / 2);
+                let tempEffect = 1 - Math.min(1, Math.max(0, (tempDiff - ((OPTIMAL_TEMP_MAX - OPTIMAL_TEMP_MIN) / 2)) / 30)); // 30 is a scaling factor
+                optimalFactor *= tempEffect;
+
+                // pH
+                let phDiff = Math.abs(simState.pH - (OPTIMAL_PH_MIN + OPTIMAL_PH_MAX) / 2);
+                let phEffect = 1 - Math.min(1, Math.max(0, (phDiff - ((OPTIMAL_PH_MAX - OPTIMAL_PH_MIN) / 2)) / 3)); // 3 is a scaling factor
+                optimalFactor *= phEffect;
+
+                // Oxygen (simplified: cells prefer balanced oxygen)
+                let oxygenDiff = Math.abs(simState.oxygenConcentration - 50);
+                let oxygenEffect = 1 - (oxygenDiff / 100);
+                optimalFactor *= oxygenEffect;
+
+                // Nutrient availability
+                optimalFactor *= (simState.nutrientAvailability / 100);
+
+                // Toxin levels
+                this.health -= simState.toxinLevels * 0.01 * deltaTime; // Toxins directly reduce health
+
+                // Antibiotics
+                if (simState.antibioticPresent && simState.antibioticConcentration > 0 && !this.isResistant) {
+                    let antibioticDamage = simState.antibioticConcentration * 0.05 * deltaTime;
+                    if (simState.antibioticType === 'cellWall') {
+                        if ((this.wallType === 'gramPositive' && antibioticDamage > 0) || (this.wallType === 'gramNegative' && antibioticDamage > 0.5)) { // Gram-negatives are tougher
+                             this.health -= antibioticDamage;
+                        }
+                    } else if (simState.antibioticType === 'proteinSynth') {
+                        this.internalATP -= antibioticDamage * 0.5; // Reduces ATP production/usage
+                        this.health -= antibioticDamage * 0.2; // Indirect health effect
+                    }
+                }
+
+                this.metabolicRate = Math.max(0.1, optimalFactor); // Cannot be completely zero, but very slow
+
+                // --- Metabolism ---
+                let currentNutrientConsumption = NUTRIENT_CONSUMPTION_RATE * this.metabolicRate * deltaTime;
+                if (simState.totalNutrients >= currentNutrientConsumption) {
+                    simState.totalNutrients -= currentNutrientConsumption;
+                    this.internalATP = Math.min(100, this.internalATP + (currentNutrientConsumption * 10)); // Convert nutrients to ATP
+                } else {
+                    // Starvation
+                    this.internalATP = Math.max(0, this.internalATP - (NUTRIENT_CONSUMPTION_RATE * deltaTime * 5)); // Lose ATP faster
+                    this.health -= 1 * deltaTime; // Health degradation
+                }
+
+                this.internalATP = Math.min(100, Math.max(0, this.internalATP - (WASTE_PRODUCTION_RATE * deltaTime * 5))); // ATP used for maintenance
+                simState.totalWaste = Math.min(MAX_WASTE, simState.totalWaste + (WASTE_PRODUCTION_RATE * this.metabolicRate * deltaTime));
+
+                // Waste toxicity (simplified: if global waste is high, cells suffer)
+                if (simState.totalWaste > MAX_WASTE * 0.75) {
+                    this.health -= (simState.totalWaste - MAX_WASTE * 0.75) / MAX_WASTE * deltaTime * 10;
+                }
+
+                // --- Movement (Chemotaxis & Random) ---
+                if (this.hasFlagella) { // Only motile if flagella are present
+                    // Simple chemotaxis: move towards higher nutrient concentration (simulated via gradient)
+                    let targetDX = 0;
+                    let targetDY = 0;
+
+                    if (simState.nutrientAvailability > 50 && simState.totalNutrients > 0) {
+                        targetDX = (canvasPopulation.width / 2) - this.x; // Simplified: assume center is nutrient rich
+                        targetDY = (canvasPopulation.height / 2) - this.y;
+                    }
+
+                    // Add random movement
+                    this.vx += (Math.random() - 0.5) * 0.2;
+                    this.vy += (Math.random() - 0.5) * 0.2;
+
+                    // Apply chemotaxis influence
+                    const chemotaxisStrength = 0.05;
+                    this.vx += targetDX * chemotaxisStrength * deltaTime;
+                    this.vy += targetDY * chemotaxisStrength * deltaTime;
+
+                    // Dampen velocity and cap speed
+                    this.vx *= 0.95;
+                    this.vy *= 0.95;
+                    const maxSpeed = 10; // Pixels per second
+                    const speed = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+                    if (speed > maxSpeed) {
+                        this.vx = (this.vx / speed) * maxSpeed;
+                        this.vy = (this.vy / speed) * maxSpeed;
+                    }
+
+                    this.x += this.vx * deltaTime;
+                    this.y += this.vy * deltaTime;
+
+                    // Boundary checks
+                    if (this.x - this.size < 0 || this.x + this.size > canvasPopulation.width) { this.vx *= -1; this.x = Math.max(this.size, Math.min(canvasPopulation.width - this.size, this.x)); }
+                    if (this.y - this.size < 0 || this.y + this.size > canvasPopulation.height) { this.vy *= -1; this.y = Math.max(this.size, Math.min(canvasPopulation.height - this.size, this.y)); }
+                }
+
+                // --- Division ---
+                this.timeToDivide -= deltaTime * this.metabolicRate;
+                if (this.internalATP > CELL_DIVISION_THRESHOLD_ATP && this.health > 50 && this.timeToDivide <= 0) {
+                    this.divide();
+                    this.timeToDivide = Math.random() * 10 + 5; // Reset timer for next division
+                }
+
+                // --- Health Check ---
+                if (this.health <= CELL_DEATH_HEALTH_THRESHOLD || this.internalATP <= 5) {
+                    this.isDead = true;
+                    this.updateColor();
+                } else {
+                    this.health = Math.min(100, this.health + deltaTime * 1); // Slow recovery if not too bad
+                }
+                
+                this.updateColor();
+            }
+
+            divide() {
+                if (cells.length >= 500) return; // Cap population for performance
+
+                this.internalATP /= 2; // Share resources
+                this.health /= 1.1; // Slight health cost for division
+                this.divisionCount++;
+
+                // Apply mutation chance to offspring
+                let offspringIsResistant = this.isResistant;
+                if (!this.isResistant && Math.random() < simState.mutationRate * MUTATION_RESISTANCE_CHANCE) {
+                    offspringIsResistant = true;
+                }
+
+                const newCell = new Cell(
+                    this.x + (Math.random() - 0.5) * this.size * 2,
+                    this.y + (Math.random() - 0.5) * this.size * 2,
+                    this.hasPlasmid,
+                    offspringIsResistant,
+                    this.wallType
+                );
+                cells.push(newCell);
+
+                // Update average generation time
+                const livingCells = cells.filter(c => !c.isDead);
+                simState.avgGenerationTime = livingCells.reduce((sum, cell) => sum + cell.age, 0) / Math.max(1, livingCells.length);
+
+                this.generationTimeCounter = 0; // Reset for self
+            }
+
+            attemptConjugation(otherCell) {
+                if (!simState.plasmidPresent || !this.hasPili || !otherCell.hasPili) return;
+                if (this.isDead || otherCell.isDead) return;
+
+                // One cell has plasmid, other doesn't, and they are close
+                const distance = Math.sqrt(Math.pow(this.x - otherCell.x, 2) + Math.pow(this.y - otherCell.y, 2));
+                if (distance < (this.size + otherCell.size) * 1.5) { // Close enough to conjugate
+                    if (this.hasPlasmid && !otherCell.hasPlasmid && Math.random() < simState.plasmidTransferRate) {
+                        otherCell.hasPlasmid = true;
+                        if (Math.random() < simState.mutationRate * MUTATION_RESISTANCE_CHANCE * 5) { // Higher chance of resistance with plasmid transfer
+                            otherCell.isResistant = true;
+                        }
+                        otherCell.updateColor();
+                    } else if (!this.hasPlasmid && otherCell.hasPlasmid && Math.random() < simState.plasmidTransferRate) {
+                        this.hasPlasmid = true;
+                        if (Math.random() < simState.mutationRate * MUTATION_RESISTANCE_CHANCE * 5) {
+                            this.isResistant = true;
+                        }
+                        this.updateColor();
+                    }
+                }
+            }
+        }
+
+        // --- Chart.js Setup ---
+        let chartPopulationGrowth, chartNutrientWaste, chartEnergyLevels, chartGeneExpression;
+
+        function initializeCharts() {
+            const commonChartOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: { duration: 0 }, // Disable animation for real-time updates
+                scales: {
+                    x: { ticks: { color: '#4b5563' }, grid: { color: '#e5e7eb' } },
+                    y: { ticks: { color: '#4b5563' }, grid: { color: '#e5e7eb' } }
+                },
+                plugins: { legend: { labels: { color: '#4b5563' } } }
+            };
+
+            chartPopulationGrowth = new Chart(document.getElementById('chartPopulationGrowth'), {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Population Count',
+                        data: [],
+                        borderColor: '#3b82f6', // blue
+                        tension: 0.1,
+                        fill: false
+                    }]
+                },
+                options: {
+                    ...commonChartOptions,
+                    scales: {
+                        x: { ...commonChartOptions.scales.x },
+                        y: { ...commonChartOptions.scales.y, type: 'logarithmic' } // Logarithmic scale for population
+                    }
+                }
+            });
+
+            chartNutrientWaste = new Chart(document.getElementById('chartNutrientWaste'), {
+                type: 'bar',
+                data: {
+                    labels: ['Nutrients', 'Waste'],
+                    datasets: [{
+                        label: 'Levels',
+                        data: [],
+                        backgroundColor: ['#22c55e', '#ef4444'], // green, red
+                    }]
+                },
+                options: {
+                    ...commonChartOptions,
+                    scales: {
+                        x: { ...commonChartOptions.scales.x, stacked: true },
+                        y: { ...commonChartOptions.scales.y, stacked: true, beginAtZero: true, max: MAX_NUTRIENTS }
+                    }
+                }
+            });
+
+            chartEnergyLevels = new Chart(document.getElementById('chartEnergyLevels'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['ATP', 'Resources'],
+                    datasets: [{
+                        data: [0, 100], // ATP vs rest
+                        backgroundColor: ['#facc15', '#e2e8f0'], // yellow, light gray
+                    }]
+                },
+                options: {
+                    ...commonChartOptions,
+                    cutout: '70%',
+                    plugins: { legend: { position: 'right' } }
+                }
+            });
+
+            chartGeneExpression = new Chart(document.getElementById('chartGeneExpression'), {
+                type: 'bar',
+                data: {
+                    labels: ['Metabolic', 'Stress Response', 'Resistance'],
+                    datasets: [{
+                        label: 'Activation Level',
+                        data: [0, 0, 0],
+                        backgroundColor: ['#6366f1', '#f97316', '#dc2626'], // indigo, orange, red
+                    }]
+                },
+                options: {
+                    ...commonChartOptions,
+                    scales: {
+                        x: { ...commonChartOptions.scales.x },
+                        y: { ...commonChartOptions.scales.y, beginAtZero: true, max: 100 }
+                    }
+                }
+            });
+        }
+
+        function updateCharts() {
+            // Population Growth
+            chartPopulationGrowth.data.labels.push(Math.round(simState.simTime));
+            chartPopulationGrowth.data.datasets[0].data.push(simState.populationCount);
+            if (chartPopulationGrowth.data.labels.length > 50) { // Keep last 50 data points
+                chartPopulationGrowth.data.labels.shift();
+                chartPopulationGrowth.data.datasets[0].data.shift();
+            }
+            chartPopulationGrowth.update();
+
+            // Nutrient & Waste
+            chartNutrientWaste.data.datasets[0].data = [simState.totalNutrients, simState.totalWaste];
+            chartNutrientWaste.options.scales.y.max = Math.max(MAX_NUTRIENTS, simState.totalWaste * 1.2, 100); // Adjust max dynamically, ensure minimum of 100
+            chartNutrientWaste.update();
+
+            // Cell Internal Energy (avg of living cells)
+            let livingCells = cells.filter(c => !c.isDead);
+            let avgATP = livingCells.length > 0 ? livingCells.reduce((sum, cell) => sum + cell.internalATP, 0) / livingCells.length : 0;
+            chartEnergyLevels.data.datasets[0].data = [avgATP, 100 - avgATP];
+            chartEnergyLevels.update();
+
+            // Gene Expression Profile
+            let metabolicGenes = (simState.nutrientAvailability / 100) * 100 * (1 - simState.toxinLevels / 100);
+            let stressGenes = (Math.abs(simState.temperature - (OPTIMAL_TEMP_MIN + OPTIMAL_TEMP_MAX) / 2) / 40) * 100 + (Math.abs(simState.pH - 7) / 7) * 100 + (simState.toxinLevels / 100) * 100;
+            let resistanceGenes = simState.antibioticPresent && simState.antibioticConcentration > 0 ? simState.avgResistanceLevel : 0;
+            chartGeneExpression.data.datasets[0].data = [
+                Math.min(100, Math.max(0, metabolicGenes)),
+                Math.min(100, Math.max(0, stressGenes)),
+                Math.min(100, Math.max(0, resistanceGenes))
+            ];
+            chartGeneExpression.update();
+        }
+
+        // --- Drawing Functions ---
+        function drawCellView(cell) {
+            ctxCell.clearRect(0, 0, canvasCell.width, canvasCell.height);
+            if (!cell) {
+                document.getElementById('cellHealthVal').innerText = 'N/A';
+                document.getElementById('cellATPVal').innerText = 'N/A';
+                document.getElementById('cellPlasmidVal').innerText = 'N/A';
+                document.getElementById('cellResistantVal').innerText = 'N/A';
+                return;
+            }
+
+            const cx = canvasCell.width / 2;
+            const cy = canvasCell.height / 2;
+            const radius = 80;
+
+            // Draw capsule (piliPresence as a proxy for capsule visual)
+            if (simState.piliPresent) {
+                ctxCell.beginPath();
+                ctxCell.arc(cx, cy, radius + 20, 0, Math.PI * 2);
+                ctxCell.fillStyle = 'rgba(173, 216, 230, 0.3)'; // Light blue transparent
+                ctxCell.fill();
+            }
+
+            // Draw cell wall
+            if (cell.wallType === 'gramPositive') {
+                ctxCell.beginPath();
+                ctxCell.arc(cx, cy, radius + 10, 0, Math.PI * 2);
+                ctxCell.strokeStyle = '#6b7280'; // Gray
+                ctxCell.lineWidth = 8;
+                ctxCell.stroke();
+            } else { // Gram-negative (thinner peptidoglycan layer, outer membrane)
+                ctxCell.beginPath();
+                ctxCell.arc(cx, cy, radius + 8, 0, Math.PI * 2);
+                ctxCell.strokeStyle = '#6b7280'; // Gray
+                ctxCell.lineWidth = 2; // Thin peptidoglycan
+                ctxCell.stroke();
+
+                ctxCell.beginPath();
+                ctxCell.arc(cx, cy, radius + 12, 0, Math.PI * 2);
+                ctxCell.strokeStyle = '#4b5563'; // Darker gray for outer membrane
+                ctxCell.lineWidth = 4;
+                ctxCell.stroke();
+            }
+
+            // Draw cell membrane
+            ctxCell.beginPath();
+            ctxCell.arc(cx, cy, radius, 0, Math.PI * 2);
+            ctxCell.fillStyle = 'rgba(107, 114, 128, 0.8)'; // Darker gray
+            ctxCell.fill();
+            ctxCell.strokeStyle = '#374151';
+            ctxCell.lineWidth = 2;
+            ctxCell.stroke();
+
+            // Draw cytoplasm
+            ctxCell.beginPath();
+            ctxCell.arc(cx, cy, radius - 2, 0, Math.PI * 2);
+            ctxCell.fillStyle = '#f0f4f8'; // Light blue-gray cytoplasm
+            ctxCell.fill();
+
+            // Draw nucleoid (irregular blob)
+            ctxCell.beginPath();
+            ctxCell.ellipse(cx, cy, radius * 0.4, radius * 0.6, Math.PI / 4, 0, Math.PI * 2);
+            ctxCell.fillStyle = 'rgba(100, 116, 139, 0.7)'; // Slate-500
+            ctxCell.fill();
+
+            // Draw ribosomes (small dots, more active if ATP is high)
+            const numRibosomes = 30 + (cell.internalATP / 100) * 20;
+            for (let i = 0; i < numRibosomes; i++) {
+                let angle = Math.random() * Math.PI * 2;
+                let r = Math.random() * (radius * 0.8);
+                let riboX = cx + r * Math.cos(angle);
+                let riboY = cy + r * Math.sin(angle);
+                ctxCell.beginPath();
+                ctxCell.arc(riboX, riboY, 2, 0, Math.PI * 2);
+                ctxCell.fillStyle = '#78716c'; // Stone-600
+                ctxCell.fill();
+            }
+
+            // Draw flagella (if present)
+            if (cell.hasFlagella) {
+                ctxCell.strokeStyle = '#1d4ed8'; // Blue-700
+                ctxCell.lineWidth = 4;
+                // Simplified flagella movement: just draw some waves
+                for (let i = 0; i < 3; i++) {
+                    ctxCell.beginPath();
+                    let startX = cx + radius * Math.cos(i * Math.PI * 2 / 3 + simState.simTime);
+                    let startY = cy + radius * Math.sin(i * Math.PI * 2 / 3 + simState.simTime);
+                    let endX = startX + 50 * Math.cos(i * Math.PI * 2 / 3 + simState.simTime + Math.sin(simState.simTime * 5));
+                    let endY = startY + 50 * Math.sin(i * Math.PI * 2 / 3 + simState.simTime + Math.cos(simState.simTime * 5));
+                    ctxCell.moveTo(startX, startY);
+                    ctxCell.quadraticCurveTo(
+                        startX + (endX - startX) / 2 + 20 * Math.sin(simState.simTime * 10 + i),
+                        startY + (endY - startY) / 2 + 20 * Math.cos(simState.simTime * 10 + i),
+                        endX, endY
+                    );
+                    ctxCell.stroke();
+                }
+            }
+
+            // Draw pili (if present)
+            if (cell.hasPili) {
+                ctxCell.strokeStyle = '#a21caf'; // Purple-700
+                ctxCell.lineWidth = 1;
+                for (let i = 0; i < 10; i++) {
+                    let angle = Math.random() * Math.PI * 2;
+                    let startX = cx + (radius + 15) * Math.cos(angle);
+                    let startY = cy + (radius + 15) * Math.sin(angle);
+                    let endX = startX + 15 * Math.cos(angle + (Math.random() - 0.5) * 0.5);
+                    let endY = startY + 15 * Math.sin(angle + (Math.random() - 0.5) * 0.5);
+                    ctxCell.beginPath();
+                    ctxCell.moveTo(startX, startY);
+                    ctxCell.lineTo(endX, endY);
+                    ctxCell.stroke();
+                }
+            }
+
+            // Draw plasmid (if present)
+            if (cell.hasPlasmid) {
+                ctxCell.beginPath();
+                ctxCell.arc(cx + radius * 0.3, cy - radius * 0.3, 15, 0, Math.PI * 2);
+                ctxCell.strokeStyle = '#f97316'; // Orange
+                ctxCell.lineWidth = 3;
+                ctxCell.stroke();
+                ctxCell.fillStyle = 'rgba(251, 146, 60, 0.4)'; // Orange transparent
+                ctxCell.fill();
+                ctxCell.font = '10px Arial';
+                ctxCell.fillStyle = '#f97316';
+                ctxCell.textAlign = 'center';
+                ctxCell.fillText('P', cx + radius * 0.3, cy - radius * 0.3 + 4);
+            }
+             // Show current cell stats on canvas
+             document.getElementById('cellHealthVal').innerText = `${Math.round(cell.health)}%`;
+             document.getElementById('cellATPVal').innerText = `${Math.round(cell.internalATP)}%`;
+             document.getElementById('cellPlasmidVal').innerText = cell.hasPlasmid ? 'Yes' : 'No';
+             document.getElementById('cellResistantVal').innerText = cell.isResistant ? 'Yes' : 'No';
+        }
+
+        function drawPopulationView() {
+            ctxPopulation.clearRect(0, 0, canvasPopulation.width, canvasPopulation.height);
+
+            // Draw petri dish background
+            ctxPopulation.beginPath();
+            ctxPopulation.arc(canvasPopulation.width / 2, canvasPopulation.height / 2, canvasPopulation.width / 2 - 1, 0, Math.PI * 2);
+            ctxPopulation.fillStyle = '#e0f2f7'; // Light cyan for agar
+            ctxPopulation.fill();
+            ctxPopulation.strokeStyle = '#cbd5e1';
+            ctxPopulation.lineWidth = 2;
+            ctxPopulation.stroke();
+
+            // Draw cells
+            cells.forEach(cell => {
+                if (cell.isDead) return;
+                ctxPopulation.beginPath();
+                ctxPopulation.arc(cell.x, cell.y, cell.size, 0, Math.PI * 2);
+                ctxPopulation.fillStyle = cell.color;
+                ctxPopulation.fill();
+                ctxPopulation.strokeStyle = cell.isResistant ? '#b91c1c' : cell.hasPlasmid ? '#ea580c' : '#2563eb';
+                ctxPopulation.lineWidth = 1;
+                ctxPopulation.stroke();
+
+                // Draw pili connection for conjugation attempt
+                if (simState.plasmidPresent && cell.hasPili) {
+                    cells.forEach(otherCell => {
+                        if (otherCell.id === cell.id || otherCell.isDead || !otherCell.hasPili) return;
+                        const distance = Math.sqrt(Math.pow(cell.x - otherCell.x, 2) + Math.pow(cell.y - otherCell.y, 2));
+                        if (distance < (cell.size + otherCell.size) * 1.5 && (cell.hasPlasmid !== otherCell.hasPlasmid)) {
+                             // Visualize conjugation attempt
+                            ctxPopulation.beginPath();
+                            ctxPopulation.moveTo(cell.x, cell.y);
+                            ctxPopulation.lineTo(otherCell.x, otherCell.y);
+                            ctxPopulation.strokeStyle = 'rgba(168, 85, 247, 0.5)'; // Purple transparent
+                            ctxPopulation.lineWidth = 1;
+                            ctxPopulation.stroke();
+                        }
+                    });
+                }
+            });
+        }
+
+        // --- Main Simulation Loop ---
+        let lastTime = 0;
+        let animationFrameId;
+
+        function updateSimulation(deltaTime) {
+            if (simState.isPaused) return;
+
+            simState.simTime += deltaTime;
+
+            // Update all cells
+            const livingCellsBefore = cells.length;
+            cells.forEach(cell => cell.update(deltaTime));
+
+            // Remove dead cells
+            cells = cells.filter(cell => !cell.isDead);
+
+            // Conjugation attempts (only for living cells)
+            const livingCells = cells.filter(c => !c.isDead);
+            for (let i = 0; i < livingCells.length; i++) {
+                for (let j = i + 1; j < livingCells.length; j++) {
+                    livingCells[i].attemptConjugation(livingCells[j]);
+                }
+            }
+
+            // Update global stats
+            simState.populationCount = cells.length;
+            if (simState.populationCount === 0 && livingCellsBefore > 0) {
+                 // All cells died, reset avg generation time
+                 simState.avgGenerationTime = 0;
+            }
+
+            const resistantCells = cells.filter(c => c.isResistant).length;
+            simState.avgResistanceLevel = simState.populationCount > 0 ? (resistantCells / simState.populationCount) * 100 : 0;
+
+            // Quorum sensing (simplified)
+            if (simState.populationCount >= QUORUM_SENSING_POP_THRESHOLD) {
+                simState.quorumSensingActive = true;
+                simState.quorumSignalLevel = Math.min(100, simState.quorumSignalLevel + deltaTime * 5); // Signal accumulates
+            } else {
+                simState.quorumSensingActive = false;
+                simState.quorumSignalLevel = Math.max(0, simState.quorumSignalLevel - deltaTime * 10);
+            }
+            
+            // Update UI status indicators
+            document.getElementById('popCountVal').innerText = simState.populationCount;
+            document.getElementById('genTimeVal').innerText = simState.avgGenerationTime > 0 ? `${simState.avgGenerationTime.toFixed(1)} s` : 'N/A';
+            document.getElementById('resistanceLevelVal').innerText = `${simState.avgResistanceLevel.toFixed(1)}%`;
+            
+            // If main cell (first in array) died, pick new one or clear cell view
+            if (cells.length > 0) {
+                drawCellView(cells[0]); // Always show the first living cell
+            } else {
+                drawCellView(null); // Clear cell view if no cells
+            }
+
+            // Update charts periodically
+            timeSinceLastChartUpdate += deltaTime;
+            if (timeSinceLastChartUpdate >= CHART_UPDATE_INTERVAL) {
+                updateCharts();
+                timeSinceLastChartUpdate = 0;
+            }
+        }
+
+        function drawSimulation() {
+            drawPopulationView();
+        }
+
+        function animate(currentTime) {
+            if (!lastTime) lastTime = currentTime;
+            const deltaTime = (currentTime - lastTime) / 1000; // Convert to seconds
+            lastTime = currentTime;
+
+            updateSimulation(deltaTime);
+            drawSimulation();
+
+            animationFrameId = requestAnimationFrame(animate);
+        }
+
+        // --- UI Control Handlers ---
+        function setupUIListeners() {
+            document.getElementById('tempSlider').addEventListener('input', (e) => {
+                simState.temperature = parseFloat(e.target.value);
+                document.getElementById('tempVal').innerText = e.target.value;
+            });
+            document.getElementById('phSlider').addEventListener('input', (e) => {
+                simState.pH = parseFloat(e.target.value);
+                document.getElementById('phVal').innerText = e.target.value;
+            });
+            document.getElementById('nutrientSlider').addEventListener('input', (e) => {
+                simState.nutrientAvailability = parseFloat(e.target.value);
+                document.getElementById('nutrientVal').innerText = `${e.target.value}%`;
+            });
+            document.getElementById('oxygenSlider').addEventListener('input', (e) => {
+                simState.oxygenConcentration = parseFloat(e.target.value);
+                document.getElementById('oxygenVal').innerText = `${e.target.value}%`;
+            });
+            document.getElementById('antibioticToggle').addEventListener('change', (e) => {
+                simState.antibioticPresent = e.target.checked;
+                document.getElementById('antibioticControls').classList.toggle('hidden', !e.target.checked);
+            });
+            document.getElementById('antibioticType').addEventListener('change', (e) => {
+                simState.antibioticType = e.target.value;
+            });
+            document.getElementById('antibioticConc').addEventListener('input', (e) => {
+                simState.antibioticConcentration = parseFloat(e.target.value);
+                document.getElementById('antibioticConcVal').innerText = e.target.value;
+            });
+            document.getElementById('toxinSlider').addEventListener('input', (e) => {
+                simState.toxinLevels = parseFloat(e.target.value);
+                document.getElementById('toxinVal').innerText = e.target.value;
+            });
+
+            document.getElementById('initialCellCount').addEventListener('input', (e) => {
+                simState.initialCellCount = parseInt(e.target.value);
+                document.getElementById('initialCellCountVal').innerText = e.target.value;
+            });
+            document.getElementById('mutationRate').addEventListener('input', (e) => {
+                simState.mutationRate = parseFloat(e.target.value);
+                document.getElementById('mutationRateVal').innerText = `${(e.target.value * 100).toFixed(1)}%`;
+            });
+            document.getElementById('plasmidToggle').addEventListener('change', (e) => {
+                simState.plasmidPresent = e.target.checked;
+                document.getElementById('plasmidControls').classList.toggle('hidden', !e.target.checked);
+            });
+            document.getElementById('plasmidTransferRate').addEventListener('input', (e) => {
+                simState.plasmidTransferRate = parseFloat(e.target.value) / 100;
+                document.getElementById('plasmidTransferRateVal').innerText = `${e.target.value}%`;
+            });
+            document.getElementById('flagellaToggle').addEventListener('change', (e) => {
+                simState.flagellaPresent = e.target.checked;
+                cells.forEach(cell => cell.hasFlagella = e.target.checked); // Update existing cells
+            });
+            document.getElementById('piliToggle').addEventListener('change', (e) => {
+                simState.piliPresent = e.target.checked;
+                cells.forEach(cell => cell.hasPili = e.target.checked); // Update existing cells
+            });
+            document.getElementById('cellWallType').addEventListener('change', (e) => {
+                simState.cellWallType = e.target.value;
+                // For new cells, existing cells maintain their wall type for now or can be forced to update
+                cells.forEach(cell => cell.wallType = e.target.value);
+            });
+
+            document.getElementById('resetButton').addEventListener('click', resetSimulation);
+            document.getElementById('pausePlayButton').addEventListener('click', togglePausePlay);
+        }
+
+        function togglePausePlay() {
+            simState.isPaused = !simState.isPaused;
+            document.getElementById('pausePlayButton').innerText = simState.isPaused ? 'Resume Simulation' : 'Pause Simulation';
+        }
+
+        // --- Initialization and Reset ---
+        function resetSimulation() {
+            cancelAnimationFrame(animationFrameId);
+            cells = [];
+            Object.assign(simState, {
+                temperature: 25, pH: 7.0, nutrientAvailability: 75, oxygenConcentration: 50,
+                antibioticPresent: false, antibioticType: 'none', antibioticConcentration: 0, toxinLevels: 0,
+                initialCellCount: 10, mutationRate: 0.001, plasmidPresent: false, plasmidTransferRate: 0.1,
+                flagellaPresent: true, piliPresent: true, cellWallType: 'gramPositive',
+                populationCount: 0, avgGenerationTime: 0, avgResistanceLevel: 0,
+                totalNutrients: MAX_NUTRIENTS, totalWaste: 0, simTime: 0, isPaused: false,
+                quorumSensingActive: false, quorumSignalLevel: 0,
+            });
+
+            // Reset UI controls to default
+            document.getElementById('tempSlider').value = simState.temperature;
+            document.getElementById('tempVal').innerText = simState.temperature;
+            document.getElementById('phSlider').value = simState.pH;
+            document.getElementById('phVal').innerText = simState.pH.toFixed(1);
+            document.getElementById('nutrientSlider').value = simState.nutrientAvailability;
+            document.getElementById('nutrientVal').innerText = `${simState.nutrientAvailability}%`;
+            document.getElementById('oxygenSlider').value = simState.oxygenConcentration;
+            document.getElementById('oxygenVal').innerText = `${simState.oxygenConcentration}%`;
+            document.getElementById('antibioticToggle').checked = simState.antibioticPresent;
+            document.getElementById('antibioticControls').classList.add('hidden');
+            document.getElementById('antibioticType').value = simState.antibioticType;
+            document.getElementById('antibioticConc').value = simState.antibioticConcentration;
+            document.getElementById('antibioticConcVal').innerText = simState.antibioticConcentration;
+            document.getElementById('toxinSlider').value = simState.toxinLevels;
+            document.getElementById('toxinVal').innerText = simState.toxinLevels;
+
+            document.getElementById('initialCellCount').value = simState.initialCellCount;
+            document.getElementById('initialCellCountVal').innerText = simState.initialCellCount;
+            document.getElementById('mutationRate').value = simState.mutationRate;
+            document.getElementById('mutationRateVal').innerText = `${(simState.mutationRate * 100).toFixed(1)}%`;
+            document.getElementById('plasmidToggle').checked = simState.plasmidPresent;
+            document.getElementById('plasmidControls').classList.add('hidden');
+            document.getElementById('plasmidTransferRate').value = simState.plasmidTransferRate * 100;
+            document.getElementById('plasmidTransferRateVal').innerText = `${simState.plasmidTransferRate * 100}%`;
+            document.getElementById('flagellaToggle').checked = simState.flagellaPresent;
+            document.getElementById('piliToggle').checked = simState.piliPresent;
+            document.getElementById('cellWallType').value = simState.cellWallType;
+
+            document.getElementById('pausePlayButton').innerText = 'Pause Simulation';
+
+            // Re-initialize cells
+            for (let i = 0; i < simState.initialCellCount; i++) {
+                cells.push(new Cell(
+                    Math.random() * canvasPopulation.width,
+                    Math.random() * canvasPopulation.height,
+                    false, // Initial cells don't have plasmids or resistance by default
+                    false,
+                    simState.cellWallType
+                ));
+            }
+
+            // Clear and re-initialize charts
+            if (chartPopulationGrowth) chartPopulationGrowth.destroy();
+            if (chartNutrientWaste) chartNutrientWaste.destroy();
+            if (chartEnergyLevels) chartEnergyLevels.destroy();
+            if (chartGeneExpression) chartGeneExpression.destroy();
+            initializeCharts();
+
+            // Reset chart data
+            chartPopulationGrowth.data.labels = [];
+            chartPopulationGrowth.data.datasets[0].data = [];
+            timeSinceLastChartUpdate = 0;
+
+            lastTime = 0; // Reset lastTime for animation loop
+            animationFrameId = requestAnimationFrame(animate); // Restart the animation loop
+        }
+
+        // --- Main Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            initializeCharts();
+            setupUIListeners();
+            resetSimulation(); // Start the simulation
+        });
+    </script>
+</body>
+</html>

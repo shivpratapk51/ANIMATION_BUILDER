@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DNA Double Helix Builder</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/10.0.0/math.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif; /* A modern font */
+        }
+        canvas {
+            background-color: #f8fafc; /* light-blue-50 */
+            border-radius: 0.5rem; /* rounded-lg */
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); /* shadow-md */
+        }
+        .control-panel {
+            background-color: #ffffff; /* white */
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            @apply appearance-none w-4 h-4 rounded-full bg-blue-500 cursor-pointer;
+        }
+        input[type="range"]::-moz-range-thumb {
+            @apply appearance-none w-4 h-4 rounded-full bg-blue-500 cursor-pointer;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            @apply w-full h-2 bg-blue-100 rounded-full;
+        }
+        input[type="range"]::-moz-range-track {
+            @apply w-full h-2 bg-blue-100 rounded-full;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 p-6">
+
+    <div class="max-w-7xl mx-auto flex flex-col lg:flex-row gap-6">
+
+        <!-- Main Stage -->
+        <div class="flex-grow flex flex-col items-center justify-center p-4 bg-white rounded-lg shadow-md">
+            <h1 class="text-3xl font-bold mb-4 text-blue-600">DNA Double Helix Builder</h1>
+            <canvas id="dnaCanvas" class="w-full h-full min-h-[500px]"></canvas>
+            <div id="errorFeedback" class="mt-4 text-red-600 font-semibold hidden"></div>
+        </div>
+
+        <!-- Control Panel -->
+        <div class="control-panel w-full lg:w-96 p-6 space-y-6">
+            <h2 class="text-2xl font-semibold mb-4 text-blue-600">Controls & Info</h2>
+
+            <!-- Nucleotide Builder -->
+            <div>
+                <h3 class="text-xl font-medium mb-3 text-gray-700">Nucleotide Palette</h3>
+                <div class="grid grid-cols-2 gap-3">
+                    <button data-base="A" class="nucleotide-btn bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-4 rounded-lg shadow transition-all duration-200">Adenine (A)</button>
+                    <button data-base="T" class="nucleotide-btn bg-red-500 hover:bg-red-600 text-white font-bold py-3 px-4 rounded-lg shadow transition-all duration-200">Thymine (T)</button>
+                    <button data-base="G" class="nucleotide-btn bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-3 px-4 rounded-lg shadow transition-all duration-200">Guanine (G)</button>
+                    <button data-base="C" class="nucleotide-btn bg-purple-500 hover:bg-purple-600 text-white font-bold py-3 px-4 rounded-lg shadow transition-all duration-200">Cytosine (C)</button>
+                </div>
+                <p id="selectedBaseInfo" class="mt-3 text-sm text-gray-600">Selected: None</p>
+            </div>
+
+            <!-- DNA Segment Length -->
+            <div>
+                <label for="segmentLength" class="block text-xl font-medium mb-2 text-gray-700">DNA Segment Length</label>
+                <input type="range" id="segmentLength" min="1" max="20" value="10" class="w-full h-2 bg-blue-100 rounded-lg appearance-none cursor-pointer">
+                <span id="segmentLengthValue" class="mt-2 block text-gray-600">10 Base Pairs</span>
+            </div>
+
+            <!-- Zoom Control -->
+            <div>
+                <label for="zoomFactor" class="block text-xl font-medium mb-2 text-gray-700">Zoom</label>
+                <input type="range" id="zoomFactor" min="0.5" max="2.0" step="0.05" value="1.0" class="w-full h-2 bg-blue-100 rounded-lg appearance-none cursor-pointer">
+                <span id="zoomFactorValue" class="mt-2 block text-gray-600">100%</span>
+            </div>
+
+            <!-- Rotation Controls -->
+            <div>
+                <h3 class="text-xl font-medium mb-3 text-gray-700">Rotation</h3>
+                <label for="rotateX" class="block text-lg font-medium mb-2 text-gray-700">X-Axis Rotation</label>
+                <input type="range" id="rotateX" min="-180" max="180" value="0" class="w-full h-2 bg-blue-100 rounded-lg appearance-none cursor-pointer">
+                <span id="rotateXValue" class="mt-2 block text-gray-600">0°</span>
+
+                <label for="rotateY" class="block text-lg font-medium mt-4 mb-2 text-gray-700">Y-Axis Rotation</label>
+                <input type="range" id="rotateY" min="-180" max="180" value="0" class="w-full h-2 bg-blue-100 rounded-lg appearance-none cursor-pointer">
+                <span id="rotateYValue" class="mt-2 block text-gray-600">0°</span>
+            </div>
+            
+            <!-- Display Options -->
+            <div>
+                <h3 class="text-xl font-medium mb-3 text-gray-700">Display Options</h3>
+                <label class="inline-flex items-center mt-2">
+                    <input type="checkbox" id="showLabels" checked class="form-checkbox h-5 w-5 text-blue-600 rounded">
+                    <span class="ml-2 text-gray-700">Show Component Labels</span>
+                </label>
+            </div>
+
+            <!-- Info Panel -->
+            <div class="bg-blue-50 p-4 rounded-lg mt-6">
+                <h3 class="text-xl font-medium mb-3 text-blue-800">DNA Composition</h3>
+                <p class="text-gray-700"><strong class="text-blue-700">Total Base Pairs:</strong> <span id="bpCounter">0</span></p>
+                <ul class="mt-2 space-y-1 text-gray-700">
+                    <li><strong class="text-green-700">Adenine (A):</strong> <span id="aCount">0</span> (<span id="aPercent">0%</span>)</li>
+                    <li><strong class="text-red-700">Thymine (T):</strong> <span id="tCount">0</span> (<span id="tPercent">0%</span>)</li>
+                    <li><strong class="text-yellow-700">Guanine (G):</strong> <span id="gCount">0</span> (<span id="gPercent">0%</span>)</li>
+                    <li><strong class="text-purple-700">Cytosine (C):</strong> <span id="cCount">0</span> (<span id="cPercent">0%</span>)</li>
+                </ul>
+            </div>
+
+            <!-- Reset Button -->
+            <button id="resetBtn" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-4 rounded-lg shadow transition-all duration-200 mt-6">Reset All</button>
+        </div>
+
+    </div>
+
+    <script>
+        const canvas = document.getElementById('dnaCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Global Simulation State
+        let simState = {
+            dnaSegment: [], // Array of base pairs
+            segmentLength: 10, // Number of base pairs
+            selectedBaseType: null, // 'A', 'T', 'G', 'C'
+            zoom: 1.0,
+            rotationX: 0, // degrees
+            rotationY: 0, // degrees
+            showLabels: true,
+            hoveredObject: null, // Stores info about object under mouse for labels
+            error: null, // Stores current error message
+            errorTimer: null, // Timer to clear error message
+        };
+
+        // Constants for DNA structure and drawing
+        const DNA_RADIUS = 50; // Radius of the helix (how far bases extend from center axis)
+        const DNA_BP_HEIGHT = 15; // Vertical distance between base pairs
+        const DNA_TWIST_ANGLE_PER_BP = math.pi / 6; // Angle in radians per base pair (30 degrees)
+        const BACKBONE_WIDTH = 4;
+        const BASE_WIDTH = 25;
+        const BASE_HEIGHT = 12;
+        const PHOSPHATE_RADIUS = 5;
+        const SUGAR_SIZE = 8; // Approx size for sugar pentagon
+
+        // Colors
+        const BASE_COLORS = {
+            'A': '#22C55E', // green-500
+            'T': '#EF4444', // red-500
+            'G': '#F59E0B', // yellow-500
+            'C': '#A855F7', // purple-500
+            'BACKBONE': '#3B82F6', // blue-500
+            'PHOSPHATE': '#6B7280', // gray-500
+            'SUGAR': '#9CA3AF', // gray-400
+        };
+        const BOND_COLOR = '#94A3B8'; // slate-400
+        const HOVER_COLOR = 'rgba(255, 255, 0, 0.5)'; // yellow transparent
+
+        // UI Elements
+        const segmentLengthInput = document.getElementById('segmentLength');
+        const segmentLengthValueSpan = document.getElementById('segmentLengthValue');
+        const zoomFactorInput = document.getElementById('zoomFactor');
+        const zoomFactorValueSpan = document.getElementById('zoomFactorValue');
+        const rotateXInput = document.getElementById('rotateX');
+        const rotateXValueSpan = document.getElementById('rotateXValue');
+        const rotateYInput = document.getElementById('rotateY');
+        const rotateYValueSpan = document.getElementById('rotateYValue');
+        const nucleotideButtons = document.querySelectorAll('.nucleotide-btn');
+        const selectedBaseInfo = document.getElementById('selectedBaseInfo');
+        const bpCounterSpan = document.getElementById('bpCounter');
+        const aCountSpan = document.getElementById('aCount');
+        const tCountSpan = document.getElementById('tCount');
+        const gCountSpan = document.getElementById('gCount');
+        const cCountSpan = document.getElementById('cCount');
+        const aPercentSpan = document.getElementById('aPercent');
+        const tPercentSpan = document.getElementById('tPercent');
+        const gPercentSpan = document.getElementById('gPercent');
+        const cPercentSpan = document.getElementById('cPercent');
+        const resetBtn = document.getElementById('resetBtn');
+        const errorFeedbackDiv = document.getElementById('errorFeedback');
+        const showLabelsCheckbox = document.getElementById('showLabels');
+
+        // Helper: Convert degrees to radians
+        const degToRad = (degrees) => degrees * (math.pi / 180);
+
+        // Resize Canvas
+        function resizeCanvas() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+            draw();
+        }
+
+        // Initialize DNA segment
+        function initializeDNASegment() {
+            const newSegment = [];
+            for (let i = 0; i < simState.segmentLength; i++) {
+                newSegment.push({
+                    bpIndex: i,
+                    base1: null, // {type: 'A', id: 'unique_id'}
+                    base2: null,
+                });
+            }
+            simState.dnaSegment = newSegment;
+            simState.selectedBaseType = null; // Clear selection on reset/length change
+            selectedBaseInfo.textContent = `Selected: None`;
+            // Remove highlight from all buttons
+            nucleotideButtons.forEach(btn => btn.classList.remove('ring-4', 'ring-blue-300'));
+            updateCompositionDisplay();
+            draw();
+        }
+
+        // Function to set an error message
+        function setError(message) {
+            if (simState.errorTimer) clearTimeout(simState.errorTimer);
+            simState.error = message;
+            errorFeedbackDiv.textContent = message;
+            errorFeedbackDiv.classList.remove('hidden');
+            simState.errorTimer = setTimeout(() => {
+                simState.error = null;
+                errorFeedbackDiv.classList.add('hidden');
+            }, 3000); // Hide after 3 seconds
+        }
+
+        // Logic for base pairing rules
+        function getComplementaryBase(baseType) {
+            switch (baseType) {
+                case 'A': return 'T';
+                case 'T': return 'A';
+                case 'G': return 'C';
+                case 'C': return 'G';
+                default: return null;
+            }
+        }
+
+        function checkPairing(base1Type, base2Type) {
+            return getComplementaryBase(base1Type) === base2Type;
+        }
+
+        function getHydrogenBondCount(baseType1, baseType2) {
+            if (!baseType1 || !baseType2) return 0;
+            if ((baseType1 === 'A' && baseType2 === 'T') || (baseType1 === 'T' && baseType2 === 'A')) {
+                return 2;
+            }
+            if ((baseType1 === 'G' && baseType2 === 'C') || (baseType1 === 'C' && baseType2 === 'G')) {
+                return 3;
+            }
+            return 0; // Incorrect pairing or non-paired bases
+        }
+
+        // Update DNA composition display
+        function updateCompositionDisplay() {
+            let a = 0, t = 0, g = 0, c = 0;
+            let totalBases = 0;
+            let totalPairs = 0;
+
+            simState.dnaSegment.forEach(bp => {
+                if (bp.base1) {
+                    totalBases++;
+                    if (bp.base1.type === 'A') a++;
+                    else if (bp.base1.type === 'T') t++;
+                    else if (bp.base1.type === 'G') g++;
+                    else if (bp.base1.type === 'C') c++;
+                }
+                if (bp.base2) {
+                    totalBases++;
+                    if (bp.base2.type === 'A') a++;
+                    else if (bp.base2.type === 'T') t++;
+                    else if (bp.base2.type === 'G') g++;
+                    else if (bp.base2.type === 'C') c++;
+                }
+                if (bp.base1 && bp.base2 && getHydrogenBondCount(bp.base1.type, bp.base2.type) > 0) {
+                    totalPairs++;
+                }
+            });
+
+            const getPercentage = (count) => totalBases > 0 ? ((count / totalBases) * 100).toFixed(1) : 0;
+
+            bpCounterSpan.textContent = totalPairs;
+            aCountSpan.textContent = a;
+            tCountSpan.textContent = t;
+            gCountSpan.textContent = g;
+            cCountSpan.textContent = c;
+
+            aPercentSpan.textContent = `${getPercentage(a)}%`;
+            tPercentSpan.textContent = `${getPercentage(t)}%`;
+            gPercentSpan.textContent = `${getPercentage(g)}%`;
+            cPercentSpan.textContent = `${getPercentage(c)}%`;
+        }
+
+        // 3D Projection (simplified perspective)
+        const FOCAL_LENGTH = 300; // Affects perspective distortion
+
+        function project3D(x, y, z, rotationMatrix) {
+            // Apply rotation
+            let rotatedX = x, rotatedY = y, rotatedZ = z;
+
+            if (rotationMatrix) {
+                const vec = math.multiply(rotationMatrix, [x, y, z]);
+                rotatedX = vec[0];
+                rotatedY = vec[1];
+                rotatedZ = vec[2];
+            }
+
+            // Simple perspective projection
+            const scale = FOCAL_LENGTH / (FOCAL_LENGTH + rotatedZ);
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+
+            return {
+                x: centerX + rotatedX * scale * simState.zoom,
+                y: centerY + rotatedY * scale * simState.zoom,
+                scale: scale * simState.zoom,
+                z: rotatedZ // Keep original Z for sorting (drawing order)
+            };
+        }
+
+        function getRotationMatrix(angleX, angleY) {
+            const radX = degToRad(angleX);
+            const radY = degToRad(angleY);
+
+            // Rotation around Y-axis (yaw)
+            const Ry = [
+                [math.cos(radY), 0, math.sin(radY)],
+                [0, 1, 0],
+                [-math.sin(radY), 0, math.cos(radY)]
+            ];
+
+            // Rotation around X-axis (pitch)
+            const Rx = [
+                [1, 0, 0],
+                [0, math.cos(radX), -math.sin(radX)],
+                [0, math.sin(radX), math.cos(radX)]
+            ];
+
+            // Combined rotation: Y then X
+            return math.multiply(Rx, Ry);
+        }
+
+        // Drawing functions
+        function drawPhosphate(x, y, z, rotationMatrix, isHovered) {
+            const projected = project3D(x, y, z, rotationMatrix);
+            ctx.fillStyle = isHovered ? HOVER_COLOR : BASE_COLORS.PHOSPHATE;
+            ctx.beginPath();
+            ctx.arc(projected.x, projected.y, PHOSPHATE_RADIUS * projected.scale, 0, math.tau);
+            ctx.fill();
+            if (simState.showLabels && isHovered) {
+                ctx.fillStyle = 'black';
+                ctx.font = `${10 * projected.scale}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText("Phosphate", projected.x, projected.y - PHOSPHATE_RADIUS * projected.scale - 5);
+            }
+            return projected;
+        }
+
+        function drawSugar(x, y, z, rotationMatrix, isHovered) {
+            const projected = project3D(x, y, z, rotationMatrix);
+            ctx.fillStyle = isHovered ? HOVER_COLOR : BASE_COLORS.SUGAR;
+            // Draw a simplified pentagon
+            ctx.beginPath();
+            const size = SUGAR_SIZE * projected.scale;
+            for (let i = 0; i < 5; i++) {
+                const angle = math.tau / 5 * i + math.pi / 2; // Start from top
+                ctx.lineTo(projected.x + size * math.cos(angle), projected.y + size * math.sin(angle));
+            }
+            ctx.closePath();
+            ctx.fill();
+             if (simState.showLabels && isHovered) {
+                ctx.fillStyle = 'black';
+                ctx.font = `${10 * projected.scale}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText("Deoxyribose", projected.x, projected.y - size - 5);
+            }
+            return projected;
+        }
+
+        function drawBase(x, y, z, baseType, rotationMatrix, isHovered) {
+            const projected = project3D(x, y, z, rotationMatrix);
+            ctx.fillStyle = isHovered ? HOVER_COLOR : BASE_COLORS[baseType];
+            const width = BASE_WIDTH * projected.scale;
+            const height = BASE_HEIGHT * projected.scale;
+            ctx.fillRect(projected.x - width / 2, projected.y - height / 2, width, height);
+
+            if (simState.showLabels) {
+                ctx.fillStyle = 'white';
+                ctx.font = `${10 * projected.scale}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(baseType, projected.x, projected.y);
+            }
+            return projected;
+        }
+
+        function drawBackbone(p1_projected, p2_projected, isHovered) {
+            ctx.strokeStyle = isHovered ? HOVER_COLOR : BASE_COLORS.BACKBONE;
+            ctx.lineWidth = BACKBONE_WIDTH;
+            ctx.beginPath();
+            ctx.moveTo(p1_projected.x, p1_projected.y);
+            ctx.lineTo(p2_projected.x, p2_projected.y);
+            ctx.stroke();
+            if (simState.showLabels && isHovered) {
+                ctx.fillStyle = 'black';
+                ctx.font = `${10 * p1_projected.scale}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText("Backbone", (p1_projected.x + p2_projected.x) / 2, (p1_projected.y + p2_projected.y) / 2 - 10);
+            }
+        }
+
+        function drawHydrogenBonds(base1_proj, base2_proj, numBonds, isHovered) {
+            ctx.strokeStyle = isHovered ? HOVER_COLOR : BOND_COLOR;
+            ctx.lineWidth = 1;
+            ctx.setLineDash([2, 2]); // Dashed line
+            const yStart = Math.min(base1_proj.y, base2_proj.y) + 5 * base1_proj.scale; // Start slightly in
+            const yEnd = Math.max(base1_proj.y, base2_proj.y) - 5 * base1_proj.scale; // End slightly in
+            const yOffset = (yEnd - yStart) / (numBonds + 1);
+
+            for (let i = 1; i <= numBonds; i++) {
+                ctx.beginPath();
+                ctx.moveTo(base1_proj.x + (base2_proj.x - base1_proj.x) * 0.2, yStart + i * yOffset);
+                ctx.lineTo(base1_proj.x + (base2_proj.x - base1_proj.x) * 0.8, yStart + i * yOffset);
+                ctx.stroke();
+            }
+            ctx.setLineDash([]); // Reset line dash
+             if (simState.showLabels && isHovered) {
+                ctx.fillStyle = 'black';
+                ctx.font = `${10 * base1_proj.scale}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(`${numBonds} H-Bonds`, (base1_proj.x + base2_proj.x) / 2, (base1_proj.y + base2_proj.y) / 2);
+            }
+        }
+
+        // Main Drawing Function
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.save();
+
+            const rotationMatrix = getRotationMatrix(simState.rotationX, simState.rotationY);
+
+            // Store draw calls with their Z-depth for correct rendering order
+            const drawQueue = [];
+
+            let prevP1_sugar = null; // Previous projected position for backbone strand 1
+            let prevP1_phosphate = null;
+            let prevP2_sugar = null; // Previous projected position for backbone strand 2
+            let prevP2_phosphate = null;
+
+            // Determine if helix should twist (needs at least two base pairs)
+            const filledBpCount = simState.dnaSegment.filter(bp => bp.base1 || bp.base2).length;
+            const applyHelixTwist = filledBpCount > 1;
+
+            simState.dnaSegment.forEach((bp, i) => {
+                const zOffset = (i - simState.segmentLength / 2) * DNA_BP_HEIGHT;
+                const currentTwistAngle = applyHelixTwist ? i * DNA_TWIST_ANGLE_PER_BP : 0;
+
+                // 3D coordinates for components on strand 1
+                const base1_3dX = DNA_RADIUS * math.cos(currentTwistAngle);
+                const base1_3dY = DNA_RADIUS * math.sin(currentTwistAngle);
+                const sugar1_3dX = (DNA_RADIUS + SUGAR_SIZE * 0.8) * math.cos(currentTwistAngle - DNA_TWIST_ANGLE_PER_BP/4);
+                const sugar1_3dY = (DNA_RADIUS + SUGAR_SIZE * 0.8) * math.sin(currentTwistAngle - DNA_TWIST_ANGLE_PER_BP/4);
+                const phosphate1_3dX = (DNA_RADIUS + PHOSPHATE_RADIUS * 1.5) * math.cos(currentTwistAngle + DNA_TWIST_ANGLE_PER_BP/4);
+                const phosphate1_3dY = (DNA_RADIUS + PHOSPHATE_RADIUS * 1.5) * math.sin(currentTwistAngle + DNA_TWIST_ANGLE_PER_BP/4);
+
+                // 3D coordinates for components on strand 2 (180 deg offset for bases)
+                const base2_3dX = DNA_RADIUS * math.cos(currentTwistAngle + math.pi);
+                const base2_3dY = DNA_RADIUS * math.sin(currentTwistAngle + math.pi);
+                const sugar2_3dX = (DNA_RADIUS + SUGAR_SIZE * 0.8) * math.cos(currentTwistAngle + math.pi - DNA_TWIST_ANGLE_PER_BP/4);
+                const sugar2_3dY = (DNA_RADIUS + SUGAR_SIZE * 0.8) * math.sin(currentTwistAngle + math.pi - DNA_TWIST_ANGLE_PER_BP/4);
+                const phosphate2_3dX = (DNA_RADIUS + PHOSPHATE_RADIUS * 1.5) * math.cos(currentTwistAngle + math.pi + DNA_TWIST_ANGLE_PER_BP/4);
+                const phosphate2_3dY = (DNA_RADIUS + PHOSPHATE_RADIUS * 1.5) * math.sin(currentTwistAngle + math.pi + DNA_TWIST_ANGLE_PER_BP/4);
+                
+
+                // Collect components for drawing order
+                // Strand 1
+                if (bp.base1) {
+                    const sugarProj = project3D(sugar1_3dX, sugar1_3dY, zOffset, rotationMatrix);
+                    const phosphateProj = project3D(phosphate1_3dX, phosphate1_3dY, zOffset + DNA_BP_HEIGHT / 2, rotationMatrix);
+                    const baseProj = project3D(base1_3dX, base1_3dY, zOffset, rotationMatrix);
+
+                    drawQueue.push({ fn: drawSugar, args: [sugar1_3dX, sugar1_3dY, zOffset, rotationMatrix, simState.hoveredObject?.type === 'sugar' && simState.hoveredObject?.strand === 1 && simState.hoveredObject?.index === i], z: sugarProj.z, id: `s1_sugar_${i}` });
+                    drawQueue.push({ fn: drawPhosphate, args: [phosphate1_3dX, phosphate1_3dY, zOffset + DNA_BP_HEIGHT / 2, rotationMatrix, simState.hoveredObject?.type === 'phosphate' && simState.hoveredObject?.strand === 1 && simState.hoveredObject?.index === i], z: phosphateProj.z, id: `s1_phosphate_${i}` });
+                    drawQueue.push({ fn: drawBase, args: [base1_3dX, base1_3dY, zOffset, bp.base1.type, rotationMatrix, simState.hoveredObject?.type === 'base' && simState.hoveredObject?.strand === 1 && simState.hoveredObject?.index === i], z: baseProj.z, id: `s1_base_${i}` });
+
+                    if (prevP1_sugar && prevP1_phosphate) {
+                        drawQueue.push({ fn: drawBackbone, args: [prevP1_sugar, phosphateProj, simState.hoveredObject?.type === 'backbone' && simState.hoveredObject?.strand === 1 && simState.hoveredObject?.index === i], z: (prevP1_sugar.z + phosphateProj.z) / 2, id: `s1_bb_s_p_${i}` });
+                        drawQueue.push({ fn: drawBackbone, args: [phosphateProj, sugarProj, simState.hoveredObject?.type === 'backbone' && simState.hoveredObject?.strand === 1 && simState.hoveredObject?.index === i], z: (phosphateProj.z + sugarProj.z) / 2, id: `s1_bb_p_s_${i}` });
+                    }
+                    prevP1_sugar = sugarProj;
+                    prevP1_phosphate = phosphateProj;
+                } else {
+                    prevP1_sugar = null; prevP1_phosphate = null; // Break backbone if no base
+                }
+
+                // Strand 2
+                if (bp.base2) {
+                    const sugarProj = project3D(sugar2_3dX, sugar2_3dY, zOffset, rotationMatrix);
+                    const phosphateProj = project3D(phosphate2_3dX, phosphate2_3dY, zOffset + DNA_BP_HEIGHT / 2, rotationMatrix);
+                    const baseProj = project3D(base2_3dX, base2_3dY, zOffset, rotationMatrix);
+
+                    drawQueue.push({ fn: drawSugar, args: [sugar2_3dX, sugar2_3dY, zOffset, rotationMatrix, simState.hoveredObject?.type === 'sugar' && simState.hoveredObject?.strand === 2 && simState.hoveredObject?.index === i], z: sugarProj.z, id: `s2_sugar_${i}` });
+                    drawQueue.push({ fn: drawPhosphate, args: [phosphate2_3dX, phosphate2_3dY, zOffset + DNA_BP_HEIGHT / 2, rotationMatrix, simState.hoveredObject?.type === 'phosphate' && simState.hoveredObject?.strand === 2 && simState.hoveredObject?.index === i], z: phosphateProj.z, id: `s2_phosphate_${i}` });
+                    drawQueue.push({ fn: drawBase, args: [base2_3dX, base2_3dY, zOffset, bp.base2.type, rotationMatrix, simState.hoveredObject?.type === 'base' && simState.hoveredObject?.strand === 2 && simState.hoveredObject?.index === i], z: baseProj.z, id: `s2_base_${i}` });
+
+                    if (prevP2_sugar && prevP2_phosphate) {
+                        drawQueue.push({ fn: drawBackbone, args: [prevP2_sugar, phosphateProj, simState.hoveredObject?.type === 'backbone' && simState.hoveredObject?.strand === 2 && simState.hoveredObject?.index === i], z: (prevP2_sugar.z + phosphateProj.z) / 2, id: `s2_bb_s_p_${i}` });
+                        drawQueue.push({ fn: drawBackbone, args: [phosphateProj, sugarProj, simState.hoveredObject?.type === 'backbone' && simState.hoveredObject?.strand === 2 && simState.hoveredObject?.index === i], z: (phosphateProj.z + sugarProj.z) / 2, id: `s2_bb_p_s_${i}` });
+                    }
+                    prevP2_sugar = sugarProj;
+                    prevP2_phosphate = phosphateProj;
+                } else {
+                    prevP2_sugar = null; prevP2_phosphate = null; // Break backbone if no base
+                }
+
+                // Hydrogen Bonds
+                if (bp.base1 && bp.base2) {
+                    const numBonds = getHydrogenBondCount(bp.base1.type, bp.base2.type);
+                    if (numBonds > 0) {
+                        const base1Projected = project3D(base1_3dX, base1_3dY, zOffset, rotationMatrix);
+                        const base2Projected = project3D(base2_3dX, base2_3dY, zOffset, rotationMatrix);
+                        drawQueue.push({ fn: drawHydrogenBonds, args: [base1Projected, base2Projected, numBonds, simState.hoveredObject?.type === 'hbond' && simState.hoveredObject?.index === i], z: base1Projected.z, id: `hbond_${i}` });
+                    }
+                }
+            });
+
+            // Sort draw calls by projected Z-depth to handle overlapping elements
+            drawQueue.sort((a, b) => a.z - b.z);
+            drawQueue.forEach(item => item.fn(...item.args));
+
+
+            // Draw 5' and 3' labels
+            if (simState.showLabels && simState.segmentLength > 0) {
+                const firstBp = simState.dnaSegment[0];
+                const lastBp = simState.dnaSegment[simState.segmentLength - 1];
+                const labelOffset = 25; // Distance from the end of the backbone
+
+                // Strand 1 (5' at top, 3' at bottom for traditional visual)
+                if (firstBp.base1) {
+                    const zOffset5 = (0 - simState.segmentLength / 2) * DNA_BP_HEIGHT - DNA_BP_HEIGHT / 2;
+                    const angle5 = 0 * DNA_TWIST_ANGLE_PER_BP;
+                    const x5 = (DNA_RADIUS + labelOffset) * math.cos(angle5);
+                    const y5 = (DNA_RADIUS + labelOffset) * math.sin(angle5);
+                    const p5_proj = project3D(x5, y5, zOffset5, rotationMatrix);
+                    ctx.fillStyle = BASE_COLORS.BACKBONE;
+                    ctx.font = `${18 * p5_proj.scale}px Arial`;
+                    ctx.textAlign = 'center';
+                    ctx.fillText("5'", p5_proj.x, p5_proj.y);
+                }
+                if (lastBp.base1) {
+                    const zOffset3 = (simState.segmentLength - 1 - simState.segmentLength / 2) * DNA_BP_HEIGHT + DNA_BP_HEIGHT / 2;
+                    const angle3 = (simState.segmentLength - 1) * DNA_TWIST_ANGLE_PER_BP;
+                    const x3 = (DNA_RADIUS + labelOffset) * math.cos(angle3);
+                    const y3 = (DNA_RADIUS + labelOffset) * math.sin(angle3);
+                    const p3_proj = project3D(x3, y3, zOffset3, rotationMatrix);
+                    ctx.fillStyle = BASE_COLORS.BACKBONE;
+                    ctx.font = `${18 * p3_proj.scale}px Arial`;
+                    ctx.textAlign = 'center';
+                    ctx.fillText("3'", p3_proj.x, p3_proj.y);
+                }
+
+                // Strand 2 (antiparallel: 3' at top, 5' at bottom)
+                if (firstBp.base2) {
+                    const zOffset3 = (0 - simState.segmentLength / 2) * DNA_BP_HEIGHT - DNA_BP_HEIGHT / 2;
+                    const angle3 = 0 * DNA_TWIST_ANGLE_PER_BP + math.pi;
+                    const x3 = (DNA_RADIUS + labelOffset) * math.cos(angle3);
+                    const y3 = (DNA_RADIUS + labelOffset) * math.sin(angle3);
+                    const p3_proj = project3D(x3, y3, zOffset3, rotationMatrix);
+                    ctx.fillStyle = BASE_COLORS.BACKBONE;
+                    ctx.font = `${18 * p3_proj.scale}px Arial`;
+                    ctx.textAlign = 'center';
+                    ctx.fillText("3'", p3_proj.x, p3_proj.y);
+                }
+                if (lastBp.base2) {
+                    const zOffset5 = (simState.segmentLength - 1 - simState.segmentLength / 2) * DNA_BP_HEIGHT + DNA_BP_HEIGHT / 2;
+                    const angle5 = (simState.segmentLength - 1) * DNA_TWIST_ANGLE_PER_BP + math.pi;
+                    const x5 = (DNA_RADIUS + labelOffset) * math.cos(angle5);
+                    const y5 = (DNA_RADIUS + labelOffset) * math.sin(angle5);
+                    const p5_proj = project3D(x5, y5, zOffset5, rotationMatrix);
+                    ctx.fillStyle = BASE_COLORS.BACKBONE;
+                    ctx.font = `${18 * p5_proj.scale}px Arial`;
+                    ctx.textAlign = 'center';
+                    ctx.fillText("5'", p5_proj.x, p5_proj.y);
+                }
+            }
+            
+            ctx.restore();
+            requestAnimationFrame(draw);
+        }
+
+        // Event Listeners
+        window.addEventListener('resize', resizeCanvas);
+
+        segmentLengthInput.addEventListener('input', () => {
+            const newLength = parseInt(segmentLengthInput.value);
+            segmentLengthValueSpan.textContent = `${newLength} Base Pairs`;
+            simState.segmentLength = newLength;
+            initializeDNASegment(); // Re-initialize segment
+        });
+
+        zoomFactorInput.addEventListener('input', () => {
+            simState.zoom = parseFloat(zoomFactorInput.value);
+            zoomFactorValueSpan.textContent = `${(simState.zoom * 100).toFixed(0)}%`;
+        });
+
+        rotateXInput.addEventListener('input', () => {
+            simState.rotationX = parseInt(rotateXInput.value);
+            rotateXValueSpan.textContent = `${simState.rotationX}°`;
+        });
+
+        rotateYInput.addEventListener('input', () => {
+            simState.rotationY = parseInt(rotateYInput.value);
+            rotateYValueSpan.textContent = `${simState.rotationY}°`;
+        });
+        
+        showLabelsCheckbox.addEventListener('change', () => {
+            simState.showLabels = showLabelsCheckbox.checked;
+        });
+
+        nucleotideButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                const baseType = button.dataset.base;
+                simState.selectedBaseType = baseType;
+                selectedBaseInfo.textContent = `Selected: ${baseType}`;
+                // Visually highlight selected button
+                nucleotideButtons.forEach(btn => btn.classList.remove('ring-4', 'ring-blue-300'));
+                button.classList.add('ring-4', 'ring-blue-300');
+            });
+        });
+
+        canvas.addEventListener('click', (event) => {
+            if (!simState.selectedBaseType) {
+                setError("Please select a nucleotide type from the palette first.");
+                return;
+            }
+
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = event.clientX - rect.left;
+            const mouseY = event.clientY - rect.top;
+
+            const rotationMatrix = getRotationMatrix(simState.rotationX, simState.rotationY);
+
+            let placed = false;
+            // Iterate through possible base pair locations
+            for (let i = 0; i < simState.segmentLength; i++) {
+                const zOffset = (i - simState.segmentLength / 2) * DNA_BP_HEIGHT;
+                const currentTwistAngle = i * DNA_TWIST_ANGLE_PER_BP;
+
+                // Test for strand 1 (left/front visually) - Base position for click target
+                const base1_3dX = DNA_RADIUS * math.cos(currentTwistAngle);
+                const base1_3dY = DNA_RADIUS * math.sin(currentTwistAngle);
+                const base1Projected = project3D(base1_3dX, base1_3dY, zOffset, rotationMatrix);
+
+                const width1 = BASE_WIDTH * base1Projected.scale;
+                const height1 = BASE_HEIGHT * base1Projected.scale;
+
+                if (mouseX > base1Projected.x - width1 / 2 && mouseX < base1Projected.x + width1 / 2 &&
+                    mouseY > base1Projected.y - height1 / 2 && mouseY < base1Projected.y + height1 / 2) {
+                    // Clicked on strand 1 slot
+                    if (simState.dnaSegment[i].base1) {
+                        setError(`Strand 1 at Base Pair ${i+1} already has an ${simState.dnaSegment[i].base1.type} base.`);
+                        placed = true;
+                        break;
+                    }
+                    if (simState.dnaSegment[i].base2 && !checkPairing(simState.selectedBaseType, simState.dnaSegment[i].base2.type)) {
+                        setError(`Incorrect pairing! ${simState.selectedBaseType} does not pair with ${simState.dnaSegment[i].base2.type}.`);
+                        placed = true;
+                        break;
+                    }
+                    simState.dnaSegment[i].base1 = { type: simState.selectedBaseType, id: `s1_bp${i}_${simState.selectedBaseType}` };
+                    placed = true;
+                    break;
+                }
+
+                // Test for strand 2 (right/back visually) - Base position for click target
+                const base2_3dX = DNA_RADIUS * math.cos(currentTwistAngle + math.pi);
+                const base2_3dY = DNA_RADIUS * math.sin(currentTwistAngle + math.pi);
+                const base2Projected = project3D(base2_3dX, base2_3dY, zOffset, rotationMatrix);
+
+                const width2 = BASE_WIDTH * base2Projected.scale;
+                const height2 = BASE_HEIGHT * base2Projected.scale;
+
+                if (mouseX > base2Projected.x - width2 / 2 && mouseX < base2Projected.x + width2 / 2 &&
+                    mouseY > base2Projected.y - height2 / 2 && mouseY < base2Projected.y + height2 / 2) {
+                    // Clicked on strand 2 slot
+                    if (simState.dnaSegment[i].base2) {
+                        setError(`Strand 2 at Base Pair ${i+1} already has an ${simState.dnaSegment[i].base2.type} base.`);
+                        placed = true;
+                        break;
+                    }
+                    if (simState.dnaSegment[i].base1 && !checkPairing(simState.dnaSegment[i].base1.type, simState.selectedBaseType)) {
+                        setError(`Incorrect pairing! ${simState.dnaSegment[i].base1.type} does not pair with ${simState.selectedBaseType}.`);
+                        placed = true;
+                        break;
+                    }
+                    simState.dnaSegment[i].base2 = { type: simState.selectedBaseType, id: `s2_bp${i}_${simState.selectedBaseType}` };
+                    placed = true;
+                    break;
+                }
+            }
+
+            if (placed) {
+                simState.error = null; // Clear any previous error if placement was successful
+                if (simState.errorTimer) clearTimeout(simState.errorTimer);
+                errorFeedbackDiv.classList.add('hidden');
+                updateCompositionDisplay();
+            } else {
+                if (!simState.error) { // Only set generic error if no specific pairing/slot error occurred
+                    setError("No valid placement target found for the selected nucleotide.");
+                }
+            }
+        });
+
+        // Hover for labels (simplified - not precise hit testing for every component, but for conceptual areas)
+        canvas.addEventListener('mousemove', (event) => {
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = event.clientX - rect.left;
+            const mouseY = event.clientY - rect.top;
+
+            let hoveredItem = null;
+            const rotationMatrix = getRotationMatrix(simState.rotationX, simState.rotationY);
+
+            for (let i = 0; i < simState.segmentLength; i++) {
+                const bp = simState.dnaSegment[i];
+                const zOffset = (i - simState.segmentLength / 2) * DNA_BP_HEIGHT;
+                const currentTwistAngle = i * DNA_TWIST_ANGLE_PER_BP;
+
+                // Strand 1 Base
+                if (bp.base1) {
+                    const base1_3dX = DNA_RADIUS * math.cos(currentTwistAngle);
+                    const base1_3dY = DNA_RADIUS * math.sin(currentTwistAngle);
+                    const proj = project3D(base1_3dX, base1_3dY, zOffset, rotationMatrix);
+                    const width = BASE_WIDTH * proj.scale;
+                    const height = BASE_HEIGHT * proj.scale;
+                    if (mouseX > proj.x - width / 2 && mouseX < proj.x + width / 2 &&
+                        mouseY > proj.y - height / 2 && mouseY < proj.y + height / 2) {
+                        hoveredItem = { type: 'base', strand: 1, index: i, label: `${bp.base1.type} Base (Strand 1)` };
+                        break;
+                    }
+                }
+
+                // Strand 2 Base
+                if (bp.base2) {
+                    const base2_3dX = DNA_RADIUS * math.cos(currentTwistAngle + math.pi);
+                    const base2_3dY = DNA_RADIUS * math.sin(currentTwistAngle + math.pi);
+                    const proj = project3D(base2_3dX, base2_3dY, zOffset, rotationMatrix);
+                    const width = BASE_WIDTH * proj.scale;
+                    const height = BASE_HEIGHT * proj.scale;
+                    if (mouseX > proj.x - width / 2 && mouseX < proj.x + width / 2 &&
+                        mouseY > proj.y - height / 2 && mouseY < proj.y + height / 2) {
+                        hoveredItem = { type: 'base', strand: 2, index: i, label: `${bp.base2.type} Base (Strand 2)` };
+                        break;
+                    }
+                }
+                
+                // Hydrogen Bonds
+                if (bp.base1 && bp.base2 && getHydrogenBondCount(bp.base1.type, bp.base2.type) > 0) {
+                    const base1_3dX = DNA_RADIUS * math.cos(currentTwistAngle);
+                    const base1_3dY = DNA_RADIUS * math.sin(currentTwistAngle);
+                    const base2_3dX = DNA_RADIUS * math.cos(currentTwistAngle + math.pi);
+                    const base2_3dY = DNA_RADIUS * math.sin(currentTwistAngle + math.pi);
+
+                    const proj1 = project3D(base1_3dX, base1_3dY, zOffset, rotationMatrix);
+                    const proj2 = project3D(base2_3dX, base2_3dY, zOffset, rotationMatrix);
+
+                    const bondCenterX = (proj1.x + proj2.x) / 2;
+                    const bondCenterY = (proj1.y + proj2.y) / 2;
+                    const bondClickRadius = Math.max(BASE_WIDTH * proj1.scale / 4, 10); // A generous hit area
+
+                    if (math.distance([mouseX, mouseY], [bondCenterX, bondCenterY]) < bondClickRadius) {
+                        hoveredItem = { type: 'hbond', index: i, label: `${getHydrogenBondCount(bp.base1.type, bp.base2.type)} Hydrogen Bonds` };
+                        break;
+                    }
+                }
+
+                // Simplified hover for backbone/sugar/phosphate (for illustrative purposes)
+                // We'll just check a wider area around the backbone path to avoid complex geometry calculations
+                const sugar1_3dX = (DNA_RADIUS + SUGAR_SIZE * 0.8) * math.cos(currentTwistAngle - DNA_TWIST_ANGLE_PER_BP/4);
+                const sugar1_3dY = (DNA_RADIUS + SUGAR_SIZE * 0.8) * math.sin(currentTwistAngle - DNA_TWIST_ANGLE_PER_BP/4);
+                const phosphate1_3dX = (DNA_RADIUS + PHOSPHATE_RADIUS * 1.5) * math.cos(currentTwistAngle + DNA_TWIST_ANGLE_PER_BP/4);
+                const phosphate1_3dY = (DNA_RADIUS + PHOSPHATE_RADIUS * 1.5) * math.sin(currentTwistAngle + DNA_TWIST_ANGLE_PER_BP/4);
+                
+                const sugar1Proj = project3D(sugar1_3dX, sugar1_3dY, zOffset, rotationMatrix);
+                const phosphate1Proj = project3D(phosphate1_3dX, phosphate1_3dY, zOffset + DNA_BP_HEIGHT / 2, rotationMatrix);
+
+                const sugar2_3dX = (DNA_RADIUS + SUGAR_SIZE * 0.8) * math.cos(currentTwistAngle + math.pi - DNA_TWIST_ANGLE_PER_BP/4);
+                const sugar2_3dY = (DNA_RADIUS + SUGAR_SIZE * 0.8) * math.sin(currentTwistAngle + math.pi - DNA_TWIST_ANGLE_PER_BP/4);
+                const phosphate2_3dX = (DNA_RADIUS + PHOSPHATE_RADIUS * 1.5) * math.cos(currentTwistAngle + math.pi + DNA_TWIST_ANGLE_PER_BP/4);
+                const phosphate2_3dY = (DNA_RADIUS + PHOSPHATE_RADIUS * 1.5) * math.sin(currentTwistAngle + math.pi + DNA_TWIST_ANGLE_PER_BP/4);
+                
+                const sugar2Proj = project3D(sugar2_3dX, sugar2_3dY, zOffset, rotationMatrix);
+                const phosphate2Proj = project3D(phosphate2_3dX, phosphate2_3dY, zOffset + DNA_BP_HEIGHT / 2, rotationMatrix);
+
+                const hitTestRadius = 15; // A wider area for backbone components
+
+                if (bp.base1) {
+                    if (math.distance([mouseX, mouseY], [sugar1Proj.x, sugar1Proj.y]) < hitTestRadius) {
+                        hoveredItem = { type: 'sugar', strand: 1, index: i, label: "Deoxyribose Sugar (Strand 1)" }; break;
+                    }
+                    if (math.distance([mouseX, mouseY], [phosphate1Proj.x, phosphate1Proj.y]) < hitTestRadius) {
+                        hoveredItem = { type: 'phosphate', strand: 1, index: i, label: "Phosphate Group (Strand 1)" }; break;
+                    }
+                    // For backbone segments
+                    if (prevP1_sugar && prevP1_phosphate) {
+                         const center1 = [(prevP1_sugar.x + phosphate1Proj.x)/2, (prevP1_sugar.y + phosphate1Proj.y)/2];
+                         const center2 = [(phosphate1Proj.x + sugar1Proj.x)/2, (phosphate1Proj.y + sugar1Proj.y)/2];
+                         if (math.distance([mouseX, mouseY], center1) < hitTestRadius || math.distance([mouseX, mouseY], center2) < hitTestRadius) {
+                            hoveredItem = { type: 'backbone', strand: 1, index: i, label: "Sugar-Phosphate Backbone (Strand 1)" }; break;
+                         }
+                    }
+                }
+                 if (bp.base2) {
+                    if (math.distance([mouseX, mouseY], [sugar2Proj.x, sugar2Proj.y]) < hitTestRadius) {
+                        hoveredItem = { type: 'sugar', strand: 2, index: i, label: "Deoxyribose Sugar (Strand 2)" }; break;
+                    }
+                    if (math.distance([mouseX, mouseY], [phosphate2Proj.x, phosphate2Proj.y]) < hitTestRadius) {
+                        hoveredItem = { type: 'phosphate', strand: 2, index: i, label: "Phosphate Group (Strand 2)" }; break;
+                    }
+                     // For backbone segments
+                    if (prevP2_sugar && prevP2_phosphate) {
+                         const center1 = [(prevP2_sugar.x + phosphate2Proj.x)/2, (prevP2_sugar.y + phosphate2Proj.y)/2];
+                         const center2 = [(phosphate2Proj.x + sugar2Proj.x)/2, (phosphate2Proj.y + sugar2Proj.y)/2];
+                         if (math.distance([mouseX, mouseY], center1) < hitTestRadius || math.distance([mouseX, mouseY], center2) < hitTestRadius) {
+                            hoveredItem = { type: 'backbone', strand: 2, index: i, label: "Sugar-Phosphate Backbone (Strand 2)" }; break;
+                         }
+                    }
+                }
+            }
+
+            if (hoveredItem) {
+                if (!simState.hoveredObject || simState.hoveredObject.label !== hoveredItem.label || simState.hoveredObject.index !== hoveredItem.index) {
+                    simState.hoveredObject = hoveredItem;
+                    canvas.style.cursor = 'pointer';
+                }
+            } else {
+                if (simState.hoveredObject) {
+                    simState.hoveredObject = null;
+                    canvas.style.cursor = 'default';
+                }
+            }
+        });
+
+        canvas.addEventListener('mouseleave', () => {
+            simState.hoveredObject = null;
+            canvas.style.cursor = 'default';
+        });
+
+        // Reset Button
+        resetBtn.addEventListener('click', () => {
+            simState.segmentLength = 10;
+            simState.zoom = 1.0;
+            simState.rotationX = 0;
+            simState.rotationY = 0;
+            simState.showLabels = true;
+            simState.selectedBaseType = null;
+            simState.error = null;
+            if (simState.errorTimer) clearTimeout(simState.errorTimer);
+
+            // Reset UI controls
+            segmentLengthInput.value = simState.segmentLength;
+            segmentLengthValueSpan.textContent = `${simState.segmentLength} Base Pairs`;
+            zoomFactorInput.value = simState.zoom;
+            zoomFactorValueSpan.textContent = `${(simState.zoom * 100).toFixed(0)}%`;
+            rotateXInput.value = simState.rotationX;
+            rotateXValueSpan.textContent = `${simState.rotationX}°`;
+            rotateYInput.value = simState.rotationY;
+            rotateYValueSpan.textContent = `${simState.rotationY}°`;
+            showLabelsCheckbox.checked = simState.showLabels;
+            selectedBaseInfo.textContent = `Selected: None`;
+            nucleotideButtons.forEach(btn => btn.classList.remove('ring-4', 'ring-blue-300'));
+            errorFeedbackDiv.classList.add('hidden');
+
+
+            initializeDNASegment(); // This also triggers draw() and updateCompositionDisplay()
+        });
+
+        // Initial setup
+        initializeDNASegment();
+        resizeCanvas(); // Set initial canvas size
+        draw(); // Start the animation loop
+    </script>
+</body>
+</html>

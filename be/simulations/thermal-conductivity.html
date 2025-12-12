@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thermal Conduction Simulation</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.7.0/dist/chart.min.js"></script>
+    <style>
+        /* Custom styles for range input thumb to make it visually distinct and clickable */
+        input[type='range']::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #2563EB;
+            /* Blue-600 */
+            cursor: pointer;
+            border: 2px solid #fff;
+            box-shadow: 0 0 2px rgba(0, 0, 0, 0.3);
+            margin-top: -7px;
+            /* Adjust to vertically align with track */
+        }
+
+        input[type='range']::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #2563EB;
+            /* Blue-600 */
+            cursor: pointer;
+            border: 2px solid #fff;
+            box-shadow: 0 0 2px rgba(0, 0, 0, 0.3);
+        }
+
+        input[type='range']:focus::-webkit-slider-thumb {
+            outline: 2px solid #3B82F6;
+            /* Blue-500 */
+            outline-offset: 2px;
+        }
+
+        input[type='range']:focus::-moz-range-thumb {
+            outline: 2px solid #3B82F6;
+            /* Blue-500 */
+            outline-offset: 2px;
+        }
+
+        /* Adjust scrollbar for a cleaner look */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #e2e8f0;
+            /* gray-200 */
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            /* gray-400 */
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+            /* gray-500 */
+        }
+    </style>
+</head>
+
+<body class="bg-gray-50">
+    <div class="flex flex-col lg:flex-row min-h-screen font-sans">
+        <!-- Main Simulation Area -->
+        <div class="lg:w-3/4 p-4 flex flex-col items-center justify-center bg-white shadow-lg rounded-lg m-4">
+            <h2 class="text-2xl font-bold mb-4 text-gray-800">Thermal Conduction Simulation</h2>
+            <canvas id="mainSimCanvas" class="border border-gray-300 bg-gray-50" width="800" height="400"></canvas>
+            <div class="mt-4 text-center">
+                <span class="text-lg font-semibold" id="probeTempDisplay">Temperature at probe: N/A</span>
+            </div>
+            <div class="flex flex-col lg:flex-row w-full mt-4 space-y-4 lg:space-y-0 lg:space-x-4">
+                <div class="lg:w-1/2 w-full h-80 bg-white rounded-lg shadow-md p-4 flex items-center justify-center">
+                    <canvas id="tempProfileChartCanvas"></canvas>
+                </div>
+                <div class="lg:w-1/2 w-full h-80 bg-white rounded-lg shadow-md p-4 flex items-center justify-center">
+                    <canvas id="heatRateChartCanvas"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Control Panel -->
+        <div class="lg:w-1/4 p-4 bg-gray-100 shadow-xl rounded-lg m-4 overflow-y-auto max-h-[calc(100vh-2rem)]">
+            <h2 class="text-xl font-bold mb-4 text-gray-700">Controls & Microscopic View</h2>
+
+            <!-- Play/Pause/Reset -->
+            <div class="mb-4 flex space-x-2">
+                <button id="playPauseBtn"
+                    class="flex-1 py-2 px-4 rounded-md bg-blue-600 text-white hover:bg-blue-700 transition duration-200">Pause</button>
+                <button id="resetBtn"
+                    class="flex-1 py-2 px-4 rounded-md bg-red-600 text-white hover:bg-red-700 transition duration-200">Reset</button>
+            </div>
+            <div class="mb-4">
+                <label for="speedFactor" class="block text-sm font-medium text-gray-700">Simulation Speed: <span
+                        id="speedFactorValue">1.0x</span></label>
+                <input type="range" id="speedFactor" min="0.1" max="5" value="1" step="0.1"
+                    class="w-full h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer">
+            </div>
+
+            <!-- Material Selection -->
+            <div class="mb-4 p-3 bg-white rounded-md shadow-sm">
+                <label for="materialSelector" class="block text-sm font-medium text-gray-700">Material:</label>
+                <select id="materialSelector"
+                    class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md">
+                    <option value="Copper">Copper</option>
+                    <option value="Wood">Wood</option>
+                    <option value="Glass">Glass</option>
+                    <option value="Air">Air</option>
+                    <option value="Steel">Steel</option>
+                    <option value="Diamond">Diamond</option>
+                    <option value="Custom">Custom</option>
+                </select>
+            </div>
+
+            <!-- Custom Thermal Conductivity -->
+            <div class="mb-4 p-3 bg-white rounded-md shadow-sm" id="customKContainer">
+                <label for="customKSlider" class="block text-sm font-medium text-gray-700">Custom Thermal
+                    Conductivity (k): <span id="customKValue">100.00 W/(m·K)</span></label>
+                <input type="range" id="customKSlider" min="0.01" max="2500" value="100" step="0.01"
+                    class="w-full h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer">
+            </div>
+
+            <!-- Geometric Properties -->
+            <div class="mb-4 p-3 bg-white rounded-md shadow-sm">
+                <label for="lengthSlider" class="block text-sm font-medium text-gray-700">Length (L): <span
+                        id="lengthValue">1.0 m</span></label>
+                <input type="range" id="lengthSlider" min="0.1" max="5.0" value="1.0" step="0.1"
+                    class="w-full h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer">
+            </div>
+            <div class="mb-4 p-3 bg-white rounded-md shadow-sm">
+                <label for="areaSlider" class="block text-sm font-medium text-gray-700">Cross-sectional Area (A): <span
+                        id="areaValue">0.010 m²</span></label>
+                <input type="range" id="areaSlider" min="0.001" max="0.1" value="0.01" step="0.001"
+                    class="w-full h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer">
+            </div>
+
+            <!-- Temperature Conditions -->
+            <div class="mb-4 p-3 bg-white rounded-md shadow-sm">
+                <label for="tempHotSlider" class="block text-sm font-medium text-gray-700">Hot End Temperature
+                    (T_hot): <span id="tempHotValue">100 °C</span></label>
+                <input type="range" id="tempHotSlider" min="-20" max="200" value="100" step="1"
+                    class="w-full h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer">
+            </div>
+            <div class="mb-4 p-3 bg-white rounded-md shadow-sm">
+                <label for="tempColdSlider" class="block text-sm font-medium text-gray-700">Cold End Temperature
+                    (T_cold): <span id="tempColdValue">0 °C</span></label>
+                <input type="range" id="tempColdSlider" min="-20" max="200" value="0" step="1"
+                    class="w-full h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer">
+            </div>
+            <div class="mb-4 p-3 bg-white rounded-md shadow-sm">
+                <label for="tempInitialSlider" class="block text-sm font-medium text-gray-700">Initial Material
+                    Temperature (T_initial): <span id="tempInitialValue">20 °C</span></label>
+                <input type="range" id="tempInitialSlider" min="-20" max="200" value="20" step="1"
+                    class="w-full h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer">
+            </div>
+
+            <!-- Microscopic View -->
+            <div class="mb-4 p-3 bg-white rounded-md shadow-sm">
+                <h3 class="text-md font-semibold mb-2 text-gray-700">Microscopic View</h3>
+                <canvas id="microSimCanvas" class="border border-gray-300 bg-gray-50" width="300" height="150"></canvas>
+                <p class="text-xs text-gray-500 mt-2">Vibrating particles (red=hot, blue=cold), plus free electrons for
+                    metals.</p>
+            </div>
+
+            <!-- Energy Bar Graph (simplified to cumulative) -->
+            <div class="mb-4 p-3 bg-white rounded-md shadow-sm">
+                <h3 class="text-md font-semibold mb-2 text-gray-700">Cumulative Energy Transfer</h3>
+                <canvas id="energyBarChartCanvas"></canvas>
+                <p class="text-xs text-gray-500 mt-2">Total energy transferred through the material over time.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global simulation state object
+        let simState = {
+            // Material Properties
+            material: "Copper",
+            custom_k: 100, // Default for custom
+            k: 400, // Thermal conductivity (W/mK)
+            rho: 8960, // Density (kg/m^3)
+            cp: 385, // Specific Heat Capacity (J/kgK)
+            alpha: 1.16e-4, // Thermal diffusivity (m^2/s)
+
+            // Geometric Properties
+            length: 1.0, // Length of the bar (m)
+            area: 0.01, // Cross-sectional area (m^2)
+
+            // Temperature Conditions
+            temp_hot: 100, // Hot end temperature (°C)
+            temp_cold: 0, // Cold end temperature (°C)
+            temp_initial: 20, // Initial uniform temperature (°C)
+
+            // Simulation Physics
+            num_segments: 100, // Number of discrete segments in the bar
+            dx: 0, // Segment length (calculated)
+            temperatures: [], // Array to store temperature of each segment
+            new_temperatures: [], // For explicit finite difference scheme
+            base_dt_sim: 0.1, // Base simulation time step (s)
+            dt_actual: 0.1, // Actual time step, scaled by speed_factor
+            time_elapsed: 0,
+
+            // Animation & Control
+            isRunning: true,
+            speed_factor: 1, // 0.1 for slow, 1 for normal, 5 for fast
+            animationFrameId: null,
+
+            // Visualization
+            probe_x_pos: 0.5, // Position of the temperature probe (0 to 1)
+            isDraggingProbe: false,
+            heat_flow_arrows_count: 5,
+
+            // Graph Data
+            temp_profile_labels: [], // x-axis labels for temperature profile
+            heat_rate_data: [],
+            heat_rate_time: [],
+            cumulative_energy_data: [],
+            cumulative_energy_labels: [],
+
+            // Canvas references and contexts
+            mainCanvas: null,
+            mainCtx: null,
+            microCanvas: null,
+            microCtx: null,
+            tempProfileChart: null,
+            heatRateChart: null,
+            energyBarChart: null,
+
+            // Microscopic view parameters
+            particle_count_per_row: 10,
+            particle_rows: 5,
+            particles: [],
+            free_electron_count: 8,
+            free_electrons: [],
+            is_metal: true, // Derived from material
+
+            // Colors
+            minTempColor: [0, 0, 255], // RGB for cold (blue)
+            maxTempColor: [255, 0, 0], // RGB for hot (red)
+            probeColor: '#2563EB', // Blue-600
+        };
+
+        // Pre-defined material properties
+        const materialProperties = {
+            "Copper": { k: 400, rho: 8960, cp: 385, isMetal: true },
+            "Wood": { k: 0.15, rho: 700, cp: 2500, isMetal: false },
+            "Glass": { k: 1.0, rho: 2500, cp: 840, isMetal: false },
+            "Air": { k: 0.025, rho: 1.2, cp: 1000, isMetal: false },
+            "Steel": { k: 50, rho: 7850, cp: 450, isMetal: true },
+            "Diamond": { k: 2000, rho: 3500, cp: 500, isMetal: false }, // Diamond is a non-metal but excellent conductor
+            "Custom": { k: 100, rho: 2000, cp: 1000, isMetal: false } // Default values, k will be overridden by custom slider
+        };
+
+        // --- Utility Functions ---
+        function clamp(value, min, max) {
+            return Math.max(min, Math.min(value, max));
+        }
+
+        // Linear interpolation for color between two RGB colors
+        function interpolateColor(color1, color2, factor) {
+            let result = color1.slice();
+            for (let i = 0; i < 3; i++) {
+                result[i] = Math.round(result[i] + factor * (color2[i] - color1[i]));
+            }
+            return `rgb(${result[0]},${result[1]},${result[2]})`;
+        }
+
+        // Get color based on temperature mapping to min/max visual temperatures
+        function getTemperatureColor(temp) {
+            const minTemp = Math.min(simState.temp_cold, simState.temp_hot);
+            const maxTemp = Math.max(simState.temp_cold, simState.temp_hot);
+
+            if (temp <= minTemp) return `rgb(${simState.minTempColor.join(',')})`;
+            if (temp >= maxTemp) return `rgb(${simState.maxTempColor.join(',')})`;
+
+            const range = maxTemp - minTemp;
+            let factor;
+            if (range === 0) { // Handle case where hot and cold temps are identical
+                factor = 0.5;
+            } else {
+                factor = (temp - minTemp) / range;
+            }
+            return interpolateColor(simState.minTempColor, simState.maxTempColor, factor);
+        }
+
+        // --- Initialization ---
+        function initSimulation() {
+            simState.mainCanvas = document.getElementById('mainSimCanvas');
+            simState.mainCtx = simState.mainCanvas.getContext('2d');
+            simState.microCanvas = document.getElementById('microSimCanvas');
+            simState.microCtx = simState.microCanvas.getContext('2d');
+
+            // Set up initial material properties
+            updateMaterialProperties();
+
+            // Initialize temperature array and segment length
+            simState.dx = simState.length / simState.num_segments;
+            simState.temperatures = Array(simState.num_segments).fill(simState.temp_initial);
+            simState.new_temperatures = Array(simState.num_segments).fill(simState.temp_initial);
+
+            // Initialize labels for temperature profile graph
+            simState.temp_profile_labels = Array.from({ length: simState.num_segments }, (_, i) =>
+                (i * simState.dx).toFixed(2)
+            );
+
+            // Initialize microscopic particles
+            initMicroscopicParticles();
+
+            // Initialize Chart.js graphs
+            initCharts();
+
+            // Setup probe interaction
+            setupProbeInteraction();
+
+            // Initial UI updates
+            updateUIValues(false); // Do not trigger reset on first update
+            updateCustomKVisibility();
+
+            // Start the animation loop
+            startStopSimulation();
+        }
+
+        function updateMaterialProperties() {
+            const selectedMaterial = materialProperties[simState.material];
+            if (!selectedMaterial) {
+                console.error("Material not found:", simState.material);
+                return;
+            }
+
+            simState.k = simState.material === "Custom" ? simState.custom_k : selectedMaterial.k;
+            simState.rho = selectedMaterial.rho;
+            simState.cp = selectedMaterial.cp;
+            simState.is_metal = selectedMaterial.isMetal;
+
+            // Calculate thermal diffusivity (alpha)
+            // Ensure no division by zero if density or specific heat are zero
+            if (simState.rho > 0 && simState.cp > 0) {
+                simState.alpha = simState.k / (simState.rho * simState.cp);
+            } else {
+                simState.alpha = 0; // Effectively no heat transfer
+            }
+        }
+
+        function initMicroscopicParticles() {
+            simState.particles = [];
+            const particleRadius = simState.microCanvas.width / (simState.particle_count_per_row * 3);
+            const x_spacing = simState.microCanvas.width / (simState.particle_count_per_row + 1);
+            const y_spacing = simState.microCanvas.height / (simState.particle_rows + 1);
+
+            for (let r = 0; r < simState.particle_rows; r++) {
+                for (let c = 0; c < simState.particle_count_per_row; c++) {
+                    simState.particles.push({
+                        baseX: (c + 1) * x_spacing,
+                        baseY: (r + 1) * y_spacing,
+                        radius: particleRadius,
+                        angle: Math.random() * Math.PI * 2,
+                        speed: Math.random() * 0.1 + 0.05 // Base speed for vibration
+                    });
+                }
+            }
+
+            simState.free_electrons = [];
+            for (let i = 0; i < simState.free_electron_count; i++) {
+                simState.free_electrons.push({
+                    x: Math.random() * simState.microCanvas.width,
+                    y: Math.random() * simState.microCanvas.height,
+                    dx: (Math.random() - 0.5) * 2,
+                    dy: (Math.random() - 0.5) * 2,
+                    radius: particleRadius / 2
+                });
+            }
+        }
+
+        function initCharts() {
+            const chartDefaultOptions = {
+                animation: false, // Disable Chart.js animations for real-time updates
+                parsing: false, // Prevents Chart.js from trying to parse complex objects
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { enabled: true }
+                }
+            };
+
+            // Temperature Profile Chart
+            const tempProfileCtx = document.getElementById('tempProfileChartCanvas').getContext('2d');
+            simState.tempProfileChart = new Chart(tempProfileCtx, {
+                type: 'line',
+                data: {
+                    labels: simState.temp_profile_labels,
+                    datasets: [{
+                        label: 'Temperature Profile',
+                        borderColor: simState.probeColor,
+                        borderWidth: 2,
+                        fill: false,
+                        tension: 0.2, // Smooths the line
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    ...chartDefaultOptions,
+                    scales: {
+                        x: { title: { display: true, text: 'Position (m)' } },
+                        y: { title: { display: true, text: 'Temperature (°C)' } }
+                    }
+                }
+            });
+
+            // Rate of Heat Transfer Chart
+            const heatRateCtx = document.getElementById('heatRateChartCanvas').getContext('2d');
+            simState.heatRateChart = new Chart(heatRateCtx, {
+                type: 'line',
+                data: {
+                    labels: simState.heat_rate_time,
+                    datasets: [{
+                        label: 'Rate of Heat Transfer',
+                        borderColor: '#DC2626', // Red-600
+                        borderWidth: 2,
+                        fill: false,
+                        tension: 0.2,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    ...chartDefaultOptions,
+                    scales: {
+                        x: { title: { display: true, text: 'Time (s)' } },
+                        y: { title: { display: true, text: 'Heat Rate (W)' } }
+                    }
+                }
+            });
+
+            // Cumulative Energy Transfer Bar Chart
+            const energyBarCtx = document.getElementById('energyBarChartCanvas').getContext('2d');
+            simState.energyBarChart = new Chart(energyBarCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['Cumulative Energy Transferred'],
+                    datasets: [{
+                        label: 'Energy (Joules)',
+                        backgroundColor: '#10B981', // Emerald-500
+                        data: [0]
+                    }]
+                },
+                options: {
+                    ...chartDefaultOptions,
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: 'Energy (Joules)' }
+                        },
+                        x: {
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+
+        // --- Simulation Loop ---
+        let lastTimestamp = 0;
+        function animate(timestamp) {
+            if (!simState.isRunning) {
+                // If paused, still request frame to resume when unpaused
+                simState.animationFrameId = requestAnimationFrame(animate);
+                return;
+            }
+
+            const deltaTimeMs = timestamp - lastTimestamp;
+            lastTimestamp = timestamp;
+
+            // Calculate number of physics steps to take to maintain a consistent simulation speed
+            // irrespective of animation frame rate.
+            // (deltaTimeMs / 1000) converts ms to seconds.
+            // (1 / simState.dt_actual) is the desired physics steps per actual second.
+            const physicsSteps = Math.floor((deltaTimeMs / 1000) * (1 / simState.dt_actual) * simState.speed_factor);
+
+            for (let i = 0; i < physicsSteps; i++) {
+                updatePhysics();
+            }
+
+            drawSimulation();
+            updateCharts();
+            updateProbeDisplay();
+
+            simState.animationFrameId = requestAnimationFrame(animate);
+        }
+
+        function startStopSimulation() {
+            const playPauseBtn = document.getElementById('playPauseBtn');
+            if (simState.isRunning) {
+                simState.isRunning = false;
+                playPauseBtn.textContent = 'Play';
+                playPauseBtn.classList.remove('bg-blue-600', 'hover:bg-blue-700');
+                playPauseBtn.classList.add('bg-green-600', 'hover:bg-green-700');
+            } else {
+                simState.isRunning = true;
+                playPauseBtn.textContent = 'Pause';
+                playPauseBtn.classList.remove('bg-green-600', 'hover:bg-green-700');
+                playPauseBtn.classList.add('bg-blue-600', 'hover:bg-blue-700');
+                if (!simState.animationFrameId) { // Only start if not already running
+                    lastTimestamp = performance.now(); // Reset timestamp to avoid large initial deltaTime
+                    simState.animationFrameId = requestAnimationFrame(animate);
+                }
+            }
+        }
+
+        function resetSimulation() {
+            // Stop current animation loop
+            if (simState.animationFrameId) {
+                cancelAnimationFrame(simState.animationFrameId);
+                simState.animationFrameId = null;
+            }
+
+            // Reset simulation state variables
+            simState.time_elapsed = 0;
+            simState.temperatures = Array(simState.num_segments).fill(simState.temp_initial);
+            simState.new_temperatures = Array(simState.num_segments).fill(simState.temp_initial);
+
+            // Clear graph data
+            simState.heat_rate_data = [];
+            simState.heat_rate_time = [];
+            simState.cumulative_energy_data = [0];
+            simState.cumulative_energy_labels = ['Cumulative Energy Transferred'];
+            simState.cumulative_energy_transferred = 0;
+
+            // Restart animation loop if it was running or simply redraw if paused
+            if (document.getElementById('playPauseBtn').textContent === 'Pause') {
+                simState.isRunning = true;
+                startStopSimulation(); // Resumes and restarts animation loop
+            } else {
+                // If paused, just redraw once to reflect the reset state
+                drawSimulation();
+                updateCharts();
+                updateProbeDisplay();
+            }
+        }
+
+        function updatePhysics() {
+            if (simState.alpha <= 0 || simState.length <= 0 || simState.area <= 0) return; // No heat transfer for insulators or invalid geometry
+
+            const dx = simState.dx;
+            const dt = simState.dt_actual; // Use actual scaled dt
+            const alpha = simState.alpha;
+
+            // Fourier number for stability: Fo = alpha * dt / dx^2
+            // For explicit finite difference, Fo should be <= 0.5. We use a slightly smaller value for robustness.
+            let Fourier_num = alpha * dt / (dx * dx);
+            const max_Fourier = 0.49; // Stability limit
+            
+            // Adjust dt if Fourier number is too high, or clamp Fourier_num directly
+            // For simplicity and to maintain speed factor, we'll clamp Fourier_num.
+            // This implicitly means a slightly smaller effective dt for very fast conductors,
+            // but prevents numerical instability.
+            const actual_Fourier_num = Math.min(Fourier_num, max_Fourier);
+
+
+            // Set boundary conditions for fixed hot and cold ends
+            simState.new_temperatures[0] = simState.temp_hot;
+            simState.new_temperatures[simState.num_segments - 1] = simState.temp_cold;
+
+            // Apply explicit finite difference method for internal nodes
+            for (let i = 1; i < simState.num_segments - 1; i++) {
+                simState.new_temperatures[i] = simState.temperatures[i] +
+                    actual_Fourier_num * (simState.temperatures[i + 1] - 2 * simState.temperatures[i] + simState.temperatures[i - 1]);
+            }
+
+            // Update main temperature array with new_temperatures
+            simState.temperatures = [...simState.new_temperatures];
+
+            simState.time_elapsed += dt;
+
+            // Calculate instantaneous heat transfer rate (Q_dot) at the hot end
+            // Q_dot = -k * A * dT/dx
+            // Approximating dT/dx at hot end: (T[1] - T[0]) / dx
+            // Or more correctly for heat *entering* the bar from hot end: k * A * (T_hot - T[1]) / dx
+            // We use (T_hot - T[1])/dx for the rate of heat entering the bar.
+            const current_Q_dot = simState.k * simState.area * (simState.temperatures[0] - simState.temperatures[1]) / dx;
+
+            // Update heat rate data for graph
+            simState.heat_rate_data.push(current_Q_dot);
+            simState.heat_rate_time.push(simState.time_elapsed.toFixed(1)); // Rounded for labels
+            if (simState.heat_rate_data.length > 200) { // Keep graph from getting too long for readability
+                simState.heat_rate_data.shift();
+                simState.heat_rate_time.shift();
+            }
+
+            // Update cumulative energy transferred
+            // This is the integral of Q_dot over time.
+            simState.cumulative_energy_transferred += current_Q_dot * simState.dt_actual;
+            simState.cumulative_energy_data = [simState.cumulative_energy_transferred];
+        }
+
+
+        // --- Drawing Functions ---
+        function drawSimulation() {
+            simState.mainCtx.clearRect(0, 0, simState.mainCanvas.width, simState.mainCanvas.height);
+            simState.microCtx.clearRect(0, 0, simState.microCanvas.width, simState.microCanvas.height);
+
+            drawMacroscopicBar();
+            drawHeatFlowArrows();
+            drawTemperatureProbe();
+            drawMicroscopicView();
+        }
+
+        function drawMacroscopicBar() {
+            const ctx = simState.mainCtx;
+            const canvasWidth = simState.mainCanvas.width;
+            const canvasHeight = simState.mainCanvas.height;
+
+            const barWidth = canvasWidth * 0.9;
+            const barHeight = canvasHeight * 0.2;
+            const barX = (canvasWidth - barWidth) / 2;
+            const barY = (canvasHeight - barHeight) / 2 - 50; // Position slightly higher on canvas
+
+            // Draw the bar segments with color gradient representing temperature distribution
+            for (let i = 0; i < simState.num_segments; i++) {
+                const temp = simState.temperatures[i];
+                const segmentColor = getTemperatureColor(temp);
+
+                ctx.fillStyle = segmentColor;
+                const segmentX = barX + (i / simState.num_segments) * barWidth;
+                const segmentWidth = barWidth / simState.num_segments;
+                ctx.fillRect(segmentX, barY, segmentWidth + 1, barHeight); // +1 to prevent tiny gaps due to float arithmetic
+            }
+
+            // Draw border around the bar
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(barX, barY, barWidth, barHeight);
+
+            // Labels for hot/cold ends
+            ctx.fillStyle = '#333';
+            ctx.font = '14px sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText(`${simState.temp_hot}°C`, barX - 40, barY + barHeight / 2 + 5);
+            ctx.textAlign = 'right';
+            ctx.fillText(`${simState.temp_cold}°C`, barX + barWidth + 40, barY + barHeight / 2 + 5);
+        }
+
+        function drawHeatFlowArrows() {
+            const ctx = simState.mainCtx;
+            const canvasWidth = simState.mainCanvas.width;
+
+            const barWidth = canvasWidth * 0.9;
+            const barHeight = simState.mainCanvas.height * 0.2;
+            const barX = (canvasWidth - barWidth) / 2;
+            const barY = (simState.mainCanvas.height - barHeight) / 2 - 50;
+
+            const hotTemp = simState.temp_hot;
+            const coldTemp = simState.temp_cold;
+            const tempDiff = hotTemp - coldTemp;
+
+            if (Math.abs(tempDiff) < 1) return; // Don't draw arrows if no significant temperature difference
+
+            const flowDirection = tempDiff > 0 ? 1 : -1; // 1 for hot-to-cold (left-to-right if hot is left), -1 for opposite
+
+            const arrowLength = 20;
+            const arrowHead = 7;
+            const numArrows = simState.heat_flow_arrows_count;
+
+            for (let i = 1; i <= numArrows; i++) {
+                const posFactor = i / (numArrows + 1); // Position arrows evenly along the bar
+                const x = barX + posFactor * barWidth;
+                const y = barY + barHeight / 2;
+
+                const tempIndex = Math.floor(posFactor * simState.num_segments);
+                
+                // Estimate local temperature gradient for arrow magnitude
+                let localTempGradient = 0;
+                if (tempIndex > 0 && tempIndex < simState.num_segments - 1) {
+                    localTempGradient = Math.abs((simState.temperatures[tempIndex - 1] - simState.temperatures[tempIndex + 1]) / (2 * simState.dx));
+                } else if (tempIndex === 0 && simState.num_segments > 1) {
+                    localTempGradient = Math.abs((simState.temperatures[0] - simState.temperatures[1]) / simState.dx);
+                } else if (tempIndex === simState.num_segments - 1 && simState.num_segments > 1) {
+                    localTempGradient = Math.abs((simState.temperatures[simState.num_segments - 2] - simState.temperatures[simState.num_segments - 1]) / simState.dx);
+                }
+                
+                // Scale arrow intensity/size by local gradient and overall k
+                // Normalise the gradient to a reasonable max for visual scaling
+                const maxExpectedGradient = Math.abs(simState.temp_hot - simState.temp_cold) / simState.length;
+                let gradientMagnitude = maxExpectedGradient > 0 ? localTempGradient / maxExpectedGradient : 0;
+                gradientMagnitude = clamp(gradientMagnitude, 0, 1); // Clamp to avoid overshooting
+
+                // Arrow visual intensity: thicker and more opaque for stronger flow
+                ctx.strokeStyle = `rgba(0, 0, 0, ${0.2 + gradientMagnitude * 0.6})`;
+                ctx.fillStyle = `rgba(0, 0, 0, ${0.2 + gradientMagnitude * 0.6})`;
+                ctx.lineWidth = 1 + gradientMagnitude * 2;
+
+                ctx.beginPath();
+                let startX = x - flowDirection * arrowLength / 2;
+                let endX = x + flowDirection * arrowLength / 2;
+
+                ctx.moveTo(startX, y);
+                ctx.lineTo(endX, y);
+                ctx.lineTo(endX - flowDirection * arrowHead, y - arrowHead / 2);
+                ctx.moveTo(endX, y);
+                ctx.lineTo(endX - flowDirection * arrowHead, y + arrowHead / 2);
+                ctx.stroke();
+            }
+        }
+
+
+        function drawTemperatureProbe() {
+            const ctx = simState.mainCtx;
+            const canvasWidth = simState.mainCanvas.width;
+            const canvasHeight = simState.mainCanvas.height;
+
+            const barWidth = canvasWidth * 0.9;
+            const barHeight = canvasHeight * 0.2;
+            const barX = (canvasWidth - barWidth) / 2;
+            const barY = (canvasHeight - barHeight) / 2 - 50;
+
+            const probeRadius = 10;
+            const probeX = barX + simState.probe_x_pos * barWidth;
+            const probeY = barY + barHeight + probeRadius * 2; // Position below the bar
+
+            // Draw probe circle
+            ctx.beginPath();
+            ctx.arc(probeX, probeY, probeRadius, 0, Math.PI * 2);
+            ctx.fillStyle = simState.probeColor;
+            ctx.fill();
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            // Draw line connecting probe to the bar
+            ctx.beginPath();
+            ctx.moveTo(probeX, probeY - probeRadius);
+            ctx.lineTo(probeX, barY + barHeight);
+            ctx.stroke();
+        }
+
+        function drawMicroscopicView() {
+            const ctx = simState.microCtx;
+            const canvasWidth = simState.microCanvas.width;
+            const canvasHeight = simState.microCanvas.height;
+
+            // Clear microscopic canvas
+            ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+
+            // Map microscopic view to a central section of the macroscopic bar
+            const viewStartRatio = 0.45;
+            const viewEndRatio = 0.55;
+            const startIndex = Math.floor(viewStartRatio * simState.num_segments);
+            const endIndex = Math.floor(viewEndRatio * simState.num_segments);
+
+            // Get average temperature for this microscopic section
+            let totalTemp = 0;
+            if (endIndex > startIndex) {
+                for (let i = startIndex; i < endIndex; i++) {
+                    totalTemp += simState.temperatures[i];
+                }
+                totalTemp /= (endIndex - startIndex);
+            } else {
+                totalTemp = simState.temp_initial; // Default if segment is too small
+            }
+            const avgTemp = totalTemp;
+
+            // Determine vibration amplitude and color based on average temperature
+            const minOverallTemp = Math.min(simState.temp_cold, simState.temp_hot, simState.temp_initial);
+            const maxOverallTemp = Math.max(simState.temp_cold, simState.temp_hot, simState.temp_initial);
+            const tempRange = maxOverallTemp - minOverallTemp;
+
+            const vibrationScale = tempRange > 0 ? ((avgTemp - minOverallTemp) / tempRange) : 0.5;
+            const maxVibration = 5; // Max pixel offset for particle vibration
+            const currentVibration = vibrationScale * maxVibration;
+
+
+            // Draw lattice particles
+            for (const particle of simState.particles) {
+                const vibrationX = Math.sin(particle.angle + simState.time_elapsed * particle.speed) * currentVibration;
+                const vibrationY = Math.cos(particle.angle + simState.time_elapsed * particle.speed) * currentVibration;
+
+                ctx.beginPath();
+                ctx.arc(particle.baseX + vibrationX, particle.baseY + vibrationY, particle.radius, 0, Math.PI * 2);
+                ctx.fillStyle = getTemperatureColor(avgTemp); // Color based on local average temp
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+                ctx.stroke();
+            }
+
+            // Draw free electrons for metals
+            if (simState.is_metal) {
+                for (const electron of simState.free_electrons) {
+                    const electronSpeedFactor = 0.5 + vibrationScale * 1.5; // Faster when hotter
+                    electron.x += electron.dx * electronSpeedFactor;
+                    electron.y += electron.dy * electronSpeedFactor;
+
+                    // Bounce off walls
+                    if (electron.x < 0 || electron.x > canvasWidth) electron.dx *= -1;
+                    if (electron.y < 0 || electron.y > canvasHeight) electron.dy *= -1;
+
+                    // Small random changes to direction for chaotic movement
+                    electron.dx += (Math.random() - 0.5) * 0.2 * electronSpeedFactor;
+                    electron.dy += (Math.random() - 0.5) * 0.2 * electronSpeedFactor;
+
+                    // Clamp speed
+                    const maxElectronSpeed = 3 * electronSpeedFactor;
+                    const currentSpeed = Math.sqrt(electron.dx * electron.dx + electron.dy * electron.dy);
+                    if (currentSpeed > maxElectronSpeed) {
+                        electron.dx = (electron.dx / currentSpeed) * maxElectronSpeed;
+                        electron.dy = (electron.dy / currentSpeed) * maxElectronSpeed;
+                    }
+
+                    ctx.beginPath();
+                    ctx.arc(electron.x, electron.y, electron.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = interpolateColor([0, 200, 255], [255, 255, 0], vibrationScale); // Light blue to yellow based on energy
+                    ctx.fill();
+                }
+            }
+        }
+
+        function updateCharts() {
+            // Temperature Profile Chart
+            simState.tempProfileChart.data.labels = simState.temp_profile_labels;
+            simState.tempProfileChart.data.datasets[0].data = simState.temperatures;
+            const minTemp = Math.min(simState.temp_cold, simState.temp_hot, ...simState.temperatures);
+            const maxTemp = Math.max(simState.temp_cold, simState.temp_hot, ...simState.temperatures);
+            simState.tempProfileChart.options.scales.y.min = minTemp - (maxTemp - minTemp) * 0.1 - 1; // Add padding
+            simState.tempProfileChart.options.scales.y.max = maxTemp + (maxTemp - minTemp) * 0.1 + 1;
+            simState.tempProfileChart.update();
+
+            // Heat Rate Chart
+            simState.heatRateChart.data.labels = simState.heat_rate_time;
+            simState.heatRateChart.data.datasets[0].data = simState.heat_rate_data;
+            simState.heatRateChart.update();
+
+            // Energy Bar Chart
+            simState.energyBarChart.data.labels = simState.cumulative_energy_labels;
+            simState.energyBarChart.data.datasets[0].data = simState.cumulative_energy_data;
+            simState.energyBarChart.update();
+        }
+
+        // --- UI Interactions ---
+        function updateUIValues(shouldReset = true) {
+            document.getElementById('speedFactorValue').textContent = `${simState.speed_factor.toFixed(1)}x`;
+            document.getElementById('customKValue').textContent = `${simState.custom_k.toFixed(2)} W/(m·K)`;
+            document.getElementById('lengthValue').textContent = `${simState.length.toFixed(1)} m`;
+            document.getElementById('areaValue').textContent = `${simState.area.toFixed(3)} m²`;
+            document.getElementById('tempHotValue').textContent = `${simState.temp_hot} °C`;
+            document.getElementById('tempColdValue').textContent = `${simState.temp_cold} °C`;
+            document.getElementById('tempInitialValue').textContent = `${simState.temp_initial} °C`;
+
+            // Update alpha related values after all material properties are set
+            updateMaterialProperties();
+
+            // Update dt_actual based on speed_factor
+            simState.dt_actual = simState.base_dt_sim / simState.speed_factor;
+
+            // Re-calculate dx and re-initialize temp profile labels if length changed
+            simState.dx = simState.length / simState.num_segments;
+            simState.temp_profile_labels = Array.from({ length: simState.num_segments }, (_, i) =>
+                (i * simState.dx).toFixed(2)
+            );
+
+            // Trigger a reset if core parameters change, unless explicitly told not to (e.g., initial load)
+            if (shouldReset) {
+                resetSimulation();
+            }
+        }
+
+        function updateCustomKVisibility() {
+            const customKContainer = document.getElementById('customKContainer');
+            if (simState.material === "Custom") {
+                customKContainer.style.display = 'block';
+            } else {
+                customKContainer.style.display = 'none';
+            }
+        }
+
+        function setupEventListeners() {
+            document.getElementById('playPauseBtn').addEventListener('click', startStopSimulation);
+            document.getElementById('resetBtn').addEventListener('click', resetSimulation);
+
+            document.getElementById('speedFactor').addEventListener('input', (e) => {
+                simState.speed_factor = parseFloat(e.target.value);
+                simState.dt_actual = simState.base_dt_sim / simState.speed_factor;
+                updateUIValues(false); // No reset, just update display and dt_actual
+            });
+
+            document.getElementById('materialSelector').addEventListener('change', (e) => {
+                simState.material = e.target.value;
+                updateMaterialProperties();
+                updateCustomKVisibility();
+                resetSimulation();
+            });
+
+            document.getElementById('customKSlider').addEventListener('input', (e) => {
+                simState.custom_k = parseFloat(e.target.value);
+                if (simState.material === "Custom") { // Only update k if custom is selected
+                    updateMaterialProperties();
+                }
+                updateUIValues(); // Updates customKValue text and triggers reset
+            });
+
+            document.getElementById('lengthSlider').addEventListener('input', (e) => {
+                simState.length = parseFloat(e.target.value);
+                updateUIValues(); // Re-calculates dx, labels and triggers reset
+            });
+
+            document.getElementById('areaSlider').addEventListener('input', (e) => {
+                simState.area = parseFloat(e.target.value);
+                updateMaterialProperties(); // k and area are used in Q_dot calculation
+                updateUIValues(); // Updates areaValue text and triggers reset
+            });
+
+            document.getElementById('tempHotSlider').addEventListener('input', (e) => {
+                simState.temp_hot = parseInt(e.target.value);
+                updateUIValues(); // Updates tempHotValue text and triggers reset
+            });
+
+            document.getElementById('tempColdSlider').addEventListener('input', (e) => {
+                simState.temp_cold = parseInt(e.target.value);
+                updateUIValues(); // Updates tempColdValue text and triggers reset
+            });
+
+            document.getElementById('tempInitialSlider').addEventListener('input', (e) => {
+                simState.temp_initial = parseInt(e.target.value);
+                updateUIValues(); // Updates tempInitialValue text and triggers reset
+            });
+        }
+
+        function setupProbeInteraction() {
+            const canvas = simState.mainCanvas;
+            const barWidth = canvas.width * 0.9;
+            const barX = (canvas.width - barWidth) / 2;
+            const barHeight = canvas.height * 0.2;
+            const barY = (canvas.height - barHeight) / 2 - 50;
+
+            const probeRadius = 10;
+            const probeY_offset = barHeight + probeRadius * 2; // Fixed y-position relative to bar top
+
+            function getMousePos(canvasRect, clientX) {
+                return clientX - canvasRect.left;
+            }
+
+            canvas.addEventListener('mousedown', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const mouseX = getMousePos(rect, e.clientX);
+                const mouseY = e.clientY - rect.top;
+
+                const probeX_canvas = barX + simState.probe_x_pos * barWidth;
+                const probeY_canvas = barY + probeY_offset;
+
+                const distance = Math.sqrt(
+                    (mouseX - probeX_canvas) * (mouseX - probeX_canvas) +
+                    (mouseY - probeY_canvas) * (mouseY - probeY_canvas)
+                );
+
+                if (distance < probeRadius + 5) { // Add some buffer for easier clicking
+                    simState.isDraggingProbe = true;
+                    canvas.style.cursor = 'grabbing';
+                }
+            });
+
+            canvas.addEventListener('mousemove', (e) => {
+                if (simState.isDraggingProbe) {
+                    const rect = canvas.getBoundingClientRect();
+                    const mouseX = getMousePos(rect, e.clientX);
+
+                    let newX_ratio = (mouseX - barX) / barWidth;
+                    simState.probe_x_pos = clamp(newX_ratio, 0, 1);
+                    drawSimulation(); // Redraw immediately during drag for visual feedback
+                    updateProbeDisplay();
+                }
+            });
+
+            canvas.addEventListener('mouseup', () => {
+                simState.isDraggingProbe = false;
+                canvas.style.cursor = 'grab';
+            });
+
+            canvas.addEventListener('mouseleave', () => {
+                simState.isDraggingProbe = false; // Stop dragging if mouse leaves canvas
+                canvas.style.cursor = 'grab';
+            });
+
+            // Set initial cursor style
+            canvas.style.cursor = 'grab';
+        }
+
+        function updateProbeDisplay() {
+            const probeIndex = Math.floor(simState.probe_x_pos * simState.num_segments);
+            const actualProbeIndex = clamp(probeIndex, 0, simState.num_segments - 1);
+            const probeTemp = simState.temperatures[actualProbeIndex];
+            document.getElementById('probeTempDisplay').textContent = `Temperature at probe: ${probeTemp.toFixed(2)} °C`;
+        }
+
+
+        // --- Entry Point ---
+        document.addEventListener('DOMContentLoaded', () => {
+            initSimulation();
+            setupEventListeners();
+        });
+    </script>
+</body>
+
+</html>

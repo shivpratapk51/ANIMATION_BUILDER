@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cellular Biology Simulation: Prokaryotic vs. Eukaryotic</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <!-- Math.js and Chart.js CDNs (not directly used in this specific simulation but included as per general instructions) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.3.1/math.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.7.0/dist/chart.min.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .canvas-container {
+            position: relative;
+            overflow: hidden; /* Ensures content outside bounds is hidden */
+        }
+        canvas {
+            background-color: #f8fafc; /* light-50 */
+            border-radius: 0.5rem;
+            display: block; /* Remove extra space below canvas */
+            cursor: grab;
+        }
+        canvas:active {
+            cursor: grabbing;
+        }
+        .info-panel-content {
+            max-height: 250px;
+            overflow-y: auto;
+        }
+        .component-popup {
+            position: absolute;
+            background-color: white;
+            border: 1px solid #cbd5e1;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            border-radius: 0.375rem;
+            padding: 1rem;
+            z-index: 100;
+            max-width: 300px;
+            pointer-events: none; /* Allow clicks to pass through */
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 flex flex-col min-h-screen">
+
+    <!-- Header -->
+    <header class="bg-blue-600 text-white p-4 shadow-md">
+        <h1 class="text-3xl font-bold text-center">Cellular Biology Simulator</h1>
+        <p class="text-center text-blue-100 mt-1">Explore Prokaryotic vs. Eukaryotic Cell Structures and Functions</p>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-grow flex flex-col lg:flex-row p-4 gap-4">
+
+        <!-- Control Panel -->
+        <aside class="lg:w-1/4 bg-white p-4 rounded-lg shadow-md flex-shrink-0">
+            <h2 class="text-xl font-semibold mb-4 text-blue-700">Simulation Controls</h2>
+
+            <!-- Cell Type Selector -->
+            <div class="mb-6 pb-4 border-b border-gray-200">
+                <label class="block text-lg font-medium text-gray-700 mb-2">Cell Type</label>
+                <div class="flex flex-wrap gap-2">
+                    <label class="inline-flex items-center">
+                        <input type="radio" name="cellType" value="prokaryotic" class="form-radio text-blue-600" checked onchange="handleCellTypeChange(this.value)">
+                        <span class="ml-2 text-gray-700">Prokaryotic</span>
+                    </label>
+                    <label class="inline-flex items-center">
+                        <input type="radio" name="cellType" value="animal" class="form-radio text-blue-600" onchange="handleCellTypeChange(this.value)">
+                        <span class="ml-2 text-gray-700">Animal Cell</span>
+                    </label>
+                    <label class="inline-flex items-center">
+                        <input type="radio" name="cellType" value="plant" class="form-radio text-blue-600" onchange="handleCellTypeChange(this.value)">
+                        <span class="ml-2 text-gray-700">Plant Cell</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- View Selector -->
+            <div class="mb-6 pb-4 border-b border-gray-200">
+                <label class="block text-lg font-medium text-gray-700 mb-2">Simulation View</label>
+                <div class="flex flex-wrap gap-2">
+                    <label class="inline-flex items-center">
+                        <input type="radio" name="simView" value="main" class="form-radio text-blue-600" checked onchange="handleViewChange(this.value)">
+                        <span class="ml-2 text-gray-700">Single Cell View</span>
+                    </label>
+                    <label class="inline-flex items-center">
+                        <input type="radio" name="simView" value="sideBySide" class="form-radio text-blue-600" onchange="handleViewChange(this.value)">
+                        <span class="ml-2 text-gray-700">Side-by-Side Comparison</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Prokaryotic Specific Modulators -->
+            <div id="prokaryoticControls" class="mb-6 pb-4 border-b border-gray-200">
+                <h3 class="text-lg font-medium text-blue-600 mb-3">Prokaryotic Cell Modulators</h3>
+                <div class="mb-3">
+                    <label class="block text-md font-medium text-gray-700 mb-1">Gram Stain</label>
+                    <div class="flex gap-2">
+                        <label class="inline-flex items-center">
+                            <input type="radio" name="gramStain" value="gramPositive" class="form-radio text-blue-600" checked onchange="simState.prokaryote.gramStain = this.value; draw()">
+                            <span class="ml-2 text-gray-700">Gram-Positive</span>
+                        </label>
+                        <label class="inline-flex items-center">
+                            <input type="radio" name="gramStain" value="gramNegative" class="form-radio text-blue-600" onchange="simState.prokaryote.gramStain = this.value; draw()">
+                            <span class="ml-2 text-gray-700">Gram-Negative</span>
+                        </label>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="block text-md font-medium text-gray-700 mb-1">Accessory Structures</label>
+                    <div class="space-y-1">
+                        <label class="inline-flex items-center">
+                            <input type="checkbox" class="form-checkbox text-blue-600" onchange="simState.prokaryote.hasCapsule = this.checked; draw()">
+                            <span class="ml-2 text-gray-700">Capsule</span>
+                        </label>
+                        <label class="inline-flex items-center">
+                            <input type="checkbox" class="form-checkbox text-blue-600" onchange="simState.prokaryote.hasPili = this.checked; draw()">
+                            <span class="ml-2 text-gray-700">Pili</span>
+                        </label>
+                        <label class="inline-flex items-center">
+                            <input type="checkbox" class="form-checkbox text-blue-600" onchange="simState.prokaryote.hasFlagella = this.checked; draw()">
+                            <span class="ml-2 text-gray-700">Flagella</span>
+                        </label>
+                        <label class="inline-flex items-center">
+                            <input type="checkbox" class="form-checkbox text-blue-600" onchange="simState.prokaryote.hasPlasmid = this.checked; draw()">
+                            <span class="ml-2 text-gray-700">Plasmid</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Eukaryotic Specific Modulators -->
+            <div id="eukaryoticControls" class="mb-6 pb-4 border-b border-gray-200 hidden">
+                <h3 class="text-lg font-medium text-blue-600 mb-3">Eukaryotic Cell Modulators</h3>
+                <div class="mb-3">
+                    <label for="organelleFocus" class="block text-md font-medium text-gray-700 mb-1">Highlight Organelle</label>
+                    <select id="organelleFocus" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md" onchange="simState.eukaryote.selectedOrganelle = this.value; draw()">
+                        <option value="none">None</option>
+                        <option value="nucleus">Nucleus</option>
+                        <option value="mitochondrion">Mitochondrion</option>
+                        <option value="er">Endoplasmic Reticulum</option>
+                        <option value="golgi">Golgi Apparatus</option>
+                        <option value="lysosome">Lysosome</option>
+                        <option value="vacuole">Vacuole (Plant)</option>
+                        <option value="chloroplast">Chloroplast (Plant)</option>
+                        <option value="cellWall">Cell Wall (Plant)</option>
+                        <option value="cellMembrane">Cell Membrane</option>
+                        <option value="cytoplasm">Cytoplasm</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="block text-md font-medium text-gray-700 mb-1">Cell Cycle Phase</label>
+                    <div class="flex gap-2">
+                        <label class="inline-flex items-center">
+                            <input type="radio" name="cellCyclePhase" value="interphase" class="form-radio text-blue-600" checked onchange="simState.eukaryote.cellCyclePhase = this.value; draw()">
+                            <span class="ml-2 text-gray-700">Interphase</span>
+                        </label>
+                        <label class="inline-flex items-center">
+                            <input type="radio" name="cellCyclePhase" value="mitosis" class="form-radio text-blue-600" onchange="simState.eukaryote.cellCyclePhase = this.value; draw()">
+                            <span class="ml-2 text-gray-700">Mitosis (Condensed Chromosomes)</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Environmental Influences (Demonstration Mode) -->
+            <div class="mb-6 pb-4 border-b border-gray-200">
+                <h3 class="text-lg font-medium text-blue-600 mb-3">Environmental Influences</h3>
+                <div class="space-y-2 mb-3">
+                    <button class="w-full bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded-md shadow" onclick="applyAntibiotic('penicillin')">Apply Penicillin</button>
+                    <button class="w-full bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded-md shadow" onclick="applyAntibiotic('tetracycline')">Apply Tetracycline</button>
+                    <button class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-4 rounded-md shadow" onclick="applyNutrients()">Add Nutrients (Growth)</button>
+                </div>
+                <div class="text-sm text-gray-600 italic">
+                    <p id="antibioticEffectDisplay" class="mb-1"></p>
+                    <p id="nutrientEffectDisplay"></p>
+                </div>
+            </div>
+
+            <!-- Functional Animations -->
+            <div class="mb-6 pb-4 border-b border-gray-200">
+                <h3 class="text-lg font-medium text-blue-600 mb-3">Functional Animations</h3>
+                <div class="space-y-2">
+                    <button class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-md shadow" onclick="toggleAnimation('fission')">Toggle Binary Fission (Prokaryote)</button>
+                    <button class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-md shadow" onclick="toggleAnimation('proteinSynthesis')">Toggle Protein Synthesis</button>
+                    <button class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-md shadow" onclick="toggleAnimation('atpProduction')">Toggle ATP Production</button>
+                    <button class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-md shadow" onclick="toggleAnimation('flagellaMovement')">Toggle Flagellar Movement (Prokaryote)</button>
+                </div>
+            </div>
+
+            <!-- Reset Button -->
+            <button class="w-full bg-gray-600 hover:bg-gray-700 text-white font-bold py-3 px-4 rounded-md shadow mt-4" onclick="resetSimulation()">Reset All</button>
+        </aside>
+
+        <!-- Simulation Stage(s) and Info Panel -->
+        <section class="flex-grow flex flex-col gap-4">
+            <div id="mainSimulationView" class="flex-grow canvas-container bg-white rounded-lg shadow-md p-2">
+                <canvas id="mainCanvas" class="w-full h-full"></canvas>
+                <div id="componentPopup" class="component-popup hidden">
+                    <h4 class="font-bold text-blue-700 text-lg mb-1" id="popupTitle"></h4>
+                    <p class="text-sm mb-1" id="popupDescription"></p>
+                    <p class="text-xs text-gray-600" id="popupComposition"></p>
+                    <button class="absolute top-1 right-2 text-gray-500 hover:text-gray-700" onclick="document.getElementById('componentPopup').classList.add('hidden')">&times;</button>
+                </div>
+            </div>
+
+            <div id="sideBySideView" class="hidden flex-grow grid grid-cols-2 gap-4">
+                <div class="canvas-container bg-white rounded-lg shadow-md p-2">
+                    <h3 class="text

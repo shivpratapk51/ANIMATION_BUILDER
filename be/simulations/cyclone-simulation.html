@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tropical Cyclone Simulator</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Math.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.1/math.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            overflow: hidden; /* Prevent body scroll */
+        }
+        canvas {
+            background-color: #e0f2fe; /* Light blue ocean */
+            border-radius: 0.5rem;
+        }
+        /* Custom slider styles for better visual */
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: #2563eb;
+            cursor: pointer;
+            border-radius: 50%;
+            border: 2px solid #fff;
+            box-shadow: 0 0 2px rgba(0,0,0,0.3);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            background: #2563eb;
+            cursor: pointer;
+            border-radius: 50%;
+            border: 2px solid #fff;
+            box-shadow: 0 0 2px rgba(0,0,0,0.3);
+        }
+        /* Hide scrollbars for the main content area if needed */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;  /* IE and Edge */
+            scrollbar-width: none;  /* Firefox */
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col p-4">
+
+    <h1 class="text-3xl font-bold text-center text-gray-800 mb-6">Tropical Cyclone Simulator</h1>
+
+    <div class="flex flex-1 gap-6 max-h-[calc(100vh-100px)]">
+        <!-- Main Simulation Stage -->
+        <div class="flex-1 bg-white rounded-lg shadow-xl p-4 flex flex-col items-center justify-center relative overflow-hidden">
+            <canvas id="simulationCanvas" class="w-full h-full"></canvas>
+
+            <!-- Cross-section View Overlay -->
+            <div id="crossSectionOverlay" class="absolute inset-0 bg-black bg-opacity-70 flex items-center justify-center p-4 hidden">
+                <div class="bg-white rounded-lg p-6 shadow-2xl w-full max-w-3xl h-full max-h-96 relative">
+                    <h3 class="text-xl font-semibold text-gray-800 mb-4">Cyclone Cross-Section View</h3>
+                    <canvas id="crossSectionCanvas" class="w-full h-full"></canvas>
+                    <button id="closeCrossSection" class="absolute top-2 right-2 p-2 rounded-full bg-red-500 text-white hover:bg-red-600">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Info Pop-up -->
+            <div id="infoPopup" class="absolute bg-blue-700 text-white text-sm px-3 py-2 rounded-md shadow-lg hidden pointer-events-none transition-opacity duration-300 opacity-0" style="left: 0; top: 0;">
+                <p id="infoPopupText"></p>
+            </div>
+
+            <!-- Storm Track Map (simple drawing on main canvas or separate small one?) -->
+            <div class="absolute bottom-4 right-4 bg-white p-2 rounded-lg shadow-md w-48 h-32 border border-gray-200">
+                <h4 class="text-sm font-semibold mb-1 text-gray-700">Storm Track</h4>
+                <canvas id="trackMapCanvas" class="w-full h-full bg-gray-50 rounded"></canvas>
+            </div>
+
+            <!-- Energy Fuel Bar -->
+            <div class="absolute top-4 left-4 bg-gray-200 rounded-full h-6 w-48 overflow-hidden shadow-inner">
+                <div id="energyFuelBar" class="bg-gradient-to-r from-yellow-400 to-red-500 h-full transition-all duration-100 ease-out" style="width: 0%;"></div>
+                <span class="absolute left-0 right-0 text-center text-xs font-semibold text-gray-800 leading-6">Latent Heat Energy</span>
+            </div>
+        </div>
+
+        <!-- Control Panel & Data Display -->
+        <div class="w-96 bg-white rounded-lg shadow-xl p-6 flex flex-col overflow-y-auto no-scrollbar">
+            <!-- Controls -->
+            <div class="mb-6">
+                <h2 class="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">Simulation Controls</h2>
+
+                <div class="space-y-4">
+                    <!-- Ocean Surface Temperature -->
+                    <div>
+                        <label for="oceanTemp" class="block text-sm font-medium text-gray-700">Ocean Temperature: <span id="oceanTempVal" class="font-bold text-blue-600">27°C</span></label>
+                        <input type="range" id="oceanTemp" min="20" max="32" value="27" step="0.5" class="w-full h-2 bg-blue-100 rounded-lg appearance-none cursor-pointer">
+                    </div>
+
+                    <!-- Atmospheric Moisture Content -->
+                    <div>
+                        <label for="humidity" class="block text-sm font-medium text-gray-700">Atmospheric Humidity: <span id="humidityVal" class="font-bold text-blue-600">80%</span></label>
+                        <input type="range" id="humidity" min="50" max="100" value="80" step="1" class="w-full h-2 bg-blue-100 rounded-lg appearance-none cursor-pointer">
+                    </div>
+
+                    <!-- Initial Atmospheric Pressure -->
+                    <div>
+                        <label for="initialPressure" class="block text-sm font-medium text-gray-700">Initial Low Pressure Seed: <span id="initialPressureVal" class="font-bold text-blue-600">1000 mb</span></label>
+                        <input type="range" id="initialPressure" min="980" max="1010" value="1000" step="1" class="w-full h-2 bg-blue-100 rounded-lg appearance-none cursor-pointer">
+                    </div>
+
+                    <!-- Coriolis Effect Strength (Latitude Selector) -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Latitude (Coriolis Effect):</label>
+                        <div class="flex flex-wrap gap-2">
+                            <label class="inline-flex items-center">
+                                <input type="radio" name="latitude" value="equator" class="form-radio text-blue-600" checked>
+                                <span class="ml-2 text-gray-800">Equator (0°)</span>
+                            </label>
+                            <label class="inline-flex items-center">
+                                <input type="radio" name="latitude" value="north" class="form-radio text-blue-600">
+                                <span class="ml-2 text-gray-800">Mid-Lat. North (20°N)</span>
+                            </label>
+                            <label class="inline-flex items-center">
+                                <input type="radio" name="latitude" value="south" class="form-radio text-blue-600">
+                                <span class="ml-2 text-gray-800">Mid-Lat. South (20°S)</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Vertical Wind Shear -->
+                    <div>
+                        <label for="windShear" class="block text-sm font-medium text-gray-700">Vertical Wind Shear: <span id="windShearVal" class="font-bold text-blue-600">0 km/h</span></label>
+                        <input type="range" id="windShear" min="0" max="60" value="0" step="5" class="w-full h-2 bg-blue-100 rounded-lg appearance-none cursor-pointer">
+                    </div>
+
+                    <!-- Proximity to Land/Landfall Toggle -->
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm font-medium text-gray-700">Over Land:</span>
+                        <label for="landfallToggle" class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="landfallToggle" class="sr-only peer">
+                            <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+                            <span class="ml-3 text-sm font-medium text-gray-800" id="landfallStatus">Ocean</span>
+                        </label>
+                    </div>
+
+                     <!-- Time Speed Slider -->
+                     <div>
+                        <label for="timeSpeed" class="block text-sm font-medium text-gray-700">Simulation Speed: <span id="timeSpeedVal" class="font-bold text-blue-600">1x</span></label>
+                        <input type="range" id="timeSpeed" min="0.1" max="5" value="1" step="0.1" class="w-full h-2 bg-blue-100 rounded-lg appearance-none cursor-pointer">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="flex flex-col gap-3 mt-auto pt-6 border-t">
+                <button id="resetButton" class="w-full bg-red-500 text-white py-2 px-4 rounded-lg hover:bg-red-600 transition-colors duration-200 font-semibold shadow">Reset Simulation</button>
+                <button id="crossSectionToggle" class="w-full bg-blue-500 text-white py-2 px-4 rounded-lg hover:bg-blue-600 transition-colors duration-200 font-semibold shadow">Toggle Cross-Section View</button>
+                <button id="toggleSimulation" class="w-full bg-orange-500 text-white py-2 px-4 rounded-lg hover:bg-orange-600 transition-colors duration-200 font-semibold shadow">Pause Simulation</button>
+            </div>
+
+            <!-- Real-time Data Display -->
+            <div class="mt-6 p-4 bg-gray-50 rounded-lg shadow-inner">
+                <h2 class="text-xl font-semibold text-gray-800 mb-3 border-b pb-2">Real-time Data</h2>
+                <div class="space-y-2 text-sm text-gray-700">
+                    <p>Central Pressure: <span id="dataPressure" class="font-bold text-indigo-700">N/A</span></p>
+                    <p>Max Wind Speed: <span id="dataWindSpeed" class="font-bold text-indigo-700">N/A</span></p>
+                    <p>Rainfall Rate: <span id="dataRainfall" class="font-bold text-indigo-700">N/A</span></p>
+                    <p>Storm Category: <span id="dataCategory" class="font-bold text-indigo-700">No Storm</span></p>
+                    <p>Lifetime: <span id="dataLifetime" class="font-bold text-indigo-700">0 Days</span></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Simulation State ---
+        const simState = {
+            // General
+            isRunning: true,
+            timeElapsed: 0, // in virtual hours
+            simulationSpeed: 1, // multiplier for timeElapsed
+            
+            // Cyclone properties
+            cyclone: {
+                x: 0, y: 0, // Position on canvas
+                size: 0, // Radius in pixels
+                centralPressure: 1010, // mb
+                windSpeed: 0, // km/h
+                latentHeatEnergy: 0, // unitless, scaled
+                cloudDensity: 0, // 0-1
+                intensity: 0, // 0-5 for Saffir-Simpson simplified
+                maxIntensityReached: 0,
+                track: [], // array of {x, y}
+                hasFormed: false,
+            },
+
+            // Environmental variables
+            oceanTemp: 27, // °C
+            humidity: 80, // %
+            initialPressure: 1000, // mb
+            latitude: 0, // degrees (0, 20, -20)
+            coriolisFactor: 0,
+            windShear: 0, // km/h
+            isOverLand: false,
+
+            // Visuals
+            showCrossSection: false,
+            infoPopupTimeout: null,
+
+            // Canvas context and dimensions
+            canvas: null, ctx: null,
+            trackCanvas: null, trackCtx: null,
+            crossSectionCanvas: null, crossSectionCtx: null,
+            canvasWidth: 0, canvasHeight: 0,
+            trackMapWidth: 0, trackMapHeight: 0,
+
+            // UI Elements
+            ui: {
+                oceanTempSlider: null, oceanTempVal: null,
+                humiditySlider: null, humidityVal: null,
+                initialPressureSlider: null, initialPressureVal: null,
+                latitudeRadios: null,
+                windShearSlider: null, windShearVal: null,
+                landfallToggle: null, landfallStatus: null,
+                timeSpeedSlider: null, timeSpeedVal: null,
+                resetButton: null,
+                crossSectionToggle: null,
+                closeCrossSection: null,
+                toggleSimulationButton: null,
+                dataPressure: null, dataWindSpeed: null, dataRainfall: null, dataCategory: null, dataLifetime: null,
+                energyFuelBar: null,
+                crossSectionOverlay: null,
+                infoPopup: null, infoPopupText: null,
+            },
+
+            // Constants
+            EARTH_ROTATION_RATE: 7.2921e-5, // rad/s (for Coriolis)
+            MIN_FORMATION_TEMP: 26.5, // °C
+            MIN_FORMATION_HUMIDITY: 70, // %
+            MAX_FORMATION_SHEAR: 20, // km/h (winds above this can prevent formation)
+            MIN_CORIOLIS_ABS_LATITUDE: 5, // Latitude below which Coriolis is negligible (for formation)
+            MAX_INTENSIFICATION_PRESSURE_DROP: 50, // mb (max pressure drop from initial for the storm to still exist meaningfully)
+            MAX_WIND_SPEED: 250, // km/h (upper bound for display)
+            DEGRADATION_RATE_LAND: 0.1, // % energy loss per virtual hour over land
+            FORMATION_THRESHOLD_PRESSURE: 1005, // mb, pressure needs to drop below this for storm to be 'formed' (initial seed must be lower than this)
+            LATENT_HEAT_ENERGY_MAX: 100, // Max value for energy bar
+            DISSIPATION_WIND_THRESHOLD: 30, // km/h, below this it dissipates
+        };
+
+        // --- Utility Functions ---
+        function clamp(value, min, max) {
+            return Math.max(min, Math.min(value, max));
+        }
+
+        // --- Physics & Simulation Logic ---
+
+        function calculateCoriolisFactor(latitudeDegrees) {
+            const latitudeRadians = math.unit(latitudeDegrees, 'deg').value;
+            // Coriolis parameter f = 2 * omega * sin(phi)
+            // Here, we just return sin(phi) as a relative factor
+            return Math.sin(latitudeRadians);
+        }
+
+        function updateSimulation(deltaTime) {
+            if (!simState.isRunning) return;
+
+            const dt = deltaTime * 0.001 * simState.simulationSpeed; // dt in virtual seconds
+
+            // Update time elapsed
+            simState.timeElapsed += dt / 3600; // convert seconds to hours
+
+            const cyclone = simState.cyclone;
+
+            // Environmental factors
+            const { oceanTemp, humidity, initialPressure, windShear, isOverLand } = simState;
+            const coriolisStrength = simState.coriolisFactor;
+
+            // --- Storm Formation & Intensification Logic ---
+
+            // Energy input from ocean (latent heat)
+            // Increases with ocean temp, humidity, and current storm size
+            let energyInput = 0;
+            if (!isOverLand) {
+                if (oceanTemp >= simState.MIN_FORMATION_TEMP && humidity >= simState.MIN_FORMATION_HUMIDITY) {
+                    energyInput = (oceanTemp - simState.MIN_FORMATION_TEMP) * 0.5 + (humidity - simState.MIN_FORMATION_HUMIDITY) * 0.1;
+                    energyInput *= (cyclone.size / simState.canvasWidth + 0.1); // Larger storms draw more energy
+                    energyInput = clamp(energyInput, 0, 5); // Max energy input
+                }
+            }
+
+            // Wind shear effect (disruptive)
+            const shearEffect = windShear > simState.MAX_FORMATION_SHEAR ? (windShear - simState.MAX_FORMATION_SHEAR) * 0.05 : 0;
+            shearEffect = clamp(shearEffect, 0, 5); // Max shear effect
+
+            // Coriolis effect for initial spin
+            const formationCoriolisFactorAbs = Math.abs(simState.latitude) > simState.MIN_CORIOLIS_ABS_LATITUDE ? Math.abs(coriolisStrength) : 0;
+            
+            // Initial storm seed (low pressure system)
+            let pressureChangeRate = 0;
+            let sizeGrowthRate = 0;
+            let windSpeedChangeRate = 0;
+            let latentHeatReleaseRate = 0;
+
+            if (!cyclone.hasFormed) {
+                // Conditions for initial formation
+                if (initialPressure < simState.FORMATION_THRESHOLD_PRESSURE && energyInput > 0.5 && formationCoriolisFactorAbs > 0.1 && windShear < simState.MAX_FORMATION_SHEAR) {
+                    cyclone.hasFormed = true;
+                    cyclone.centralPressure = initialPressure;
+                    cyclone.size = simState.canvasWidth * 0.05; // Initial size
+                    cyclone.windSpeed = 30; // Tropical Depression winds
+                    cyclone.latentHeatEnergy = 10;
+                    cyclone.cloudDensity = 0.3;
+                    cyclone.x = simState.canvasWidth / 2;
+                    cyclone.y = simState.canvasHeight / 2;
+                    cyclone.track = [{x: cyclone.x, y: cyclone.y}];
+                } else {
+                    // If not formed, reset to initial environmental pressure
+                    cyclone.centralPressure = initialPressure;
+                    cyclone.size = 0;
+                    cyclone.windSpeed = 0;
+                    cyclone.latentHeatEnergy = 0;
+                    cyclone.cloudDensity = 0;
+                    cyclone.intensity = 0;
+                    cyclone.maxIntensityReached = 0;
+                    cyclone.track = [];
+                    // Keep track of low pressure seed even if not formed as a storm
+                    if (initialPressure < 1010) {
+                        cyclone.centralPressure = initialPressure;
+                    }
+                    return; // No storm, nothing else to update
+                }
+            }
+
+
+            // Once formed, update based on physics
+            latentHeatReleaseRate = energyInput * (1 - shearEffect / 10);
+            cyclone.latentHeatEnergy += latentHeatReleaseRate * dt;
+            cyclone.latentHeatEnergy = clamp(cyclone.latentHeatEnergy, 0, simState.LATENT_HEAT_ENERGY_MAX);
+
+            // Pressure drops with latent heat release, rises with shear, land, and dissipation
+            pressureChangeRate = -cyclone.latentHeatEnergy * 0.05; // Drop pressure
+            pressureChangeRate += shearEffect * 0.2; // Shear increases pressure (weakens storm)
+            
+            if (isOverLand) {
+                pressureChangeRate += 0.8; // Landfall increases pressure rapidly
+                cyclone.latentHeatEnergy *= (1 - simState.DEGRADATION_RATE_LAND * dt); // Lose energy over land
+            } else {
+                cyclone.latentHeatEnergy *= (1 - 0.005 * dt); // Slow natural energy decay over ocean
+            }
+            
+            cyclone.centralPressure += pressureChangeRate * dt;
+            cyclone.centralPressure = clamp(cyclone.centralPressure, initialPressure - simState.MAX_INTENSIFICATION_PRESSURE_DROP, initialPressure);
+            
+            // Wind speed directly related to pressure gradient (simplified) and Coriolis
+            windSpeedChangeRate = (initialPressure - cyclone.centralPressure) * 0.1 - shearEffect * 0.5;
+            cyclone.windSpeed += windSpeedChangeRate * dt;
+            cyclone.windSpeed = clamp(cyclone.windSpeed, 0, simState.MAX_WIND_SPEED);
+
+            // Size growth (larger storms have more potential energy)
+            sizeGrowthRate = (cyclone.latentHeatEnergy / 20) * (1 - shearEffect / 20); // Scale by canvas size later
+            cyclone.size += sizeGrowthRate * dt;
+            cyclone.size = clamp(cyclone.size, 0, simState.canvasWidth * 0.4);
+
+            // Cloud density
+            cyclone.cloudDensity = clamp(cyclone.latentHeatEnergy / simState.LATENT_HEAT_ENERGY_MAX * 0.8 + cyclone.size / (simState.canvasWidth * 0.5) * 0.2, 0, 1);
+
+
+            // --- Movement (Simplified) ---
+            // Coriolis effect dictates direction
+            let moveX = 0;
+            let moveY = 0;
+
+            if (Math.abs(simState.latitude) > simState.MIN_CORIOLIS_ABS_LATITUDE) {
+                const rotationFactor = 0.01 * (cyclone.windSpeed / simState.MAX_WIND_SPEED) * coriolisStrength;
+                // Northern Hemisphere: turns right (counter-clockwise spin)
+                // Southern Hemisphere: turns left (clockwise spin)
+                if (simState.latitude > 0) { // North
+                    moveX -= rotationFactor; // Moves West
+                    moveY += rotationFactor; // Moves North
+                } else { // South
+                    moveX += rotationFactor; // Moves East
+                    moveY -= rotationFactor; // Moves South
+                }
+            }
+            // General drift (e.g., westward in tropics if low latitude)
+            if (Math.abs(simState.latitude) < 30) { // Only westward drift in lower latitudes
+                moveX -= 0.02 * (cyclone.windSpeed / simState.MAX_WIND_SPEED);
+            }
+
+
+            cyclone.x += moveX * dt * 50; // Scale movement for visibility
+            cyclone.y += moveY * dt * 50;
+
+            // Keep cyclone within bounds
+            cyclone.x = clamp(cyclone.x, cyclone.size, simState.canvasWidth - cyclone.size);
+            cyclone.y = clamp(cyclone.y, cyclone.size, simState.canvasHeight - cyclone.size);
+            
+            // Add to track history
+            if (simState.timeElapsed % 0.5 < dt) { // Record every half virtual hour
+                 cyclone.track.push({ x: cyclone.x, y: cyclone.y });
+                 // Limit track length for performance
+                 if (cyclone.track.length > 200) cyclone.track.shift();
+            }
+
+            // --- Check for dissipation ---
+            if (cyclone.centralPressure >= initialPressure - 5 && cyclone.windSpeed < simState.DISSIPATION_WIND_THRESHOLD && cyclone.hasFormed) {
+                cyclone.hasFormed = false; // Storm dissipates
+                cyclone.intensity = 0;
+                cyclone.maxIntensityReached = 0; // Reset for next storm
+            }
+
+            // --- Update Intensity Category (Saffir-Simpson simplified) ---
+            const wind_mph = math.unit(cyclone.windSpeed, 'km/h').to('mph').value;
+
+            if (wind_mph < 39) {
+                cyclone.intensity = 0; // Tropical Depression / No Storm
+            } else if (wind_mph >= 39 && wind_mph <= 73) {
+                cyclone.intensity = 1; // Tropical Storm
+            } else if (wind_mph >= 74 && wind_mph <= 95) {
+                cyclone.intensity = 2; // Category 1
+            } else if (wind_mph >= 96 && wind_mph <= 110) {
+                cyclone.intensity = 3; // Category 2
+            } else if (wind_mph >= 111 && wind_mph <= 129) {
+                cyclone.intensity = 4; // Category 3
+            } else if (wind_mph >= 130 && wind_mph <= 156) {
+                cyclone.intensity = 5; // Category 4
+            } else if (wind_mph >= 157) {
+                cyclone.intensity = 6; // Category 5
+            }
+            cyclone.maxIntensityReached = Math.max(cyclone.maxIntensityReached, cyclone.intensity);
+            
+            updateUI(); // Update display values
+        }
+
+        // --- Drawing Logic ---
+
+        function drawSimulation() {
+            const ctx = simState.ctx;
+            const canvasWidth = simState.canvasWidth;
+            const canvasHeight = simState.canvasHeight;
+            const cyclone = simState.cyclone;
+
+            ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+
+            // Ocean background (light blue)
+            ctx.fillStyle = '#e0f2fe';
+            ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+            // Landmass (simple rectangle for landfall demo)
+            if (simState.isOverLand) {
+                ctx.fillStyle = '#a8b688'; // Earthy green/brown
+                ctx.fillRect(0, canvasHeight * 0.7, canvasWidth, canvasHeight * 0.3); // Land at bottom
+            }
+
+            if (!cyclone.hasFormed) {
+                // Draw initial low pressure seed
+                if (simState.initialPressure < simState.FORMATION_THRESHOLD_PRESSURE) {
+                    const seedSize = 20 + (simState.initialPressure - simState.FORMATION_THRESHOLD_PRESSURE) * -2; // Larger for lower pressure
+                    ctx.beginPath();
+                    ctx.arc(canvasWidth / 2, canvasHeight / 2, seedSize, 0, Math.PI * 2);
+                    
+                    const formationReady = Math.abs(simState.latitude) > simState.MIN_CORIOLIS_ABS_LATITUDE && simState.oceanTemp >= simState.MIN_FORMATION_TEMP && simState.humidity >= simState.MIN_FORMATION_HUMIDITY && simState.windShear < simState.MAX_FORMATION_SHEAR;
+                    
+                    if (formationReady) {
+                        ctx.fillStyle = `rgba(100, 100, 255, ${0.3 + (1005 - simState.initialPressure) * 0.05})`; // Faint blue swirl
+                        ctx.strokeStyle = `rgba(100, 100, 255, ${0.6 + (1005 - simState.initialPressure) * 0.05})`;
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                        ctx.fill();
+                        ctx.font = '14px Arial';
+                        ctx.fillStyle = '#333';
+                        ctx.textAlign = 'center';
+                        ctx.fillText('Low Pressure Seed (Ready to Form)', canvasWidth / 2, canvasHeight / 2 + seedSize + 20);
+                    } else {
+                        ctx.fillStyle = `rgba(255, 100, 100, ${0.3 + (1005 - simState.initialPressure) * 0.05})`; // Faint red for struggling seed
+                        ctx.strokeStyle = `rgba(255, 100, 100, ${0.6 + (1005 - simState.initialPressure) * 0.05})`;
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                        ctx.fill();
+                        ctx.font = '14px Arial';
+                        ctx.fillStyle = '#333';
+                        ctx.textAlign = 'center';
+                        ctx.fillText('Weak Low Pressure', canvasWidth / 2, canvasHeight / 2 + seedSize + 20);
+                        let reason = '';
+                        if (Math.abs(simState.latitude) <= simState.MIN_CORIOLIS_ABS_LATITUDE) reason += ' (No Coriolis) ';
+                        if (simState.oceanTemp < simState.MIN_FORMATION_TEMP) reason += ' (Cold Water) ';
+                        if (simState.humidity < simState.MIN_FORMATION_HUMIDITY) reason += ' (Low Humidity) ';
+                        if (simState.windShear >= simState.MAX_FORMATION_SHEAR) reason += ' (High Wind Shear) ';
+                        ctx.fillText(reason || ' (Not ideal conditions) ', canvasWidth / 2, canvasHeight / 2 + seedSize + 40);
+                    }
+                }
+                drawTrackMap();
+                return;
+            }
+
+            // Draw cyclone
+            const cx = cyclone.x;
+            const cy = cyclone.y;
+            const radius = cyclone.size;
+
+            // Draw rain bands / spiral structure
+            ctx.lineCap = 'round';
+            for (let i = 0; i < 360; i += 15) {
+                const angle = i * Math.PI / 180;
+                const windSpeedScale = cyclone.windSpeed / simState.MAX_WIND_SPEED;
+                const maxBandRadius = radius * (0.8 + Math.random() * 0.2); // Randomize outer edges
+
+                for (let r = radius * 0.2; r < maxBandRadius; r += 5 + Math.random() * 5) {
+                    const swirlOffset = Math.sin(r * 0.1 + angle * 5 + simState.timeElapsed * 5) * 5;
+                    const x1 = cx + (r + swirlOffset) * Math.cos(angle);
+                    const y1 = cy + (r + swirlOffset) * Math.sin(angle);
+                    const x2 = cx + (r + 10 + swirlOffset) * Math.cos(angle + 0.1);
+                    const y2 = cy + (r + 10 + swirlOffset) * Math.sin(angle + 0.1);
+
+                    const bandAlpha = Math.min(1, Math.max(0, cyclone.cloudDensity * (1 - r / maxBandRadius) * (0.3 + windSpeedScale * 0.7)));
+                    const bandColor = `rgba(200, 220, 255, ${bandAlpha})`; // Cloud color
+                    ctx.strokeStyle = bandColor;
+                    ctx.lineWidth = 2 + windSpeedScale * 3;
+                    ctx.beginPath();
+                    ctx.moveTo(x1, y1);
+                    ctx.lineTo(x2, y2);
+                    ctx.stroke();
+                }
+            }
+            
+            // Draw eyewall (strongest part)
+            const eyewallRadius = radius * 0.3;
+            const eyeRadius = eyewallRadius * 0.6;
+
+            // Gradient for eyewall (simulating vertical structure/intensity)
+            const eyewallPressureColor = `rgba(0, 50, 150, ${0.3 + cyclone.cloudDensity * 0.4})`;
+            const midPressureColor = `rgba(100, 150, 255, ${0.2 + cyclone.cloudDensity * 0.3})`;
+            const eyewallGradient = ctx.createRadialGradient(cx, cy, eyewallRadius * 0.8, cx, cy, eyewallRadius);
+            eyewallGradient.addColorStop(0, eyewallPressureColor); // Inner part of eyewall
+            eyewallGradient.addColorStop(1, midPressureColor); // Outer part of eyewall
+            ctx.beginPath();
+            ctx.arc(cx, cy, eyewallRadius, 0, Math.PI * 2);
+            ctx.fillStyle = eyewallGradient;
+            ctx.fill();
+
+            // Draw eye (calm center)
+            const eyeColor = `rgba(150, 200, 255, ${0.2 + cyclone.cloudDensity * 0.1})`; // Light blue for calm eye
+            ctx.beginPath();
+            ctx.arc(cx, cy, eyeRadius, 0, Math.PI * 2);
+            ctx.fillStyle = eyeColor;
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            // Wind vector arrows (simplified: spiraling inward)
+            const numArrows = 20;
+            for (let i = 0; i < numArrows; i++) {
+                const r = radius * (0.3 + i * 0.03); // Spread arrows out
+                const angle = (i * Math.PI * 2 / numArrows) + simState.timeElapsed * 0.1; // Rotate arrows
+                const arrowLength = 10 + cyclone.windSpeed / 20;
+                const arrowWidth = 3;
+
+                // Spiral inwards and turn with Coriolis
+                let targetAngle = angle + (simState.latitude > 0 ? -Math.PI / 4 : Math.PI / 4) + Math.sin(simState.timeElapsed * 0.5) * 0.1;
+                targetAngle += (1 - r / radius) * (simState.latitude > 0 ? 0.3 : -0.3); // Inward spiral towards the eye
+
+                const startX = cx + r * Math.cos(angle);
+                const startY = cy + r * Math.sin(angle);
+                const endX = startX + arrowLength * Math.cos(targetAngle);
+                const endY = startY + arrowLength * Math.sin(targetAngle);
+
+                drawArrow(ctx, startX, startY, endX, endY, arrowWidth, `rgba(0,0,0, ${0.5 + cyclone.windSpeed / simState.MAX_WIND_SPEED * 0.5})`);
+            }
+
+            // Draw storm name/label
+            ctx.font = 'bold 20px Arial';
+            ctx.fillStyle = '#333';
+            ctx.textAlign = 'center';
+            ctx.fillText('Cyclone', cx, cy - radius - 15);
+            ctx.font = '14px Arial';
+            ctx.fillText(`(Cat ${cyclone.intensity})`, cx, cy - radius + 5);
+
+            drawTrackMap(); // Always draw track map
+        }
+
+        // Helper to draw an arrow
+        function drawArrow(ctx, fromX, fromY, toX, toY, width, color) {
+            const headlen = 8; // length of head in pixels
+            const angle = Math.atan2(toY - fromY, toX - fromX);
+
+            ctx.beginPath();
+            ctx.lineWidth = width;
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+
+            // Draw body
+            ctx.moveTo(fromX, fromY);
+            ctx.lineTo(toX, toY);
+            ctx.stroke();
+
+            // Draw head
+            ctx.lineTo(toX - headlen * Math.cos(angle - Math.PI / 6), toY - headlen * Math.sin(angle - Math.PI / 6));
+            ctx.moveTo(toX, toY);
+            ctx.lineTo(toX - headlen * Math.cos(angle + Math.PI / 6), toY - headlen * Math.sin(angle + Math.PI / 6));
+            ctx.stroke();
+            ctx.fill(); // Fill arrowhead
+        }
+
+
+        function drawTrackMap() {
+            const ctx = simState.trackCtx;
+            const trackCanvasWidth = simState.trackMapWidth;
+            const trackCanvasHeight = simState.trackMapHeight;
+            const cyclone = simState.cyclone;
+
+            ctx.clearRect(0, 0, trackCanvasWidth, trackCanvasHeight);
+            ctx.fillStyle = '#f0f9ff'; // Lightest blue for map
+            ctx.fillRect(0, 0, trackCanvasWidth, trackCanvasHeight);
+
+            if (cyclone.track.length < 2) return;
+
+            ctx.beginPath();
+            ctx.moveTo(
+                cyclone.track[0].x / simState.canvasWidth * trackCanvasWidth,
+                cyclone.track[0].y / simState.canvasHeight * trackCanvasHeight
+            );
+            
+            for (let i = 1; i < cyclone.track.length; i++) {
+                const trackX = cyclone.track[i].x / simState.canvasWidth * trackCanvasWidth;
+                const trackY = cyclone.track[i].y / simState.canvasHeight * trackCanvasHeight;
+                ctx.lineTo(trackX, trackY);
+            }
+            ctx.strokeStyle = '#0284c7'; // Blue track
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Draw current position dot
+            const currentX = cyclone.x / simState.canvasWidth * trackCanvasWidth;
+            const currentY = cyclone.y / simState.canvasHeight * trackCanvasHeight;
+            ctx.beginPath();
+            ctx.arc(currentX, currentY, 4, 0, Math.PI * 2);
+            ctx.fillStyle = '#dc2626'; // Red dot
+            ctx.fill();
+            ctx.strokeStyle = '#991b1b';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+        }
+
+        function drawCrossSection() {
+            const ctx = simState.crossSectionCtx;
+            const canvasWidth = simState.crossSectionCanvas.width;
+            const canvasHeight = simState.crossSectionCanvas.height;
+            const cyclone = simState.cyclone;
+
+            ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+            ctx.fillStyle = '#f8fafc'; // Light background
+            ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+            if (!cyclone.hasFormed) {
+                ctx.font = '16px Arial';
+                ctx.fillStyle = '#666';
+                ctx.textAlign = 'center';
+                ctx.fillText('No storm to display cross-section.', canvasWidth / 2, canvasHeight / 2);
+                return;
+            }
+
+            const stormBaseWidth = cyclone.size * 2; // Diameter of the storm base
+            const stormHeight = cyclone.cloudDensity * canvasHeight * 0.8; // Max height of clouds
+
+            // Scale storm base to fit cross-section canvas
+            const scaleFactor = canvasWidth / (stormBaseWidth * 1.5);
+            const scaledBaseWidth = stormBaseWidth * scaleFactor;
+            const scaledEyeRadius = cyclone.size * 0.6 * scaleFactor;
+            const scaledEyewallRadius = cyclone.size * 0.3 * scaleFactor; // Radius of eyewall from center
+
+            const centerX = canvasWidth / 2;
+            const groundY = canvasHeight * 0.9;
+
+            // Draw ocean surface
+            ctx.fillStyle = '#a7e4ff';
+            ctx.fillRect(0, groundY, canvasWidth, canvasHeight * 0.1);
+            ctx.strokeStyle = '#42a7f5';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, groundY);
+            ctx.lineTo(canvasWidth, groundY);
+            ctx.stroke();
+
+            // Draw general cloud mass (tapering upwards)
+            const cloudGradient = ctx.createLinearGradient(0, groundY - stormHeight, 0, groundY);
+            cloudGradient.addColorStop(0, `rgba(173, 216, 230, ${cyclone.cloudDensity * 0.5})`); // Light blue at top
+            cloudGradient.addColorStop(0.5, `rgba(173, 216, 230, ${cyclone.cloudDensity * 0.8})`);
+            cloudGradient.addColorStop(1, `rgba(200, 200, 200, ${cyclone.cloudDensity * 0.9})`); // Grayer at base
+            
+            ctx.beginPath();
+            ctx.moveTo(centerX - scaledBaseWidth / 2, groundY);
+            ctx.quadraticCurveTo(centerX - scaledBaseWidth / 4, groundY - stormHeight * 0.8, centerX, groundY - stormHeight);
+            ctx.quadraticCurveTo(centerX + scaledBaseWidth / 4, groundY - stormHeight * 0.8, centerX + scaledBaseWidth / 2, groundY);
+            ctx.closePath();
+            ctx.fillStyle = cloudGradient;
+            ctx.fill();
+            ctx.strokeStyle = `rgba(100, 100, 100, ${cyclone.cloudDensity * 0.5})`;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+
+            // Draw eyewall clouds (strongest vertical movement)
+            const eyewallHeight = stormHeight * 1.1; // Taller
+            const eyewallCloudGradient = ctx.createLinearGradient(0, groundY - eyewallHeight, 0, groundY);
+            eyewallCloudGradient.addColorStop(0, `rgba(255, 255, 255, ${cyclone.cloudDensity})`); // Bright white at top
+            eyewallCloudGradient.addColorStop(0.5, `rgba(200, 200, 255, ${cyclone.cloudDensity})`);
+            eyewallCloudGradient.addColorStop(1, `rgba(150, 150, 200, ${cyclone.cloudDensity * 0.8})`);
+
+            ctx.beginPath();
+            ctx.moveTo(centerX - scaledEyewallRadius, groundY);
+            ctx.quadraticCurveTo(centerX - scaledEyewallRadius * 0.5, groundY - eyewallHeight * 0.9, centerX - scaledEyewallRadius * 0.2, groundY - eyewallHeight);
+            ctx.lineTo(centerX + scaledEyewallRadius * 0.2, groundY - eyewallHeight);
+            ctx.quadraticCurveTo(centerX + scaledEyewallRadius * 0.5, groundY - eyewallHeight * 0.9, centerX + scaledEyewallRadius, groundY);
+            ctx.closePath();
+            ctx.fillStyle = eyewallCloudGradient;
+            ctx.fill();
+            ctx.strokeStyle = `rgba(50, 50, 150, ${cyclone.cloudDensity})`;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Draw rising air in eyewall
+            if (cyclone.windSpeed > 50) {
+                ctx.strokeStyle = 'red';
+                ctx.lineWidth = 2;
+                ctx.lineDashOffset = -simState.timeElapsed * 5;
+                ctx.setLineDash([5, 5]);
+                // Left side
+                ctx.beginPath();
+                ctx.moveTo(centerX - scaledEyewallRadius * 0.7, groundY - 20);
+                ctx.lineTo(centerX - scaledEyewallRadius * 0.4, groundY - eyewallHeight * 0.8);
+                ctx.stroke();
+                // Right side
+                ctx.beginPath();
+                ctx.moveTo(centerX + scaledEyewallRadius * 0.7, groundY - 20);
+                ctx.lineTo(centerX + scaledEyewallRadius * 0.4, groundY - eyewallHeight * 0.8);
+                ctx.stroke();
+                ctx.setLineDash([]); // Reset dash
+            }
+
+
+            // Draw eye (sinking air)
+            const eyeTopY = groundY - eyewallHeight * 0.8;
+            const eyeBottomY = groundY - 50;
+            const eyePathWidth = scaledEyeRadius * 0.8;
+            ctx.beginPath();
+            ctx.moveTo(centerX - eyePathWidth / 2, eyeTopY);
+            ctx.lineTo(centerX + eyePathWidth / 2, eyeTopY);
+            ctx.lineTo(centerX + scaledEyeRadius * 0.6, eyeBottomY);
+            ctx.lineTo(centerX - scaledEyeRadius * 0.6, eyeBottomY);
+            ctx.closePath();
+            ctx.fillStyle = `rgba(200, 230, 255, ${1 - cyclone.cloudDensity * 0.5})`; // Clearer, light blue for eye
+            ctx.fill();
+            ctx.strokeStyle = `rgba(100, 150, 200, ${1 - cyclone.cloudDensity * 0.5})`;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            // Draw sinking air in eye
+            if (cyclone.intensity > 0) {
+                ctx.strokeStyle = 'blue';
+                ctx.lineWidth = 2;
+                ctx.lineDashOffset = simState.timeElapsed * 5;
+                ctx.setLineDash([5, 5]);
+                ctx.beginPath();
+                ctx.moveTo(centerX, eyeTopY + 20);
+                ctx.lineTo(centerX, eyeBottomY - 20);
+                ctx.stroke();
+                ctx.setLineDash([]); // Reset dash
+            }
+
+
+            // Labels
+            ctx.fillStyle = '#333';
+            ctx.font = '14px Arial';
+            ctx.textAlign = 'center';
+            if (cyclone.cloudDensity > 0.1) ctx.fillText('Eyewall (Rising Air)', centerX - scaledEyewallRadius * 0.7, groundY - eyewallHeight * 0.5 - 20);
+            if (cyclone.cloudDensity > 0.1) ctx.fillText('Eyewall (Rising Air)', centerX + scaledEyewallRadius * 0.7, groundY - eyewallHeight * 0.5 - 20);
+            if (cyclone.intensity > 0) ctx.fillText('Eye (Sinking Air)', centerX, eyeBottomY + 20);
+            ctx.textAlign = 'left';
+            ctx.fillText('Ocean Surface', 10, groundY + 20);
+        }
+
+        let lastTime = 0;
+        function animationLoop(currentTime) {
+            const deltaTime = currentTime - lastTime;
+            lastTime = currentTime;
+
+            updateSimulation(deltaTime);
+            drawSimulation();
+
+            if (simState.showCrossSection) {
+                drawCrossSection();
+            }
+
+            requestAnimationFrame(animationLoop);
+        }
+
+        // --- UI Updates ---
+        function updateUI() {
+            const { cyclone, ui } = simState;
+
+            ui.oceanTempVal.textContent = `${simState.oceanTemp}°C`;
+            ui.humidityVal.textContent = `${simState.humidity}%`;
+            ui.initialPressureVal.textContent = `${simState.initialPressure} mb`;
+            ui.windShearVal.textContent = `${simState.windShear} km/h`;
+            ui.landfallStatus.textContent = simState.isOverLand ? 'Land' : 'Ocean';
+            ui.timeSpeedVal.textContent = `${simState.simulationSpeed}x`;
+            
+            ui.dataPressure.textContent = `${cyclone.centralPressure.toFixed(1)} mb`;
+            ui.dataWindSpeed.textContent = `${cyclone.windSpeed.toFixed(1)} km/h (${math.unit(cyclone.windSpeed, 'km/h').to('mph').value.toFixed(0)} mph)`;
+            ui.dataRainfall.textContent = `${(cyclone.cloudDensity * 50).toFixed(1)} mm/hour`; // Simplified rainfall
+            ui.dataLifetime.textContent = `${Math.floor(simState.timeElapsed / 24)} Days ${Math.floor(simState.timeElapsed % 24)} Hrs`;
+
+
+            let categoryText = "No Storm";
+            let categoryColor = "text-gray-500";
+            if (!cyclone.hasFormed && simState.initialPressure < 1010) {
+                 categoryText = "Low Pressure Area";
+                 categoryColor = "text-blue-400";
+            }
+            if (cyclone.intensity === 0 && cyclone.hasFormed) {
+                categoryText = "Tropical Depression";
+                categoryColor = "text-green-500";
+            } else if (cyclone.intensity === 1) {
+                categoryText = "Tropical Storm";
+                categoryColor = "text-yellow-500";
+            } else if (cyclone.intensity === 2) {
+                categoryText = "Category 1";
+                categoryColor = "text-orange-500";
+            } else if (cyclone.intensity === 3) {
+                categoryText = "Category 2";
+                categoryColor = "text-red-600";
+            } else if (cyclone.intensity === 4) {
+                categoryText = "Category 3";
+                categoryColor = "text-purple-600";
+            } else if (cyclone.intensity === 5) {
+                categoryText = "Category 4";
+                categoryColor = "text-pink-600";
+            } else if (cyclone.intensity === 6) {
+                categoryText = "Category 5";
+                categoryColor = "text-red-800";
+            }
+            ui.dataCategory.textContent = categoryText;
+            ui.dataCategory.className = `font-bold ${categoryColor}`;
+
+            // Energy Fuel Bar
+            ui.energyFuelBar.style.width = `${(cyclone.latentHeatEnergy / simState.LATENT_HEAT_ENERGY_MAX * 100).toFixed(1)}%`;
+        }
+
+        // --- Event Listeners and Initialization ---
+
+        function setupEventListeners() {
+            simState.ui.oceanTempSlider.addEventListener('input', (e) => {
+                simState.oceanTemp = parseFloat(e.target.value);
+                simState.ui.oceanTempVal.textContent = `${simState.oceanTemp}°C`;
+            });
+
+            simState.ui.humiditySlider.addEventListener('input', (e) => {
+                simState.humidity = parseFloat(e.target.value);
+                simState.ui.humidityVal.textContent = `${simState.humidity}%`;
+            });
+
+            simState.ui.initialPressureSlider.addEventListener('input', (e) => {
+                simState.initialPressure = parseFloat(e.target.value);
+                simState.ui.initialPressureVal.textContent = `${simState.initialPressure} mb`;
+            });
+
+            simState.ui.latitudeRadios.forEach(radio => {
+                radio.addEventListener('change', (e) => {
+                    if (e.target.value === 'equator') {
+                        simState.latitude = 0;
+                    } else if (e.target.value === 'north') {
+                        simState.latitude = 20;
+                    } else if (e.target.value === 'south') {
+                        simState.latitude = -20;
+                    }
+                    simState.coriolisFactor = calculateCoriolisFactor(simState.latitude);
+                });
+            });
+            // Set initial coriolis factor
+            simState.coriolisFactor = calculateCoriolisFactor(simState.latitude);
+
+
+            simState.ui.windShearSlider.addEventListener('input', (e) => {
+                simState.windShear = parseFloat(e.target.value);
+                simState.ui.windShearVal.textContent = `${simState.windShear} km/h`;
+            });
+
+            simState.ui.landfallToggle.addEventListener('change', (e) => {
+                simState.isOverLand = e.target.checked;
+                simState.ui.landfallStatus.textContent = simState.isOverLand ? 'Land' : 'Ocean';
+            });
+
+            simState.ui.timeSpeedSlider.addEventListener('input', (e) => {
+                simState.simulationSpeed = parseFloat(e.target.value);
+                simState.ui.timeSpeedVal.textContent = `${simState.simulationSpeed}x`;
+            });
+
+            simState.ui.resetButton.addEventListener('click', resetSimulation);
+            simState.ui.crossSectionToggle.addEventListener('click', toggleCrossSection);
+            simState.ui.closeCrossSection.addEventListener('click', toggleCrossSection);
+            simState.ui.toggleSimulationButton.addEventListener('click', toggleSimulationPause);
+
+            // Canvas click for info popups (simplified, only one type of info currently)
+            simState.canvas.addEventListener('click', (e) => {
+                const rect = simState.canvas.getBoundingClientRect();
+                const mouseX = e.clientX - rect.left;
+                const mouseY = e.clientY - rect.top;
+
+                const cyclone = simState.cyclone;
+                if (cyclone.hasFormed) {
+                    const distance = Math.sqrt(Math.pow(mouseX - cyclone.x, 2) + Math.pow(mouseY - cyclone.y, 2));
+                    if (distance < cyclone.size * 0.2) { // Clicked on the eye
+                        showInfoPopup(e.clientX, e.clientY, "This is the calm eye, formed by sinking air due to centrifugal force and warming from latent heat release in the eyewall.");
+                    } else if (distance < cyclone.size * 0.4) { // Clicked on the eyewall
+                        showInfoPopup(e.clientX, e.clientY, "The eyewall has the strongest winds and heaviest rain due to intense rising air and condensation, releasing massive latent heat!");
+                    } else if (distance < cyclone.size) { // Clicked on outer rain bands
+                        showInfoPopup(e.clientX, e.clientY, "These are the outer rain bands, bringing rain and wind, spiraling inwards towards the low pressure center.");
+                    } else { // Clicked on ocean outside storm
+                         showInfoPopup(e.clientX, e.clientY, "Warm ocean water fuels the storm with heat and moisture through evaporation!");
+                    }
+                } else {
+                     showInfoPopup(e.clientX, e.clientY, "There's no organized storm here yet. Try adjusting conditions (warm ocean, high humidity, low pressure, mid-latitude)!");
+                }
+            });
+
+            simState.canvas.addEventListener('mousemove', (e) => {
+                // Hide popup if mouse moves away, or handle more complex hover
+                clearTimeout(simState.infoPopupTimeout);
+                if (simState.ui.infoPopup) { // Ensure popup element exists
+                    simState.ui.infoPopup.classList.add('opacity-0');
+                    // Add a slight delay before hiding completely to allow transition
+                    setTimeout(() => {
+                        if (simState.ui.infoPopup.classList.contains('opacity-0')) {
+                             simState.ui.infoPopup.classList.add('hidden');
+                        }
+                    }, 300);
+                }
+            });
+        }
+        
+        function showInfoPopup(x, y, text) {
+            clearTimeout(simState.infoPopupTimeout); // Clear any previous timeout
+            const popup = simState.ui.infoPopup;
+            const popupText = simState.ui.infoPopupText;
+
+            if (popup && popupText) {
+                popupText.textContent = text;
+                // Position popup relative to the viewport
+                popup.style.left = `${x + 10}px`;
+                popup.style.top = `${y + 10}px`;
+                popup.classList.remove('hidden');
+                setTimeout(() => popup.classList.remove('opacity-0'), 10); // Fade in
+
+                simState.infoPopupTimeout = setTimeout(() => {
+                    popup.classList.add('opacity-0');
+                    popup.addEventListener('transitionend', function handler() {
+                        popup.classList.add('hidden');
+                        popup.removeEventListener('transitionend', handler);
+                    }, { once: true });
+                }, 5000); // Popup disappears after 5 seconds
+            }
+        }
+
+
+        function resetSimulation() {
+            simState.cyclone = {
+                x: simState.canvasWidth / 2, y: simState.canvasHeight / 2,
+                size: 0,
+                centralPressure: 1010,
+                windSpeed: 0,
+                latentHeatEnergy: 0,
+                cloudDensity: 0,
+                intensity: 0,
+                maxIntensityReached: 0,
+                track: [],
+                hasFormed: false,
+            };
+            simState.timeElapsed = 0;
+
+            // Reset UI controls to initial values
+            simState.ui.oceanTempSlider.value = 27;
+            simState.oceanTemp = 27;
+            simState.ui.humiditySlider.value = 80;
+            simState.humidity = 80;
+            simState.ui.initialPressureSlider.value = 1000;
+            simState.initialPressure = 1000;
+            simState.ui.latitudeRadios[0].checked = true; // Equator
+            simState.latitude = 0;
+            simState.coriolisFactor = calculateCoriolisFactor(simState.latitude);
+            simState.ui.windShearSlider.value = 0;
+            simState.windShear = 0;
+            simState.ui.landfallToggle.checked = false;
+            simState.isOverLand = false;
+            simState.ui.timeSpeedSlider.value = 1;
+            simState.simulationSpeed = 1;
+
+            simState.isRunning = true; // Ensure it's running after reset
+            simState.ui.toggleSimulationButton.textContent = "Pause Simulation";
+            simState.ui.toggleSimulationButton.classList.remove('bg-green-500', 'hover:bg-green-600');
+            simState.ui.toggleSimulationButton.classList.add('bg-orange-500', 'hover:bg-orange-600');
+
+            updateUI();
+            drawSimulation(); // Redraw immediately
+        }
+
+        function toggleCrossSection() {
+            simState.showCrossSection = !simState.showCrossSection;
+            if (simState.showCrossSection) {
+                simState.ui.crossSectionOverlay.classList.remove('hidden');
+            } else {
+                simState.ui.crossSectionOverlay.classList.add('hidden');
+            }
+        }
+
+        function toggleSimulationPause() {
+            simState.isRunning = !simState.isRunning;
+            if (simState.isRunning) {
+                simState.ui.toggleSimulationButton.textContent = "Pause Simulation";
+                simState.ui.toggleSimulationButton.classList.remove('bg-green-500', 'hover:bg-green-600');
+                simState.ui.toggleSimulationButton.classList.add('bg-orange-500', 'hover:bg-orange-600');
+            } else {
+                simState.ui.toggleSimulationButton.textContent = "Resume Simulation";
+                simState.ui.toggleSimulationButton.classList.remove('bg-orange-500', 'hover:bg-orange-600');
+                simState.ui.toggleSimulationButton.classList.add('bg-green-500', 'hover:bg-green-600');
+            }
+        }
+
+
+        // --- Initialize Simulation ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // Get references to canvas and contexts
+            simState.canvas = document.getElementById('simulationCanvas');
+            simState.ctx = simState.canvas.getContext('2d');
+            simState.trackCanvas = document.getElementById('trackMapCanvas');
+            simState.trackCtx = simState.trackCanvas.getContext('2d');
+            simState.crossSectionCanvas = document.getElementById('crossSectionCanvas');
+            simState.crossSectionCtx = simState.crossSectionCanvas.getContext('2d');
+
+            // Set canvas dimensions
+            const resizeCanvas = () => {
+                simState.canvas.width = simState.canvas.offsetWidth;
+                simState.canvas.height = simState.canvas.offsetHeight;
+                simState.canvasWidth = simState.canvas.width;
+                simState.canvasHeight = simState.canvas.height;
+
+                simState.trackCanvas.width = simState.trackCanvas.offsetWidth;
+                simState.trackCanvas.height = simState.trackCanvas.offsetHeight;
+                simState.trackMapWidth = simState.trackCanvas.width;
+                simState.trackMapHeight = simState.trackCanvas.height;
+
+                simState.crossSectionCanvas.width = simState.crossSectionCanvas.offsetWidth;
+                simState.crossSectionCanvas.height = simState.crossSectionCanvas.offsetHeight;
+                
+                // Recalculate initial cyclone position relative to new canvas size
+                simState.cyclone.x = simState.canvasWidth / 2;
+                simState.cyclone.y = simState.canvasHeight / 2;
+                // If track exists, scale existing points too (simple approach)
+                if (simState.cyclone.track.length > 0) {
+                    const lastX = simState.cyclone.track[simState.cyclone.track.length - 1].x;
+                    const lastY = simState.cyclone.track[simState.cyclone.track.length - 1].y;
+                    const scaleX = simState.canvasWidth / (simState.prevCanvasWidth || simState.canvasWidth);
+                    const scaleY = simState.canvasHeight / (simState.prevCanvasHeight || simState.canvasHeight);
+                    
+                    simState.cyclone.track = simState.cyclone.track.map(p => ({
+                        x: p.x * scaleX,
+                        y: p.y * scaleY
+                    }));
+                    simState.cyclone.x = lastX * scaleX;
+                    simState.cyclone.y = lastY * scaleY;
+                } else {
+                    simState.cyclone.track.push({x: simState.cyclone.x, y: simState.cyclone.y});
+                }
+                
+                simState.prevCanvasWidth = simState.canvasWidth;
+                simState.prevCanvasHeight = simState.canvasHeight;
+
+
+                drawSimulation(); // Redraw after resize
+            };
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas(); // Initial call
+
+
+            // Get references to UI elements
+            simState.ui.oceanTempSlider = document.getElementById('oceanTemp');
+            simState.ui.oceanTempVal = document.getElementById('oceanTempVal');
+            simState.ui.humiditySlider = document.getElementById('humidity');
+            simState.ui.humidityVal = document.getElementById('humidityVal');
+            simState.ui.initialPressureSlider = document.getElementById('initialPressure');
+            simState.ui.initialPressureVal = document.getElementById('initialPressureVal');
+            simState.ui.latitudeRadios = document.querySelectorAll('input[name="latitude"]');
+            simState.ui.windShearSlider = document.getElementById('windShear');
+            simState.ui.windShearVal = document.getElementById('windShearVal');
+            simState.ui.landfallToggle = document.getElementById('landfallToggle');
+            simState.ui.landfallStatus = document.getElementById('landfallStatus');
+            simState.ui.timeSpeedSlider = document.getElementById('timeSpeed');
+            simState.ui.timeSpeedVal = document.getElementById('timeSpeedVal');
+            simState.ui.resetButton = document.getElementById('resetButton');
+            simState.ui.crossSectionToggle = document.getElementById('crossSectionToggle');
+            simState.ui.closeCrossSection = document.getElementById('closeCrossSection');
+            simState.ui.toggleSimulationButton = document.getElementById('toggleSimulation');
+
+            simState.ui.dataPressure = document.getElementById('dataPressure');
+            simState.ui.dataWindSpeed = document.getElementById('dataWindSpeed');
+            simState.ui.dataRainfall = document.getElementById('dataRainfall');
+            simState.ui.dataCategory = document.getElementById('dataCategory');
+            simState.ui.dataLifetime = document.getElementById('dataLifetime');
+            simState.ui.energyFuelBar = document.getElementById('energyFuelBar');
+            simState.ui.crossSectionOverlay = document.getElementById('crossSectionOverlay');
+            simState.ui.infoPopup = document.getElementById('infoPopup');
+            simState.ui.infoPopupText = document.getElementById('infoPopupText');
+
+
+            // Set initial values from UI elements
+            simState.oceanTemp = parseFloat(simState.ui.oceanTempSlider.value);
+            simState.humidity = parseFloat(simState.ui.humiditySlider.value);
+            simState.initialPressure = parseFloat(simState.ui.initialPressureSlider.value);
+            // Default latitude is equator (0)
+            simState.coriolisFactor = calculateCoriolisFactor(simState.latitude);
+            simState.windShear = parseFloat(simState.ui.windShearSlider.value);
+            simState.isOverLand = simState.ui.landfallToggle.checked;
+            simState.simulationSpeed = parseFloat(simState.ui.timeSpeedSlider.value);
+            
+            setupEventListeners();
+            resetSimulation(); // Initialize all values and UI
+            animationLoop(0); // Start the simulation loop
+        });
+    </script>
+</body>
+</html>

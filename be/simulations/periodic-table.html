@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Periodic Table Simulation</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Math.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.3.0/math.min.js"></script>
+    <style>
+        /* Custom scrollbar for better aesthetics */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+
+        .periodic-table-grid {
+            display: grid;
+            grid-template-columns: repeat(18, minmax(0, 1fr));
+            gap: 2px;
+            margin: auto;
+            max-width: 1400px; /* Max width for the table */
+        }
+        .element-cell {
+            background-color: #e0e7ff; /* Light blue default */
+            border: 1px solid #c7d2fe; /* Slightly darker blue border */
+            border-radius: 4px;
+            padding: 4px;
+            font-size: 0.75rem; /* text-xs */
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+            aspect-ratio: 1/1; /* Ensure cells are square-like */
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            user-select: none; /* Prevent text selection */
+        }
+        .element-cell:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+        .element-cell.selected {
+            border: 2px solid #3b82f6; /* Blue-500 */
+            box-shadow: 0 0 0 3px #93c5fd; /* Blue-300 ring */
+            transform: scale(1.05);
+            z-index: 10;
+        }
+        .element-cell .symbol {
+            font-size: 1.25rem; /* text-xl */
+            font-weight: bold;
+            line-height: 1;
+        }
+        .element-cell .atomic-number {
+            font-size: 0.65rem; /* text-xxs */
+            position: absolute;
+            top: 2px;
+            left: 3px;
+            line-height: 1;
+        }
+        .element-cell .atomic-mass {
+            font-size: 0.6rem; /* text-xxs */
+            position: absolute;
+            bottom: 2px;
+            right: 3px;
+            line-height: 1;
+        }
+        .element-cell.placeholder {
+            background-color: transparent !important;
+            border: none !important;
+            cursor: default;
+            pointer-events: none;
+        }
+        .element-cell.filter-hidden {
+            opacity: 0.2;
+            pointer-events: none;
+        }
+
+        /* Border colors for state of matter */
+        .temp-solid { border-color: #6ee7b7; /* Emerald-300 */ } /* Green border */
+        .temp-liquid { border-color: #60a5fa; /* Blue-400 */ } /* Blue border */
+        .temp-gas { border-color: #fca5a5; /* Red-300 */ } /* Red border */
+        .temp-synthetic { border-style: dashed; border-color: #9ca3af; /* Gray-400 */ }
+
+
+        /* Custom styles for the atomic structure builder */
+        .nucleus {
+            background-color: #ef4444; /* Red */
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 0.75rem;
+            z-index: 2;
+        }
+        .electron-shell {
+            border: 1px dashed #6b7280; /* Gray-500 */
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 1;
+        }
+        .electron {
+            background-color: #3b82f6; /* Blue-500 */
+            border-radius: 50%;
+            position: absolute;
+            z-index: 3;
+            animation: orbit 5s linear infinite; /* Basic orbit animation */
+        }
+
+        @keyframes orbit {
+            0% { transform: rotate(0deg) translateX(50%) rotate(0deg); }
+            100% { transform: rotate(360deg) translateX(50%) rotate(-360deg); }
+        }
+
+        .valence-electron {
+            background-color: #f59e0b; /* Amber-500 */
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans antialiased flex flex-col min-h-screen">
+
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-blue-600 to-indigo-700 text-white p-4 shadow-md">
+        <div class="container mx-auto flex justify-between items-center">
+            <h1 class="text-3xl font-extrabold tracking-tight">Interactive Periodic Table</h1>
+            <button id="resetButton" class="bg-blue-800 hover:bg-blue-900 text-white font-semibold py-2 px-4 rounded-full shadow-lg transition-all duration-300 ease-in-out transform hover:scale-105">Reset All</button>
+        </div>
+    </header>
+
+    <main class="flex-grow container mx-auto p-4 md:p-8 flex flex-col lg:flex-row gap-8">
+        <!-- Control Panel -->
+        <aside class="lg:w-1/4 xl:w-1/5 bg-white p-6 rounded-lg shadow-lg flex-shrink-0 order-2 lg:order-1">
+            <h2 class="text-xl font-bold mb-4 text-gray-700">Controls & Filters</h2>
+
+            <!-- Property Overlay -->
+            <div class="mb-6">
+                <label for="propertyOverlay" class="block text-sm font-medium text-gray-700 mb-2">Property Overlay:</label>
+                <select id="propertyOverlay" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md shadow-sm">
+                    <option value="none">None</option>
+                    <option value="atomicNumber">Atomic Number</option>
+                    <option value="atomicMass">Atomic Mass</option>
+                    <option value="electronegativity">Electronegativity</option>
+                    <option value="ionizationEnergy">Ionization Energy</option>
+                    <option value="atomicRadius">Atomic Radius (pm)</option>
+                    <option value="meltingPoint">Melting Point (°C)</option>
+                    <option value="boilingPoint">Boiling Point (°C)</option>
+                    <option value="density">Density (g/cm³)</option>
+                </select>
+                <div id="gradientLegend" class="w-full h-4 rounded-md mt-2" style="background: linear-gradient(to right, #bfdbfe, #ef4444);"></div>
+                <div class="flex justify-between text-xs text-gray-500 mt-1">
+                    <span id="legendMin">Min</span>
+                    <span id="legendMax">Max</span>
+                </div>
+            </div>
+
+            <!-- Category Filters -->
+            <div class="mb-6">
+                <h3 class="text-md font-semibold text-gray-700 mb-2">Category Filters:</h3>
+                <div class="grid grid-cols-2 gap-2 text-sm">
+                    <div>
+                        <label for="filterGroup" class="block text-gray-600">Group:</label>
+                        <select id="filterGroup" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                            <option value="all">All</option>
+                            <!-- Options populated by JS -->
+                        </select>
+                    </div>
+                    <div>
+                        <label for="filterPeriod" class="block text-gray-600">Period:</label>
+                        <select id="filterPeriod" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                            <option value="all">All</option>
+                            <!-- Options populated by JS -->
+                        </select>
+                    </div>
+                    <div>
+                        <label for="filterBlock" class="block text-gray-600">Block:</label>
+                        <select id="filterBlock" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                            <option value="all">All</option>
+                            <option value="s">s-block</option>
+                            <option value="p">p-block</option>
+                            <option value="d">d-block</option>
+                            <option value="f">f-block</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="filterClassification" class="block text-gray-600">Class:</label>
+                        <select id="filterClassification" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                            <option value="all">All</option>
+                            <option value="metal">Metal</option>
+                            <option value="nonmetal">Nonmetal</option>
+                            <option value="metalloid">Metalloid</option>
+                        </select>
+                    </div>
+                    <div class="col-span-2">
+                        <label for="filterState" class="block text-gray-600">State (dynamic):</label>
+                        <select id="filterState" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                            <option value="all">All</option>
+                            <option value="solid">Solid</option>
+                            <option value="liquid">Liquid</option>
+                            <option value="gas">Gas</option>
+                            <option value="synthetic">Synthetic</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Temperature Slider -->
+            <div class="mb-6">
+                <label for="temperatureSlider" class="block text-sm font-medium text-gray-700 mb-2">Temperature: <span id="temperatureValue">25</span> °C</label>
+                <input type="range" id="temperatureSlider" min="-273" max="3500" value="25" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer range-lg accent-blue-500">
+            </div>
+
+            <!-- Atomic Structure Builder Toggle -->
+            <div class="mb-4">
+                <button id="toggleBuilderBtn" class="w-full bg-indigo-500 hover:bg-indigo-600 text-white font-semibold py-2 px-4 rounded-md shadow-md transition-colors duration-200">
+                    Open Atomic Structure Builder
+                </button>
+            </div>
+            
+            <div class="text-xs text-gray-500 italic mt-6 space-y-2">
+                <p><strong>Challenge 1:</strong> Select "Electronegativity" overlay. Where are the most/least electronegative elements found? Why?</p>
+                <p><strong>Challenge 3:</strong> Choose Group 17. Observe trends in atomic radius/ionization energy down the group using overlays. How does this relate to electron shells?</p>
+            </div>
+        </aside>
+
+        <!-- Main Content Area: Periodic Table & Info Panel & Trend Graph -->
+        <section class="flex-grow order-1 lg:order-2 flex flex-col gap-8">
+            <!-- Periodic Table Display -->
+            <div id="periodicTable" class="periodic-table-grid bg-white p-4 md:p-6 rounded-lg shadow-lg">
+                <!-- Elements will be rendered here by JavaScript -->
+            </div>
+
+            <!-- Detailed Element Information Panel -->
+            <div id="detailedInfoPanel" class="bg-white p-6 rounded-lg shadow-lg hidden">
+                <div class="flex items-center justify-between mb-4 pb-4 border-b border-gray-200">
+                    <h2 class="text-3xl font-bold text-gray-800"><span id="infoSymbol" class="font-mono"></span> <span id="infoName"></span></h2>
+                    <span id="infoAtomicNumber" class="text-4xl font-extrabold text-blue-600"></span>
+                    <button id="closeInfoPanel" class="text-gray-500 hover:text-gray-700 text-2xl font-bold">×</button>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <h3 class="text-xl font-semibold mb-3 text-gray-700">Key Properties</h3>
+                        <div class="space-y-2 text-sm">
+                            <p><strong>Atomic Mass:</strong> <span id="infoAtomicMass"></span> u</p>
+                            <p><strong>Group:</strong> <span id="infoGroup"></span></p>
+                            <p><strong>Period:</strong> <span id="infoPeriod"></span></p>
+                            <p><strong>Block:</strong> <span id="infoBlock"></span>-block</p>
+                            <p><strong>Classification:</strong> <span id="infoClassification"></span></p>
+                            <p><strong>State (at <span id="infoTempDisplay"></span>°C):</strong> <span id="infoState"></span></p>
+                            <p><strong>Electronegativity:</strong> <span id="infoElectronegativity"></span></p>
+                            <p><strong>Ionization Energy:</strong> <span id="infoIonizationEnergy"></span> kJ/mol</p>
+                            <p><strong>Atomic Radius:</strong> <span id="infoAtomicRadius"></span> pm</p>
+                            <p><strong>Melting Point:</strong> <span id="infoMeltingPoint"></span> °C</p>
+                            <p><strong>Boiling Point:</strong> <span id="infoBoilingPoint"></span> °C</p>
+                            <p><strong>Density:</strong> <span id="infoDensity"></span> g/cm³</p>
+                            <p><strong>Oxidation States:</strong> <span id="infoOxidationStates"></span></p>
+                            <p><strong>Electron Config:</strong> <span id="infoElectronConfiguration"></span></p>
+                        </div>
+                        <div class="mt-4 p-3 bg-blue-50 text-blue-800 rounded-md text-sm italic" id="infoUses"></div>
+                        <div class="mt-4 p-3 bg-yellow-50 text-yellow-800 rounded-md text-sm italic" id="infoHalfLife" style="display: none;"></div>
+                    </div>
+
+                    <div>
+                        <h3 class="text-xl font-semibold mb-3 text-gray-700">Atomic Model</h3>
+                        <div class="w-full h-64 border border-gray-200 rounded-md mb-4 relative flex items-center justify-center bg-gray-50">
+                            <canvas id="atomicModelCanvas" class="w-full h-full"></canvas>
+                            <div class="absolute bottom-2 right-2 flex space-x-2">
+                                <button id="bohrModelBtn" class="bg-blue-200 hover:bg-blue-300 text-blue-800 text-xs px-2 py-1 rounded-full">Bohr</button>
+                                <button id="cloudModelBtn" class="bg-gray-200 hover:bg-gray-300 text-gray-800 text-xs px-2 py-1 rounded-full">Cloud (WIP)</button>
+                            </div>
+                        </div>
+
+                        <h3 class="text-xl font-semibold mb-3 text-gray-700">Common Isotopes</h3>
+                        <ul id="infoIsotopes" class="list-disc list-inside text-sm text-gray-700 space-y-1 bg-gray-50 p-3 rounded-md max-h-40 overflow-y-auto">
+                            <!-- Isotopes will be listed here -->
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Trend Graph -->
+            <div id="trendGraphContainer" class="bg-white p-6 rounded-lg shadow-lg hidden">
+                <h3 class="text-xl font-bold mb-4 text-gray-700">Periodic Trend: <span id="trendGraphTitle"></span></h3>
+                <canvas id="trendChart" class="w-full h-80"></canvas>
+            </div>
+            
+            <div class="text-xs text-gray-500 italic">
+                <p><strong>Challenge 4:</strong> Use the "Temperature Slider" to change ambient temperature. Observe which elements change their state of matter (indicated by border color). Which elements are gases at room temperature, liquids, and solids?</p>
+            </div>
+        </section>
+    </main>
+
+    <!-- Atomic Structure Builder Modal -->
+    <div id="atomicBuilderModal" class="fixed inset-0 bg-gray-800 bg-opacity-75 flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-white rounded-lg shadow-2xl p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b pb-3 mb-4">
+                <h2 class="text-2xl font-bold text-gray-800">Atomic Structure Builder</h2>
+                <button id="closeBuilderBtn" class="text-gray-500 hover:text-gray-700 text-3xl font-bold">×</button>
+            </div>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Builder Controls -->
+                <div>
+                    <h3 class="text-xl font-semibold mb-4 text-gray-700">Adjust Subatomic Particles:</h3>
+                    
+                    <div class="mb-4">
+                        <label for="builderProtons" class="block text-sm font-medium text-gray-700 mb-2">Protons: <span id="builderProtonsValue" class="font-semibold text-blue-600">1</span></label>
+                        <input type="range" id="builderProtons" min="1" max="118" value="1" class="w-full h-2 bg-blue-200 rounded-lg appearance-none cursor-pointer accent-blue-600">
+                    </div>
+                    <div class="mb-4">
+                        <label for="builderNeutrons" class="block text-sm font-medium text-gray-700 mb-2">Neutrons: <span id="builderNeutronsValue" class="font-semibold text-gray-600">0</span></label>
+                        <input type="range" id="builderNeutrons" min="0" max="180" value="0" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-gray-600">
+                    </div>
+                    <div class="mb-6">
+                        <label for="builderElectrons" class="block text-sm font-medium text-gray-700 mb-2">Electrons: <span id="builderElectronsValue" class="font-semibold text-green-600">1</span></label>
+                        <input type="range" id="builderElectrons" min="0" max="118" value="1" class="w-full h-2 bg-green-200 rounded-lg appearance-none cursor-pointer accent-green-600">
+                    </div>
+
+                    <div class="p-4 bg-blue-50 border border-blue-200 rounded-md text-sm mb-4">
+                        <p class="font-semibold text-blue-800">Current Element:</p>
+                        <p><strong>Identity:</strong> <span id="builderElementName" class="text-blue-700">Hydrogen</span> (<span id="builderElementSymbol" class="font-mono text-blue-700">H</span>)</p>
+                        <p><strong>Atomic Number (Z):</strong> <span id="builderAtomicNumber">1</span></p>
+                        <p><strong>Mass Number (A):</strong> <span id="builderMassNumber">1</span></p>
+                        <p><strong>Charge:</strong> <span id="builderCharge">0</span></p>
+                        <p><strong>Stability:</strong> <span id="builderStability">Stable</span></p>
+                        <p class="mt-2 text-xs text-gray-600">The number of <span class="font-bold text-blue-600">protons</span> defines the element.</p>
+                        <p class="text-xs text-gray-600">Changes in <span class="font-bold text-green-600">electrons</span> affect charge (ions).</p>
+                        <p class="text-xs text-gray-600">Changes in <span class="font-bold text-gray-600">neutrons</span> create isotopes (affect mass and stability).</p>
+                    </div>
+                </div>
+
+                <!-- Builder Visualization -->
+                <div>
+                    <h3 class="text-xl font-semibold mb-4 text-gray-700">Atomic Structure Visualization:</h3>
+                    <div class="w-full h-80 border border-gray-200 rounded-md bg-gray-50 relative flex items-center justify-center">
+                        <canvas id="builderAtomicCanvas" class="w-full h-full"></canvas>
+                    </div>
+                    <div class="mt-4 p-3 bg-green-50 text-green-800 rounded-md text-sm italic">
+                        <p><strong>Challenge 2:</strong> Start with Hydrogen. Add a proton. What changes? Add an electron to a neutral atom. Remove a neutron. How do these affect identity, position, mass, and stability?</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="bg-gray-200 text-gray-600 text-center p-4 mt-8 shadow-inner">
+        <p>&copy; 2023 Interactive Simulation Architect. All rights reserved.</p>
+    </footer>
+
+    <script>
+        // Data for Periodic Table Elements
+        const elementsData = [
+            { id: 1, name: "Hydrogen", symbol: "H", atomicMass: 1.008, group: 1, period: 1, block: "s", classification: "nonmetal", electronegativity: 2.20, ionizationEnergy: 1312.0, atomicRadius: 53, meltingPoint: -259.1, boilingPoint: -252.9, density: 0.08988, oxidationStates: [-1, 1], electronConfiguration: "1s¹", originalStateOfMatter: "gas", uses: "Rocket fuel, chemical feedstock.", isotopes: [{ neutrons: 0, abundance: 99.985, stable: true, name: "Protium" }, { neutrons: 1, abundance: 0.015, stable: true, name: "Deuterium" }], isSynthetic: false },
+            { id: 2, name: "Helium", symbol: "He", atomicMass: 4.0026, group: 18, period: 1, block: "s", classification: "nonmetal", electronegativity: null, ionizationEnergy: 2372.3, atomicRadius: 31, meltingPoint: -272.2, boilingPoint: -268.9, density: 0.1785, oxidationStates: [], electronConfiguration: "1s²", originalStateOfMatter: "gas", uses: "Balloons, cryogenics.", isotopes: [{ neutrons: 1, abundance: 0.000137, stable: true }, { neutrons: 2, abundance: 99.999863, stable: true }], isSynthetic: false },
+            { id: 3, name: "Lithium", symbol: "Li", atomicMass: 6.94, group: 1, period: 2, block: "s", classification: "metal", electronegativity: 0.98, ionizationEnergy: 520.2, atomicRadius: 167, meltingPoint: 180.5, boilingPoint: 1342, density: 0.534, oxidationStates: [1], electronConfiguration: "[He] 2s¹", originalStateOfMatter: "solid", uses: "Batteries, alloys.", isotopes: [{ neutrons: 3, abundance: 7.59, stable: true }, { neutrons: 4, abundance: 92.41, stable: true }], isSynthetic: false },
+            { id: 4, name: "Beryllium", symbol: "Be", atomicMass: 9.0122, group: 2, period: 2, block: "s", classification: "metal", electronegativity: 1.57, ionizationEnergy: 899.5, atomicRadius: 112, meltingPoint: 1287, boilingPoint: 2470, density: 1.85, oxidationStates: [2], electronConfiguration: "[He] 2s²", originalStateOfMatter: "solid", uses: "Alloys, X-ray windows.", isotopes: [{ neutrons: 5, abundance: 100, stable: true }], isSynthetic: false },
+            { id: 5, name: "Boron", symbol: "B", atomicMass: 10.81, group: 13, period: 2, block: "p", classification: "metalloid", electronegativity: 2.04, ionizationEnergy: 800.6, atomicRadius: 87, meltingPoint: 2075, boilingPoint: 4000, density: 2.34, oxidationStates: [3], electronConfiguration: "[He] 2s² 2p¹", originalStateOfMatter: "solid", uses: "Detergents, heat-resistant glass.", isotopes: [{ neutrons: 5, abundance: 19.9, stable: true }, { neutrons: 6, abundance: 80.1, stable: true }], isSynthetic: false },
+            { id: 6, name: "Carbon", symbol: "C", atomicMass: 12.011, group: 14, period: 2, block: "p", classification: "nonmetal", electronegativity: 2.55, ionizationEnergy: 1086.5, atomicRadius: 67, meltingPoint: 3500, boilingPoint: 4827, density: 2.26, oxidationStates: [-4, -3, -2, -1, 1, 2, 3, 4], electronConfiguration: "[He] 2s² 2p²", originalStateOfMatter: "solid", uses: "Life, fuels, materials.", isotopes: [{ neutrons: 6, abundance: 98.93, stable: true }, { neutrons: 7, abundance: 1.07, stable: true }], isSynthetic: false },
+            { id: 7, name: "Nitrogen", symbol: "N", atomicMass: 14.007, group: 15, period: 2, block: "p", classification: "nonmetal", electronegativity: 3.04, ionizationEnergy: 1402.3, atomicRadius: 56, meltingPoint: -210.0, boilingPoint: -195.8, density: 1.251, oxidationStates: [-3, -2, -1, 1, 2, 3, 4, 5], electronConfiguration: "[He] 2s² 2p³", originalStateOfMatter: "gas", uses: "Fertilizers, inert atmosphere.", isotopes: [{ neutrons: 7, abundance: 99.632, stable: true }, { neutrons: 8, abundance: 0.368, stable: true }], isSynthetic: false },
+            { id: 8, name: "Oxygen", symbol: "O", atomicMass: 15.999, group: 16, period: 2, block: "p", classification: "nonmetal", electronegativity: 3.44, ionizationEnergy: 1313.9, atomicRadius: 48, meltingPoint: -218.8, boilingPoint: -183.0, density: 1.429, oxidationStates: [-2, -1, 1, 2], electronConfiguration: "[He] 2s² 2p⁴", originalStateOfMatter: "gas", uses: "Respiration, combustion.", isotopes: [{ neutrons: 8, abundance: 99.757, stable: true }], isSynthetic: false },
+            { id: 9, name: "Fluorine", symbol: "F", atomicMass: 18.998, group: 17, period: 2, block: "p", classification: "nonmetal", electronegativity: 3.98, ionizationEnergy: 1681.0, atomicRadius: 42, meltingPoint: -219.6, boilingPoint: -188.1, density: 1.696, oxidationStates: [-1], electronConfiguration: "[He] 2s² 2p⁵", originalStateOfMatter: "gas", uses: "Fluoridation, refrigerants.", isotopes: [{ neutrons: 10, abundance: 100, stable: true }], isSynthetic: false },
+            { id: 10, name: "Neon", symbol: "Ne", atomicMass: 20.180, group: 18, period: 2, block: "p", classification: "nonmetal", electronegativity: null, ionizationEnergy: 2080.7, atomicRadius: 38, meltingPoint: -248.6, boilingPoint: -246.1, density: 0.9, oxidationStates: [], electronConfiguration: "[He] 2s² 2p⁶", originalStateOfMatter: "gas", uses: "Neon lights, lasers.", isotopes: [{ neutrons: 10, abundance: 90.48, stable: true }], isSynthetic: false },
+            { id: 11, name: "Sodium", symbol: "Na", atomicMass: 22.990, group: 1, period: 3, block: "s", classification: "metal", electronegativity: 0.93, ionizationEnergy: 495.8, atomicRadius: 190, meltingPoint: 97.8, boilingPoint: 883, density: 0.968, oxidationStates: [1], electronConfiguration: "[Ne] 3s¹", originalStateOfMatter: "solid", uses: "Table salt, street lights.", isotopes: [{ neutrons: 12, abundance: 100, stable: true }], isSynthetic: false },
+            { id: 12, name: "Magnesium", symbol: "Mg", atomicMass: 24.305, group: 2, period: 3, block: "s", classification: "metal", electronegativity: 1.31, ionizationEnergy: 737.7, atomicRadius: 160, meltingPoint: 650, boilingPoint: 1091, density: 1.738, oxidationStates: [2], electronConfiguration: "[Ne] 3s²", originalStateOfMatter: "solid", uses: "Alloys, pyrotechnics.", isotopes: [{ neutrons: 12, abundance: 78.99, stable: true }], isSynthetic: false },
+            { id: 13, name: "Aluminum", symbol: "Al", atomicMass: 26.982, group: 13, period: 3, block: "p", classification: "metal", electronegativity: 1.61, ionizationEnergy: 577.5, atomicRadius: 143, meltingPoint: 660.3, boilingPoint: 2519, density: 2.7, oxidationStates: [3], electronConfiguration: "[Ne] 3s² 3p¹", originalStateOfMatter: "solid", uses: "Aircraft, cans, foils.", isotopes: [{ neutrons: 14, abundance: 100, stable: true }], isSynthetic: false },
+            { id: 14, name: "Silicon", symbol: "Si", atomicMass: 28.085, group: 14, period: 3, block: "p", classification: "metalloid", electronegativity: 1.90, ionizationEnergy: 786.5, atomicRadius: 111, meltingPoint: 1414, boilingPoint: 3265, density: 2.3296, oxidationStates: [-4, 2, 4], electronConfiguration: "[Ne] 3s² 3p²", originalStateOfMatter: "solid", uses: "Semiconductors, glass.", isotopes: [{ neutrons: 14, abundance: 92.23, stable: true }], isSynthetic: false },
+            { id: 15, name: "Phosphorus", symbol: "P", atomicMass: 30.974, group: 15, period: 3, block: "p", classification: "nonmetal", electronegativity: 2.19, ionizationEnergy: 1011.8, atomicRadius: 107, meltingPoint: 44.1, boilingPoint: 280.5, density: 1.82, oxidationStates: [-3, 3, 5], electronConfiguration: "[Ne] 3s² 3p³", originalStateOfMatter: "solid", uses: "Fertilizers, detergents.", isotopes: [{ neutrons: 16, abundance: 100, stable: true }], isSynthetic: false },
+            { id: 16, name: "Sulfur", symbol: "S", atomicMass: 32.06, group: 16, period: 3, block: "p", classification: "nonmetal", electronegativity: 2.58, ionizationEnergy: 999.6, atomicRadius: 103, meltingPoint: 115.2, boilingPoint: 444.6, density: 2.07, oxidationStates: [-2, 2, 4, 6], electronConfiguration: "[Ne] 3s² 3p⁴", originalStateOfMatter: "solid", uses: "Sulfuric acid, rubber.", isotopes: [{ neutrons: 16, abundance: 94.99, stable: true }], isSynthetic: false },
+            { id: 17, name: "Chlorine", symbol: "Cl", atomicMass: 35.45, group: 17, period: 3, block: "p", classification: "nonmetal", electronegativity: 3.16, ionizationEnergy: 1251.2, atomicRadius: 99, meltingPoint: -101.5, boilingPoint: -34.0, density: 3.214, oxidationStates: [-1, 1, 3, 5, 7], electronConfiguration: "[Ne] 3s² 3p⁵", originalStateOfMatter: "gas", uses: "Disinfectant, PVC.", isotopes: [{ neutrons: 18, abundance: 75.77, stable: true }, { neutrons: 20, abundance: 24.23, stable: true }], isSynthetic: false },
+            { id: 18, name: "Argon", symbol: "Ar", atomicMass: 39.948, group: 18, period: 3, block: "p", classification: "nonmetal", electronegativity: null, ionizationEnergy: 1520.6, atomicRadius: 71, meltingPoint: -189.3, boilingPoint: -185.8, density: 1.784, oxidationStates: [], electronConfiguration: "[Ne] 3s² 3p⁶", originalStateOfMatter: "gas", uses: "Welding, fluorescent lamps.", isotopes: [{ neutrons: 22, abundance: 99.60, stable: true }], isSynthetic: false },
+            { id: 19, name: "Potassium", symbol: "K", atomicMass: 39.098, group: 1, period: 4, block: "s", classification: "metal", electronegativity: 0.82, ionizationEnergy: 418.8, atomicRadius: 227, meltingPoint: 63.5, boilingPoint: 759, density: 0.862, oxidationStates: [1], electronConfiguration: "[Ar] 4s¹", originalStateOfMatter: "solid", uses: "Fertilizers, soaps.", isotopes: [{ neutrons: 20, abundance: 93.258, stable: true }], isSynthetic: false },
+            { id: 20, name: "Calcium", symbol: "Ca", atomicMass: 40.078, group: 2, period: 4, block: "s", classification: "metal", electronegativity: 1.00, ionizationEnergy: 589.8, atomicRadius: 197, meltingPoint: 842, boilingPoint: 1484, density: 1.55, oxidationStates: [2], electronConfiguration: "[Ar] 4s²", originalStateOfMatter: "solid", uses: "Bones, cement.", isotopes: [{ neutrons: 20, abundance: 96.941, stable: true }], isSynthetic: false },
+            { id: 21, name: "Scandium", symbol: "Sc", atomicMass: 44.956, group: 3, period: 4, block: "d", classification: "metal", electronegativity: 1.36, ionizationEnergy: 633.1, atomicRadius: 162, meltingPoint: 1541, boilingPoint: 2836, density: 2.985, oxidationStates: [3], electronConfiguration: "[Ar] 3d¹ 4s²", originalStateOfMatter: "solid", uses: "Aerospace, sports equipment.", isotopes: [{ neutrons: 24, abundance: 100, stable: true }], isSynthetic: false },
+            { id: 22, name: "Titanium", symbol: "Ti", atomicMass: 47.867, group: 4, period: 4, block: "d", classification: "metal", electronegativity: 1.54, ionizationEnergy: 658.8, atomicRadius: 147, meltingPoint: 1668, boilingPoint: 3287, density: 4.506, oxidationStates: [2, 3, 4], electronConfiguration: "[Ar] 3d² 4s²", originalStateOfMatter: "solid", uses: "Aerospace, medical implants.", isotopes: [{ neutrons: 26, abundance: 73.72, stable: true }], isSynthetic: false },
+            { id: 23, name: "Vanadium", symbol: "V", atomicMass: 50.942, group: 5, period: 4, block: "d", classification: "metal", electronegativity: 1.63, ionizationEnergy: 650.9, atomicRadius: 134, meltingPoint: 1910, boilingPoint: 3407, density: 6.11, oxidationStates: [2, 3, 4, 5], electronConfiguration: "[Ar] 3d³ 4s²", originalStateOfMatter: "solid", uses: "Steel alloys, catalysts.", isotopes: [{ neutrons: 28, abundance: 99.75, stable: true }], isSynthetic: false },
+            { id: 24, name: "Chromium", symbol: "Cr", atomicMass: 51.996, group: 6, period: 4, block: "d", classification: "metal", electronegativity: 1.66, ionizationEnergy: 652.9, atomicRadius: 128, meltingPoint: 1907, boilingPoint: 2671, density: 7.19, oxidationStates: [2, 3, 6], electronConfiguration: "[Ar] 3d⁵ 4s¹", originalStateOfMatter: "solid", uses: "Stainless steel, plating.", isotopes: [{ neutrons: 28, abundance: 83.789, stable: true }], isSynthetic: false },
+            { id: 25, name: "Manganese", symbol: "Mn", atomicMass: 54.938, group: 7, period: 4, block: "d", classification: "metal", electronegativity: 1.55, ionizationEnergy: 717.3, atomicRadius: 127, meltingPoint: 1246, boilingPoint: 2061, density: 7.47, oxidationStates: [2, 3, 4, 6, 7], electronConfiguration: "[Ar] 3d⁵ 4s²", originalStateOfMatter: "solid", uses: "Steel alloys, batteries.", isotopes: [{ neutrons: 30, abundance: 100, stable: true }], isSynthetic: false },
+            { id: 26, name: "Iron", symbol: "Fe", atomicMass: 55.845, group: 8, period: 4, block: "d", classification: "metal", electronegativity: 1.83, ionizationEnergy: 762.5, atomicRadius: 126, meltingPoint: 1538, boilingPoint: 2862, density: 7.874, oxidationStates: [2, 3], electronConfiguration: "[Ar] 3d⁶ 4s²", originalStateOfMatter: "solid", uses: "Steel, biological processes.", isotopes: [{ neutrons: 30, abundance: 91.754, stable: true }], isSynthetic: false },
+            { id: 27, name: "Cobalt", symbol: "Co", atomicMass: 58.933, group: 9, period: 4, block: "d", classification: "metal", electronegativity: 1.88, ionizationEnergy: 760.4, atomicRadius: 125, meltingPoint: 1495, boilingPoint: 2927, density: 8.90, oxidationStates: [2, 3], electronConfiguration: "[Ar] 3d⁷ 4s²", originalStateOfMatter: "solid", uses: "Alloys, pigments.", isotopes: [{ neutrons: 32, abundance: 100, stable: true }], isSynthetic: false },
+            { id: 28, name: "Nickel", symbol: "Ni", atomicMass: 58.693, group: 10, period: 4, block: "d", classification: "metal", electronegativity: 1.91, ionizationEnergy: 737.1, atomicRadius: 124, meltingPoint: 1455, boilingPoint: 2913, density: 8.908, oxidationStates: [2, 3], electronConfiguration: "[Ar] 3d⁸ 4s²", originalStateOfMatter: "solid", uses: "Coins, alloys, batteries.", isotopes: [{ neutrons: 30, abundance: 68.077, stable: true }], isSynthetic: false },
+            { id: 29, name: "Copper", symbol: "Cu", atomicMass: 63.546, group: 11, period: 4, block: "d", classification: "metal", electronegativity: 1.90, ionizationEnergy: 745.5, atomicRadius: 128, meltingPoint: 1084.6, boilingPoint: 2562, density: 8.96, oxidationStates: [1, 2], electronConfiguration: "[Ar] 3d¹⁰ 4s¹", originalStateOfMatter: "solid", uses: "Wiring, plumbing, coins.", isotopes: [{ neutrons: 34, abundance: 69.17, stable: true }], isSynthetic: false },
+            { id: 30, name: "Zinc", symbol: "Zn", atomicMass: 65.38, group: 12, period: 4, block: "d", classification: "metal", electronegativity: 1.65, ionizationEnergy: 906.4, atomicRadius: 139, meltingPoint: 419.5, boilingPoint: 907, density: 7.134, oxidationStates: [2], electronConfiguration: "[Ar] 3d¹⁰ 4s²", originalStateOfMatter: "solid", uses: "Galvanizing, brass.", isotopes: [{ neutrons: 34, abundance: 48.63, stable: true }], isSynthetic: false },
+            { id: 31, name: "Gallium", symbol: "Ga", atomicMass: 69.723, group: 13, period: 4, block: "p", classification: "metal", electronegativity: 1.81, ionizationEnergy: 578.8, atomicRadius: 136, meltingPoint: 29.76, boilingPoint: 2204, density: 5.904, oxidationStates: [3], electronConfiguration: "[Ar] 3d¹⁰ 4s² 4p¹", originalStateOfMatter: "solid", uses: "Semiconductors, thermometers.", isotopes: [{ neutrons: 38, abundance: 60.108, stable: true }], isSynthetic: false },
+            { id: 32, name: "Germanium", symbol: "Ge", atomicMass: 72.63, group: 14, period: 4, block: "p", classification: "metalloid", electronegativity: 2.01, ionizationEnergy: 762.2, atomicRadius: 122, meltingPoint: 938.2, boilingPoint: 2833, density: 5.323, oxidationStates: [-4, 2, 4], electronConfiguration: "[Ar] 3d¹⁰ 4s² 4p²", originalStateOfMatter: "solid", uses: "Semiconductors, fiber optics.", isotopes: [{ neutrons: 40, abundance: 20.57, stable: true }], isSynthetic: false },
+            { id: 33, name: "Arsenic", symbol: "As", atomicMass: 74.922, group: 15, period: 4, block: "p", classification: "metalloid", electronegativity: 2.18, ionizationEnergy: 947.0, atomicRadius: 114, meltingPoint: 817, boilingPoint: 614, density: 5.72, oxidationStates: [-3, 3, 5], electronConfiguration: "[Ar] 3d¹⁰ 4s² 4p³", originalStateOfMatter: "solid", uses: "Pesticides, semiconductors.", isotopes: [{ neutrons: 42, abundance: 100, stable: true }], isSynthetic: false },
+            { id: 34, name: "Selenium", symbol: "Se", atomicMass: 78.971, group: 16, period: 4, block: "p", classification: "nonmetal", electronegativity: 2.55, ionizationEnergy: 941.0, atomicRadius: 103, meltingPoint: 221, boilingPoint: 685, density: 4.819, oxidationStates: [-2, 2, 4, 6], electronConfiguration: "[Ar] 3d¹⁰ 4s² 4p⁴", originalStateOfMatter: "solid", uses: "Photocells, pigments.", isotopes: [{ neutrons: 44, abundance: 49.61, stable: true }], isSynthetic: false },
+            { id: 35, name: "Bromine", symbol: "Br", atomicMass: 79.904, group: 17, period: 4, block: "p", classification: "nonmetal", electronegativity: 2.96, ionizationEnergy: 1139.9, atomicRadius: 94, meltingPoint: -7.2, boilingPoint: 58.8, density: 3.1028, oxidationStates: [-1, 1, 3, 5], electronConfiguration: "[Ar] 3d¹⁰ 4s² 4p⁵", originalStateOfMatter: "liquid", uses: "Fire retardants, dyes.", isotopes: [{ neutrons: 44, abundance: 50.69, stable: true }], isSynthetic: false },
+            { id: 36, name: "Krypton", symbol: "Kr", atomicMass: 83.798, group: 18, period: 4, block: "p", classification: "nonmetal", electronegativity: 3.00, ionizationEnergy: 1350.8, atomicRadius: 88, meltingPoint: -157.4, boilingPoint: -153.2, density: 3.75, oxidationStates: [2], electronConfiguration: "[Ar] 3d¹⁰ 4s² 4p⁶", originalStateOfMatter: "gas", uses: "Lasers, lighting.", isotopes: [{ neutrons: 48, abundance: 57.36, stable: true }], isSynthetic: false },
+            { id: 37, name: "Rubidium", symbol: "Rb", atomicMass: 85.468, group: 1, period: 5, block: "s", classification: "metal", electronegativity: 0.82, ionizationEnergy: 403.0, atomicRadius: 248, meltingPoint: 39.3, boilingPoint: 688, density: 1.532, oxidationStates: [1], electronConfiguration: "[Kr] 5s¹", originalStateOfMatter: "solid", uses: "Atomic clocks, photocells.", isotopes: [{ neutrons: 48, abundance: 72.17, stable: true }], isSynthetic: false },
+            { id: 38, name: "Strontium", symbol: "Sr", atomicMass: 87.62, group: 2, period: 5, block: "s", classification: "metal", electronegativity: 0.95, ionizationEnergy: 549.5, atomicRadius: 215, meltingPoint: 777, boilingPoint: 1382, density: 2.64, oxidationStates: [2], electronConfiguration: "[Kr] 5s²", originalStateOfMatter: "solid", uses: "Fireworks, phosphors.", isotopes: [{ neutrons: 50, abundance: 82.58, stable: true }], isSynthetic: false },
+            { id: 39, name: "Yttrium", symbol: "Y", atomicMass: 88.906, group: 3, period: 5, block: "d", classification: "metal", electronegativity: 1.22, ionizationEnergy: 600.0, atomicRadius: 180, meltingPoint: 1522, boilingPoint: 3338, density: 4.472, oxidationStates: [3], electronConfiguration: "[Kr] 4d¹ 5s²", originalStateOfMatter: "solid", uses: "Lasers, superconductors.", isotopes: [{ neutrons: 50, abundance: 100, stable: true }], isSynthetic: false },
+            { id: 40, name: "Zirconium", symbol: "Zr", atomicMass: 91.224, group: 4, period: 5, block: "d", classification: "metal", electronegativity: 1.33, ionizationEnergy: 640.1, atomicRadius: 160, meltingPoint: 1855, boilingPoint: 4409, density: 6.511, oxidationStates: [4], electronConfiguration: "[Kr] 4d² 5s²", originalStateOfMatter: "solid", uses: "Nuclear reactors, alloys.", isotopes: [{ neutrons: 50, abundance: 51.45, stable: true }], isSynthetic: false },
+            { id: 41, name: "Niobium", symbol: "Nb", atomicMass: 92.906, group: 5, period: 5, block: "d", classification: "metal", electronegativity: 1.6, ionizationEnergy: 652.1, atomicRadius: 147, meltingPoint: 2477, boilingPoint: 4744, density: 8.57, oxidationStates: [3, 5], electronConfiguration: "[Kr] 4d⁴ 5s¹", originalStateOfMatter: "solid", uses: "Superconductors, alloys.", isotopes: [{ neutrons: 52, abundance: 100, stable: true }], isSynthetic: false },
+            { id: 42, name: "Molybdenum", symbol: "Mo", atomicMass: 95.96, group: 6, period: 5, block: "d", classification: "metal", electronegativity: 2.16, ionizationEnergy: 684.3, atomicRadius: 139, meltingPoint: 2623, boilingPoint: 4639, density: 10.28, oxidationStates: [2, 3, 4, 5, 6], electronConfiguration: "[Kr] 4d⁵ 5s¹", originalStateOfMatter: "solid", uses: "Alloys, catalysts.", isotopes: [{ neutrons: 52, abundance: 24.13, stable: true }], isSynthetic: false },
+            { id: 43, name: "Technetium", symbol: "Tc", atomicMass: 98, group: 7, period: 5, block: "d", classification: "metal", electronegativity: 1.9, ionizationEnergy: 702.0, atomicRadius: 136, meltingPoint: 2157, boilingPoint: 4265, density: 11.5, oxidationStates: [4, 6, 7], electronConfiguration: "[Kr] 4d⁵ 5s²", originalStateOfMatter: "solid", uses: "Medical imaging (radioactive).", isotopes: [{ neutrons: 55, abundance: 0, stable: false, halfLife: "2.6M years" }], isSynthetic: false },
+            { id: 44, name: "Ruthenium", symbol: "Ru", atomicMass: 101.07, group: 8, period: 5, block: "d", classification: "metal", electronegativity: 2.2, ionizationEnergy: 710.2, atomicRadius: 134, meltingPoint: 2334, boilingPoint: 4150, density: 12.45, oxidationStates: [2, 3, 4, 6, 8], electronConfiguration: "[Kr] 4d⁷ 5s¹", originalStateOfMatter: "solid", uses: "Hardener in alloys, catalysts.", isotopes: [{ neutrons: 57, abundance: 31.55, stable: true }], isSynthetic: false },
+            { id: 45, name: "Rhodium", symbol: "Rh", atomicMass: 102.91, group: 9, period: 5, block: "d", classification: "metal", electronegativity: 2.28, ionizationEnergy: 719.7, atomicRadius: 134, meltingPoint: 1964, boilingPoint: 3695, density: 12.41, oxidationStates: [2, 3], electronConfiguration: "[Kr] 4d⁸ 5s¹", originalStateOfMatter: "solid", uses: "Catalytic converters, jewelry.", isotopes: [{ neutrons: 58, abundance: 100, stable: true }], isSynthetic: false },
+            { id: 46, name: "Palladium", symbol: "Pd", atomicMass: 106.42, group: 10, period: 5, block: "d", classification: "metal", electronegativity: 2.20, ionizationEnergy: 804.4, atomicRadius: 137, meltingPoint: 1555, boilingPoint: 2963, density: 12.02, oxidationStates: [2, 4], electronConfiguration: "[Kr] 4d¹⁰", originalStateOfMatter: "solid", uses: "Catalytic converters, dentistry.", isotopes: [{ neutrons: 60, abundance: 27.33, stable: true }], isSynthetic: false },
+            { id: 47, name: "Silver", symbol: "Ag", atomicMass: 107.87, group: 11, period: 5, block: "d", classification: "metal", electronegativity: 1.93, ionizationEnergy: 731.0, atomicRadius: 144, meltingPoint: 961.8, boilingPoint: 2162, density: 10.49, oxidationStates: [1, 2], electronConfiguration: "[Kr] 4d¹⁰ 5s¹", originalStateOfMatter: "solid", uses: "Jewelry, photography, currency.", isotopes: [{ neutrons: 60, abundance: 51.839, stable: true }], isSynthetic: false },
+            { id: 48, name: "Cadmium", symbol: "Cd", atomicMass: 112.41, group: 12, period: 5, block: "d", classification: "metal", electronegativity: 1.69, ionizationEnergy: 867.8, atomicRadius: 151, meltingPoint: 321.1, boilingPoint: 767, density: 8.65, oxidationStates: [2], electronConfiguration: "[Kr] 4d¹⁰ 5s²", originalStateOfMatter: "solid", uses: "Batteries, pigments (toxic).", isotopes: [{ neutrons: 64, abundance: 12.47, stable: true }], isSynthetic: false },
+            { id: 49, name: "Indium", symbol: "In", atomicMass: 114.82, group: 13, period: 5, block: "p", classification: "metal", electronegativity: 1.78, ionizationEnergy: 558.3, atomicRadius: 167, meltingPoint: 156.6, boilingPoint: 2072, density: 7.31, oxidationStates: [1, 3], electronConfiguration: "[Kr] 4d¹⁰ 5s² 5p¹", originalStateOfMatter: "solid", uses: "LEDs, touchscreens.", isotopes: [{ neutrons: 64, abundance: 4.29, stable: true }], isSynthetic: false },
+            { id: 50, name: "Tin", symbol: "Sn", atomicMass: 118.71, group: 14, period: 5, block: "p", classification: "metal", electronegativity: 1.88, ionizationEnergy: 708.6, atomicRadius: 141, meltingPoint: 231.9, boilingPoint: 2602, density: 7.26, oxidationStates: [2, 4], electronConfiguration: "[Kr] 4d¹⁰ 5s² 5p²", originalStateOfMatter: "solid", uses: "Soldering, plating, bronze.", isotopes: [{ neutrons: 62, abundance: 0.97, stable: true }], isSynthetic: false },
+            { id: 51, name: "Antimony", symbol: "Sb", atomicMass: 121.76, group: 15, period: 5, block: "p", classification: "metalloid", electronegativity: 2.05, ionizationEnergy: 834.0, atomicRadius: 138, meltingPoint: 630.7, boilingPoint: 1587, density: 6.697, oxidationStates: [-3, 3, 5], electronConfiguration: "[Kr] 4d¹⁰ 5s² 5p³", originalStateOfMatter: "solid", uses: "Flame retardants, alloys.", isotopes: [{ neutrons: 70, abundance: 57.36, stable: true }], isSynthetic: false },
+            { id: 52, name: "Tellurium", symbol: "Te", atomicMass: 127.60, group: 16, period: 5, block: "p", classification: "metalloid", electronegativity: 2.1, ionizationEnergy: 869.3, atomicRadius: 135, meltingPoint: 449.5, boilingPoint: 988, density: 6.24, oxidationStates: [-2, 2, 4, 6], electronConfiguration: "[Kr] 4d¹⁰ 5s² 5p⁴", originalStateOfMatter: "solid", uses: "Alloys, solar cells.", isotopes: [{ neutrons: 76, abundance: 33.6, stable: true }], isSynthetic: false },
+            { id: 53, name: "Iodine", symbol: "I", atomicMass: 126.90, group: 17, period: 5, block: "p", classification: "nonmetal", electronegativity: 2.66, ionizationEnergy: 1008.4, atomicRadius: 133, meltingPoint: 113.7, boilingPoint: 184.3, density: 4.933, oxidationStates: [-1, 1, 3, 5, 7], electronConfiguration: "[Kr] 4d¹⁰ 5s² 5p⁵", originalStateOfMatter: "solid", uses: "Disinfectant, thyroid health.", isotopes: [{ neutrons: 74, abundance: 100, stable: true }], isSynthetic: false },
+            { id: 54, name: "Xenon", symbol: "Xe", atomicMass: 131.29, group: 18, period: 5, block: "p", classification: "nonmetal", electronegativity: 2.6, ionizationEnergy: 1170.4, atomicRadius: 108, meltingPoint: -111.8, boilingPoint: -108.0, density: 5.894, oxidationStates: [2, 4, 6], electronConfiguration: "[Kr] 4d¹⁰ 5s² 5p⁶", originalStateOfMatter: "gas", uses: "Lamps, anesthetics.", isotopes: [{ neutrons: 77, abundance: 26.4, stable: true }], isSynthetic: false },
+            { id: 55, name: "Caesium", symbol: "Cs", atomicMass: 132.905, group: 1, period: 6, block: "s", classification: "metal", electronegativity: 0.79, ionizationEnergy: 375.7, atomicRadius: 265, meltingPoint: 28.5, boilingPoint: 671, density: 1.873, oxidationStates: [1], electronConfiguration: "[Xe] 6s¹", originalStateOfMatter: "solid", uses: "Atomic clocks, drilling fluids.", isotopes: [{ neutrons: 78, abundance: 100, stable: true }], isSynthetic: false },
+            { id: 56, name: "Barium", symbol: "Ba", atomicMass: 137.327, group: 2, period: 6, block: "s", classification: "metal", electronegativity: 0.89, ionizationEnergy: 502.9, atomicRadius: 222, meltingPoint: 727, boilingPoint: 1897, density: 3.594, oxidationStates: [2], electronConfiguration: "[Xe] 6s²", originalStateOfMatter: "solid", uses: "Spark plugs, green fireworks.", isotopes: [{ neutrons: 82, abundance: 71.70, stable: true }], isSynthetic: false },
+            { id: 57, name: "Lanthanum", symbol: "La", atomicMass: 138.905, group: 3, period: 6, block: "f", classification: "metal", electronegativity: 1.10, ionizationEnergy: 538.1, atomicRadius: 195, meltingPoint: 920, boilingPoint: 3464, density: 6.162, oxidationStates: [3], electronConfiguration: "[Xe] 5d¹ 6s²", originalStateOfMatter: "solid", uses: "Special glass, studio lighting.", isotopes: [{ neutrons: 81, abundance: 0.09, stable: true }], isSynthetic: false },
+            { id: 58, name: "Cerium", symbol: "Ce", atomicMass: 140.116, group: -1, period: 6, block: "f", classification: "metal", electronegativity: 1.12, ionizationEnergy: 534.4, atomicRadius: 182, meltingPoint: 795, boilingPoint: 3443, density: 6.77, oxidationStates: [3, 4], electronConfiguration: "[Xe] 4f¹ 5d¹ 6s²", originalStateOfMatter: "solid", uses: "Flint lighters, self-cleaning ovens.", isotopes: [{ neutrons: 82, abundance: 88.45, stable: true }], isSynthetic: false },
+            { id: 59, name: "Praseodymium", symbol: "Pr", atomicMass: 140.908, group: -1, period: 6, block: "f", classification: "metal", electronegativity: 1.13, ionizationEnergy: 527.0, atomicRadius: 182, meltingPoint: 935, boilingPoint: 3520, density: 6.77, oxidationStates: [3, 4], electronConfiguration: "[Xe] 4f³ 6s²", originalStateOfMatter: "solid", uses: "Yellow glass, lasers.", isotopes: [{ neutrons: 82, abundance: 100, stable: true }], isSynthetic: false },
+            { id: 60, name: "Neodymium", symbol: "Nd", atomicMass: 144.242, group: -1, period: 6, block: "f", classification: "metal", electronegativity: 1.14, ionizationEnergy: 533.1, atomicRadius: 182, meltingPoint: 1021, boilingPoint: 3074, density: 7.01, oxidationStates: [3], electronConfiguration: "[Xe] 4f⁴ 6s²", originalStateOfMatter: "solid", uses: "Magnets, lasers, violet glass.", isotopes: [{ neutrons: 84, abundance: 27.1, stable: true }], isSynthetic: false },
+            { id: 61, name: "Promethium", symbol: "Pm", atomicMass: 145, group: -1, period: 6, block: "f", classification: "metal", electronegativity: 1.13, ionizationEnergy: 540.0, atomicRadius: 183, meltingPoint: 1042, boilingPoint: 3000, density: 7.26, oxidationStates: [3], electronConfiguration: "[Xe] 4f⁵ 6s²", originalStateOfMatter: "solid", uses: "Atomic batteries, luminous paint (radioactive).", isotopes: [{ neutrons: 84, abundance: 0, stable: false, halfLife: "17.7 years" }], isSynthetic: false },
+            { id: 62, name: "Samarium", symbol: "Sm", atomicMass: 150.36, group: -1, period: 6, block: "f", classification: "metal", electronegativity: 1.17, ionizationEnergy: 544.5, atomicRadius: 180, meltingPoint: 1074, boilingPoint: 1794, density: 7.52, oxidationStates: [2, 3], electronConfiguration: "[Xe] 4f⁶ 6s²", originalStateOfMatter: "solid", uses: "Magnets, neutron absorber.", isotopes: [{ neutrons: 88, abundance: 26.72, stable: true }], isSynthetic: false },
+            { id: 63, name: "Europium", symbol: "Eu", atomicMass: 151.964, group: -1, period: 6, block: "f", classification: "metal", electronegativity: 1.20, ionizationEnergy: 547.1, atomicRadius: 199, meltingPoint: 822, boilingPoint: 1529, density: 5.24, oxidationStates: [2, 3], electronConfiguration: "[Xe] 4f⁷ 6s²", originalStateOfMatter: "solid", uses: "Red TV phosphors, lasers.", isotopes: [{ neutrons: 89, abundance: 47.81, stable: true }], isSynthetic: false },
+            { id: 64, name: "Gadolinium", symbol: "Gd", atomicMass: 157.25, group: -1, period: 6, block: "f", classification: "metal", electronegativity: 1.20, ionizationEnergy: 593.4, atomicRadius: 179, meltingPoint: 1312, boilingPoint: 3273, density: 7.90, oxidationStates: [3], electronConfiguration: "[Xe] 4f⁷ 5d¹ 6s²", originalStateOfMatter: "solid", uses: "MRI contrast agents, data storage.", isotopes: [{ neutrons: 92, abundance: 20.47, stable: true }], isSynthetic: false },
+            { id: 65, name: "Terbium", symbol: "Tb", atomicMass: 158.925, group: -1, period: 6, block: "f", classification: "metal", electronegativity: 1.20, ionizationEnergy: 565.8, atomicRadius: 180, meltingPoint: 1356, boilingPoint: 3230, density: 8.23, oxidationStates: [3, 4], electronConfiguration: "[Xe] 4f⁹ 6s²", originalStateOfMatter: "solid", uses: "Green phosphors, magnetostrictive alloys.", isotopes: [{ neutrons: 94, abundance: 100, stable: true }], isSynthetic: false },
+            { id: 66, name: "Dysprosium", symbol: "Dy", atomicMass: 162.500, group: -1, period: 6, block: "f", classification: "metal", electronegativity: 1.22, ionizationEnergy: 573.0, atomicRadius: 180, meltingPoint: 1407, boilingPoint: 2567, density: 8.55, oxidationStates: [3], electronConfiguration: "[Xe] 4f¹⁰ 6s²", originalStateOfMatter: "solid", uses: "Magnets, laser materials.", isotopes: [{ neutrons: 96, abundance: 28.18, stable: true }], isSynthetic: false },
+            { id: 67, name: "Holmium", symbol: "Ho", atomicMass: 164.930, group: -1, period: 6, block: "f", classification: "metal", electronegativity: 1.23, ionizationEnergy: 581.0, atomicRadius: 179, meltingPoint: 1474, boilingPoint: 2700, density: 8.79, oxidationStates: [3], electronConfiguration: "[Xe] 4f¹¹ 6s²", originalStateOfMatter: "solid", uses: "Lasers, medical applications.", isotopes: [{ neutrons: 98, abundance: 100, stable: true }], isSynthetic: false },
+            { id: 68, name: "Erbium", symbol: "Er", atomicMass: 167.259, group: -1, period: 6, block: "f", classification: "metal", electronegativity: 1.24, ionizationEnergy: 589.3, atomicRadius: 178, meltingPoint: 1529, boilingPoint: 2868, density: 9.07, oxidationStates: [3], electronConfiguration: "[Xe] 4f¹² 6s²", originalStateOfMatter: "solid", uses: "Fiber optics, lasers, pink glass.", isotopes: [{ neutrons: 99, abundance: 33.50, stable: true }], isSynthetic: false },
+            { id: 69, name: "Thulium", symbol: "Tm", atomicMass: 168.934, group: -1, period: 6, block: "f", classification: "metal", electronegativity: 1.25, ionizationEnergy: 596.7, atomicRadius: 177, meltingPoint: 1545, boilingPoint: 1950, density: 9.32, oxidationStates: [2, 3], electronConfiguration: "[Xe] 4f¹³ 6s²", originalStateOfMatter: "solid", uses: "Portable X-ray devices.", isotopes: [{ neutrons: 99, abundance: 100, stable: true }], isSynthetic: false },
+            { id: 70, name: "Ytterbium", symbol: "Yb", atomicMass: 173.045, group: -1, period: 6, block: "f", classification: "metal", electronegativity: 1.10, ionizationEnergy: 603.4, atomicRadius: 194, meltingPoint: 819, boilingPoint: 1196, density: 6.90, oxidationStates: [2, 3], electronConfiguration: "[Xe] 4f¹⁴ 6s²", originalStateOfMatter: "solid", uses: "Lasers, stress gauges.", isotopes: [{ neutrons: 103, abundance: 21.8, stable: true }], isSynthetic: false },
+            { id: 71, name: "Lutetium", symbol: "Lu", atomicMass: 174.966, group: -1, period: 6, block: "f", classification: "metal", electronegativity: 1.27, ionizationEnergy: 523.5, atomicRadius: 187, meltingPoint: 1663, boilingPoint: 3402, density: 9.841, oxidationStates: [3], electronConfiguration: "[Xe] 4f¹⁴ 5d¹ 6s²", originalStateOfMatter: "solid", uses: "Catalysts, medical imaging.", isotopes: [{ neutrons: 104, abundance: 2.59, stable: true }], isSynthetic: false },
+            { id: 72, name: "Hafnium", symbol: "Hf", atomicMass: 178.49, group: 4, period: 6, block: "d", classification: "metal", electronegativity: 1.30, ionizationEnergy: 584.0, atomicRadius: 159, meltingPoint: 2233, boilingPoint: 4603, density: 13.31, oxidationStates: [4], electronConfiguration: "[Xe] 4f¹⁴ 5d² 6s²", originalStateOfMatter: "solid", uses: "Nuclear reactors, superalloys.", isotopes: [{ neutrons: 106, abundance: 35.08, stable: true }], isSynthetic: false },
+            { id: 73, name: "Tantalum", symbol: "Ta", atomicMass: 180.948, group: 5, period: 6, block: "d", classification: "metal", electronegativity: 1.50, ionizationEnergy: 761.0, atomicRadius: 147, meltingPoint: 3017, boilingPoint: 5458, density: 16.69, oxidationStates: [5], electronConfiguration: "[Xe] 4f¹⁴ 5d³ 6s²", originalStateOfMatter: "solid", uses: "Capacitors, surgical implants.", isotopes: [{ neutrons: 107, abundance: 99.99, stable: true }], isSynthetic: false },
+            { id: 74, name: "Tungsten", symbol: "W", atomicMass: 183.84, group: 6, period: 6, block: "d", classification: "metal", electronegativity: 2.36, ionizationEnergy: 770.0, atomicRadius: 139, meltingPoint: 3422, boilingPoint: 5930, density: 19.25, oxidationStates: [6], electronConfiguration: "[Xe] 4f¹⁴ 5d⁴ 6s²", originalStateOfMatter: "solid", uses: "Filaments, heating elements.", isotopes: [{ neutrons: 110, abundance: 26.49, stable: true }], isSynthetic: false },
+            { id: 75, name: "Rhenium", symbol: "Re", atomicMass: 186.207, group: 7, period: 6, block: "d", classification: "metal", electronegativity: 1.90, ionizationEnergy: 760.0, atomicRadius: 137, meltingPoint: 3186, boilingPoint: 5632, density: 21.02, oxidationStates: [4, 7], electronConfiguration: "[Xe] 4f¹⁴ 5d⁵ 6s²", originalStateOfMatter: "solid", uses: "High-temp alloys, catalysts.", isotopes: [{ neutrons: 111, abundance: 37.4, stable: true }], isSynthetic: false },
+            { id: 76, name: "Osmium", symbol: "Os", atomicMass: 190.23, group: 8, period: 6, block: "d", classification: "metal", electronegativity: 2.20, ionizationEnergy: 811.0, atomicRadius: 135, meltingPoint: 3033, boilingPoint: 5012, density: 22.59, oxidationStates: [4, 8], electronConfiguration: "[Xe] 4f¹⁴ 5d⁶ 6s²", originalStateOfMatter: "solid", uses: "Hard alloys, electrical contacts.", isotopes: [{ neutrons: 114, abundance: 40.78, stable: true }], isSynthetic: false },
+            { id: 77, name: "Iridium", symbol: "Ir", atomicMass: 192.217, group: 9, period: 6, block: "d", classification: "metal", electronegativity: 2.20, ionizationEnergy: 870.0, atomicRadius: 136, meltingPoint: 2466, boilingPoint: 4428, density: 22.56, oxidationStates: [3, 4], electronConfiguration: "[Xe] 4f¹⁴ 5d⁷ 6s²", originalStateOfMatter: "solid", uses: "Pens, spark plugs, scientific instruments.", isotopes: [{ neutrons: 115, abundance: 62.7, stable: true }], isSynthetic: false },
+            { id: 78, name: "Platinum", symbol: "Pt", atomicMass: 195.084, group: 10, period: 6, block: "d", classification: "metal", electronegativity: 2.28, ionizationEnergy: 870.0, atomicRadius: 139, meltingPoint: 1768.3, boilingPoint: 3825, density: 21.45, oxidationStates: [2, 4], electronConfiguration: "[Xe] 4f¹⁴ 5d⁹ 6s¹", originalStateOfMatter: "solid", uses: "Catalytic converters, jewelry.", isotopes: [{ neutrons: 117, abundance: 33.83, stable: true }], isSynthetic: false },
+            { id: 79, name: "Gold", symbol: "Au", atomicMass: 196.967, group: 11, period: 6, block: "d", classification: "metal", electronegativity: 2.54, ionizationEnergy: 890.1, atomicRadius: 144, meltingPoint: 1064.2, boilingPoint: 2856, density: 19.3, oxidationStates: [1, 3], electronConfiguration: "[Xe] 4f¹⁴ 5d¹⁰ 6s¹", originalStateOfMatter: "solid", uses: "Jewelry, currency, electronics.", isotopes: [{ neutrons: 118, abundance: 100, stable: true }], isSynthetic: false },
+            { id: 80, name: "Mercury", symbol: "Hg", atomicMass: 200.59, group: 12, period: 6, block: "d", classification: "metal", electronegativity: 2.00, ionizationEnergy: 1007.1, atomicRadius: 151, meltingPoint: -38.8, boilingPoint: 356.7, density: 13.534, oxidationStates: [1, 2], electronConfiguration: "[Xe] 4f¹⁴ 5d¹⁰ 6s²", originalStateOfMatter: "liquid", uses: "Thermometers, barometers (toxic).", isotopes: [{ neutrons: 121, abundance: 29.86, stable: true }], isSynthetic: false },
+            { id: 81, name: "Thallium", symbol: "Tl", atomicMass: 204.38, group: 13, period: 6, block: "p", classification: "metal", electronegativity: 1.62, ionizationEnergy: 589.4, atomicRadius: 170, meltingPoint: 303.0, boilingPoint: 1473, density: 11.85, oxidationStates: [1, 3], electronConfiguration: "[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p¹", originalStateOfMatter: "solid", uses: "Electronics, infrared detectors (toxic).", isotopes: [{ neutrons: 123, abundance: 29.5, stable: true }], isSynthetic: false },
+            { id: 82, name: "Lead", symbol: "Pb", atomicMass: 207.2, group: 14, period: 6, block: "p", classification: "metal", electronegativity: 1.87, ionizationEnergy: 715.6, atomicRadius: 154, meltingPoint: 327.5, boilingPoint: 1749, density: 11.34, oxidationStates: [2, 4], electronConfiguration: "[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p²", originalStateOfMatter: "solid", uses: "Batteries, radiation shielding (toxic).", isotopes: [{ neutrons: 122, abundance: 24.1, stable: true }], isSynthetic: false },
+            { id: 83, name: "Bismuth", symbol: "Bi", atomicMass: 208.98, group: 15, period: 6, block: "p", classification: "metal", electronegativity: 2.02, ionizationEnergy: 702.0, atomicRadius: 146, meltingPoint: 271.4, boilingPoint: 1564, density: 9.78, oxidationStates: [3, 5], electronConfiguration: "[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p³", originalStateOfMatter: "solid", uses: "Cosmetics, alloys, fire extinguishers.", isotopes: [{ neutrons: 126, abundance: 100, stable: true }], isSynthetic: false },
+            { id: 84, name: "Polonium", symbol: "Po", atomicMass: 209, group: 16, period: 6, block: "p", classification: "metalloid", electronegativity: 2.00, ionizationEnergy: 812.1, atomicRadius: 140, meltingPoint: 254, boilingPoint: 962, density: 9.2, oxidationStates: [2, 4, 6], electronConfiguration: "[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p⁴", originalStateOfMatter: "solid", uses: "Antistatic devices, neutron sources (radioactive).", isotopes: [{ neutrons: 125, abundance: 0, stable: false, halfLife: "138 days" }], isSynthetic: false },
+            { id: 85, name: "Astatine", symbol: "At", atomicMass: 210, group: 17, period: 6, block: "p", classification: "nonmetal", electronegativity: 2.20, ionizationEnergy: 926.0, atomicRadius: 140, meltingPoint: 302, boilingPoint: 337, density: 6.2, oxidationStates: [-1, 1, 3, 5, 7], electronConfiguration: "[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p⁵", originalStateOfMatter: "solid", uses: "Research (highly radioactive).", isotopes: [{ neutrons: 125, abundance: 0, stable: false, halfLife: "8.1 hours" }], isSynthetic: false },
+            { id: 86, name: "Radon", symbol: "Rn", atomicMass: 222, group: 18, period: 6, block: "p", classification: "nonmetal", electronegativity: null, ionizationEnergy: 1037.0, atomicRadius: 120, meltingPoint: -71, boilingPoint: -61.7, density: 9.73, oxidationStates: [2], electronConfiguration: "[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p⁶", originalStateOfMatter: "gas", uses: "Research (radioactive, health hazard).", isotopes: [{ neutrons: 136, abundance: 0, stable: false, halfLife: "3.8 days" }], isSynthetic: false },
+            { id: 87, name: "Francium", symbol: "Fr", atomicMass: 223, group: 1, period: 7, block: "s", classification: "metal", electronegativity: 0.70, ionizationEnergy: 380.0, atomicRadius: 270, meltingPoint: 27.0, boilingPoint: 677, density: 1.87, oxidationStates: [1], electronConfiguration: "[Rn] 7s¹", originalStateOfMatter: "solid", uses: "Research (radioactive).", isotopes: [{ neutrons: 136, abundance: 0, stable: false, halfLife: "22 min" }], isSynthetic: false },
+            { id: 88, name: "Radium", symbol: "Ra", atomicMass: 226, group: 2, period: 7, block: "s", classification: "metal", electronegativity: 0.90, ionizationEnergy: 509.3, atomicRadius: 215, meltingPoint: 700, boilingPoint: 1737, density: 5.5, oxidationStates: [2], electronConfiguration: "[Rn] 7s²", originalStateOfMatter: "solid", uses: "Research (radioactive).", isotopes: [{ neutrons: 138, abundance: 0, stable: false, halfLife: "1600 years" }], isSynthetic: false },
+            { id: 89, name: "Actinium", symbol: "Ac", atomicMass: 227, group: 3, period: 7, block: "f", classification: "metal", electronegativity: 1.10, ionizationEnergy: 499.0, atomicRadius: 195, meltingPoint: 1050, boilingPoint: 3200, density: 10.07, oxidationStates: [3], electronConfiguration: "[Rn] 6d¹ 7s²", originalStateOfMatter: "solid", uses: "Radioactive research.", isotopes: [{ neutrons: 138, abundance: 0, stable: false, halfLife: "21.77 years" }], isSynthetic: false },
+            { id: 90, name: "Thorium", symbol: "Th", atomicMass: 232.038, group: -2, period: 7, block: "f", classification: "metal", electronegativity: 1.30, ionizationEnergy: 587.0, atomicRadius: 180, meltingPoint: 1750, boilingPoint: 4788, density: 11.72, oxidationStates: [4], electronConfiguration: "[Rn] 6d² 7s²", originalStateOfMatter: "solid", uses: "Nuclear fuel, alloys.", isotopes: [{ neutrons: 142, abundance: 100, stable: true }], isSynthetic: false },
+            { id: 91, name: "Protactinium", symbol: "Pa", atomicMass: 231.036, group: -2, period: 7, block: "f", classification: "metal", electronegativity: 1.50, ionizationEnergy: 568.0, atomicRadius: 180, meltingPoint: 1568, boilingPoint: 4027, density: 15.37, oxidationStates: [4, 5], electronConfiguration: "[Rn] 5f² 6d¹ 7s²", originalStateOfMatter: "solid", uses: "Research (radioactive).", isotopes: [{ neutrons: 140, abundance: 100, stable: false, halfLife: "32760 years" }], isSynthetic: false },
+            { id: 92, name: "Uranium", symbol: "U", atomicMass: 238.029, group: -2, period: 7, block: "f", classification: "metal", electronegativity: 1.38, ionizationEnergy: 597.6, atomicRadius: 175, meltingPoint: 1132, boilingPoint: 4131, density: 19.1, oxidationStates: [3, 4, 5, 6], electronConfiguration: "[Rn] 5f³ 6d¹ 7s²", originalStateOfMatter: "solid", uses: "Nuclear fuel, depleted uranium munitions (radioactive).", isotopes: [{ neutrons: 146, abundance: 0.720, stable: true }], isSynthetic: false },
+            { id: 93, name: "Neptunium", symbol: "Np", atomicMass: 237, group: -2, period: 7, block: "f", classification: "metal", electronegativity: 1.36, ionizationEnergy: 604.5, atomicRadius: 171, meltingPoint: 637, boilingPoint: 4000, density: 20.45, oxidationStates: [3, 4, 5, 6], electronConfiguration: "[Rn] 5f⁴ 6d¹ 7s²", originalStateOfMatter: "solid", uses: "Plutonium production (radioactive).", isotopes: [{ neutrons: 144, abundance: 0, stable: false, halfLife: "2.14M years" }], isSynthetic: true },
+            { id: 94, name: "Plutonium", symbol: "Pu", atomicMass: 244, group: -2, period: 7, block: "f", classification: "metal", electronegativity: 1.28, ionizationEnergy: 584.7, atomicRadius: 175, meltingPoint: 640, boilingPoint: 3228, density: 19.84, oxidationStates: [3, 4, 5, 6], electronConfiguration: "[Rn] 5f⁶ 7s²", originalStateOfMatter: "solid", uses: "Nuclear weapons, nuclear power (radioactive).", isotopes: [{ neutrons: 150, abundance: 0, stable: false, halfLife: "80M years" }], isSynthetic: true },
+            { id: 95, name: "Americium", symbol: "Am", atomicMass: 243, group: -2, period: 7, block: "f", classification: "metal", electronegativity: 1.30, ionizationEnergy: 578.2, atomicRadius: 173, meltingPoint: 1176, boilingPoint: 2607, density: 13.67, oxidationStates: [3], electronConfiguration: "[Rn] 5f⁷ 7s²", originalStateOfMatter: "solid", uses: "Smoke detectors (radioactive).", isotopes: [{ neutrons: 148, abundance: 0, stable: false, halfLife: "7370 years" }], isSynthetic: true },
+            { id: 96, name: "Curium", symbol: "Cm", atomicMass: 247, group: -2, period: 7, block: "f", classification: "metal", electronegativity: 1.30, ionizationEnergy: 581.0, atomicRadius: 169, meltingPoint: 1340, boilingPoint: 3100, density: 13.5, oxidationStates: [3, 4], electronConfiguration: "[Rn] 5f⁷ 6d¹ 7s²", originalStateOfMatter: "solid", uses: "Alpha particle emitters (radioactive).", isotopes: [{ neutrons: 153, abundance: 0, stable: false, halfLife: "15.6M years" }], isSynthetic: true },
+            { id: 97, name: "Berkelium", symbol: "Bk", atomicMass: 247, group: -2, period: 7, block: "f", classification: "metal", electronegativity: 1.30, ionizationEnergy: 601.0, atomicRadius: 168, meltingPoint: 986, boilingPoint: 2900, density: 14.78, oxidationStates: [3, 4], electronConfiguration: "[Rn] 5f⁹ 7s²", originalStateOfMatter: "solid", uses: "Research (radioactive).", isotopes: [{ neutrons: 150, abundance: 0, stable: false, halfLife: "1380 years" }], isSynthetic: true },
+            { id: 98, name: "Californium", symbol: "Cf", atomicMass: 251, group: -2, period: 7, block: "f", classification: "metal", electronegativity: 1.30, ionizationEnergy: 610.0, atomicRadius: 168, meltingPoint: 900, boilingPoint: 1740, density: 15.1, oxidationStates: [3], electronConfiguration: "[Rn] 5f¹⁰ 7s²", originalStateOfMatter: "solid", uses: "Neutron sources (radioactive).", isotopes: [{ neutrons: 153, abundance: 0, stable: false, halfLife: "898 years" }], isSynthetic: true },
+            { id: 99, name: "Einsteinium", symbol: "Es", atomicMass: 252, group: -2, period: 7, block: "f", classification: "metal", electronegativity: 1.30, ionizationEnergy: 619.0, atomicRadius: 166, meltingPoint: 860, boilingPoint: 991, density: 8.84, oxidationStates: [2, 3], electronConfiguration: "[Rn] 5f¹¹ 7s²", originalStateOfMatter: "solid", uses: "Research (radioactive).", isotopes: [{ neutrons: 153, abundance: 0, stable: false, halfLife: "20.47 days" }], isSynthetic: true },
+            { id: 100, name: "Fermium", symbol: "Fm", atomicMass: 257, group: -2, period: 7, block: "f", classification: "metal", electronegativity: 1.30, ionizationEnergy: 627.0, atomicRadius: 167, meltingPoint: 1527, boilingPoint: 1527, density: 9.7, oxidationStates: [2, 3], electronConfiguration: "[Rn] 5f¹² 7s²", originalStateOfMatter: "solid", uses: "Research (radioactive).", isotopes: [{ neutrons: 157, abundance: 0, stable: false, halfLife: "100.5 days" }], isSynthetic: true },
+            { id: 101, name: "Mendelevium", symbol: "Md", atomicMass: 258, group: -2, period: 7, block: "f", classification: "metal", electronegativity: 1.30, ionizationEnergy: 635.0, atomicRadius: 173, meltingPoint: 827, boilingPoint: 827, density: 10.3, oxidationStates: [2, 3], electronConfiguration: "[Rn] 5f¹³ 7s²", originalStateOfMatter: "solid", uses: "Research (radioactive).", isotopes: [{ neutrons: 157, abundance: 0, stable: false, halfLife: "51 days" }], isSynthetic: true },
+            { id: 102, name: "Nobelium", symbol: "No", atomicMass: 259, group: -2, period: 7, block: "f", classification: "metal", electronegativity: 1.30, ionizationEnergy: 642.0, atomicRadius: 176, meltingPoint: 827, boilingPoint: 827, density: 9.9, oxidationStates: [2, 3], electronConfiguration: "[Rn] 5f¹⁴ 7s²", originalStateOfMatter: "solid", uses: "Research (radioactive).", isotopes: [{ neutrons: 157, abundance: 0, stable: false, halfLife: "58 min" }], isSynthetic: true },
+            { id: 103, name: "Lawrencium", symbol: "Lr", atomicMass: 262, group: -2, period: 7, block: "f", classification: "metal", electronegativity: null, ionizationEnergy: 470.0, atomicRadius: 161, meltingPoint: 1627, boilingPoint: 1627, density: 15.6, oxidationStates: [3], electronConfiguration: "[Rn] 5f¹⁴ 7s² 7p¹", originalStateOfMatter: "solid", uses: "Research (highly radioactive).", isotopes: [{ neutrons: 159, abundance: 0, stable: false, halfLife: "3.6 hours" }], isSynthetic: true },
+            { id: 104, name: "Rutherfordium", symbol: "Rf", atomicMass: 267, group: 4, period: 7, block: "d", classification: "metal", electronegativity: null, ionizationEnergy: null, atomicRadius: 157, meltingPoint: null, boilingPoint: null, density: 23.2, oxidationStates: [4], electronConfiguration: "[Rn] 5f¹⁴ 6d² 7s²", originalStateOfMatter: "synthetic", uses: "Research (synthetic).", isotopes: [{ neutrons: 163, abundance: 0, stable: false, halfLife: "1.3 hours" }], isSynthetic: true },
+            { id: 105, name: "Dubnium", symbol: "Db", atomicMass: 268, group: 5, period: 7, block: "d", classification: "metal", electronegativity: null, ionizationEnergy: null, atomicRadius: 149, meltingPoint: null, boilingPoint: null, density: 29.3, oxidationStates: [5], electronConfiguration: "[Rn] 5f¹⁴ 6d³ 7s²", originalStateOfMatter: "synthetic", uses: "Research (synthetic).", isotopes: [{ neutrons: 163, abundance: 0, stable: false, halfLife: "28 hours" }], isSynthetic: true },
+            { id: 106, name: "Seaborgium", symbol: "Sg", atomicMass: 271, group: 6, period: 7, block: "d", classification: "metal", electronegativity: null, ionizationEnergy: null, atomicRadius: 143, meltingPoint: null, boilingPoint: null, density: 35, oxidationStates: [6], electronConfiguration: "[Rn] 5f¹⁴ 6d⁴ 7s²", originalStateOfMatter: "synthetic", uses: "Research (synthetic).", isotopes: [{ neutrons: 165, abundance: 0, stable: false, halfLife: "1.9 min" }], isSynthetic: true },
+            { id: 107, name: "Bohrium", symbol: "Bh", atomicMass: 272, group: 7, period: 7, block: "d", classification: "metal", electronegativity: null, ionizationEnergy: null, atomicRadius: 141, meltingPoint: null, boilingPoint: null, density: 37.1, oxidationStates: [7], electronConfiguration: "[Rn] 5f¹⁴ 6d⁵ 7s²", originalStateOfMatter: "synthetic", uses: "Research (synthetic).", isotopes: [{ neutrons: 165, abundance: 0, stable: false, halfLife: "61 s" }], isSynthetic: true },
+            { id: 108, name: "Hassium", symbol: "Hs", atomicMass: 277, group: 8, period: 7, block: "d", classification: "metal", electronegativity: null, ionizationEnergy: null, atomicRadius: 139, meltingPoint: null, boilingPoint: null, density: 40.7, oxidationStates: [8], electronConfiguration: "[Rn] 5f¹⁴ 6d⁶ 7s²", originalStateOfMatter: "synthetic", uses: "Research (synthetic).", isotopes: [{ neutrons: 169, abundance: 0, stable: false, halfLife: "16 min" }], isSynthetic: true },
+            { id: 109, name: "Meitnerium", symbol: "Mt", atomicMass: 276, group: 9, period: 7, block: "d", classification: "metal", electronegativity: null, ionizationEnergy: null, atomicRadius: 138, meltingPoint: null, boilingPoint: null, density: 37.4, oxidationStates: [9], electronConfiguration: "[Rn] 5f¹⁴ 6d⁷ 7s²", originalStateOfMatter: "synthetic", uses: "Research (synthetic).", isotopes: [{ neutrons: 167, abundance: 0, stable: false, halfLife: "7.6 ms" }], isSynthetic: true },
+            { id: 110, name: "Darmstadtium", symbol: "Ds", atomicMass: 281, group: 10, period: 7, block: "d", classification: "metal", electronegativity: null, ionizationEnergy: null, atomicRadius: 137, meltingPoint: null, boilingPoint: null, density: 34.8, oxidationStates: [10], electronConfiguration: "[Rn] 5f¹⁴ 6d⁸ 7s²", originalStateOfMatter: "synthetic", uses: "Research (synthetic).", isotopes: [{ neutrons: 171, abundance: 0, stable: false, halfLife: "1.1 ms" }], isSynthetic: true },
+            { id: 111, name: "Roentgenium", symbol: "Rg", atomicMass: 282, group: 11, period: 7, block: "d", classification: "metal", electronegativity: null, ionizationEnergy: null, atomicRadius: 138, meltingPoint: null, boilingPoint: null, density: 28.7, oxidationStates: [11], electronConfiguration: "[Rn] 5f¹⁴ 6d⁹ 7s²", originalStateOfMatter: "synthetic", uses: "Research (synthetic).", isotopes: [{ neutrons: 171, abundance: 0, stable: false, halfLife: "100 ms" }], isSynthetic: true },
+            { id: 112, name: "Copernicium", symbol: "Cn", atomicMass: 285, group: 12, period: 7, block: "d", classification: "metal", electronegativity: null, ionizationEnergy: null, atomicRadius: 147, meltingPoint: null, boilingPoint: null, density: 23.7, oxidationStates: [12], electronConfiguration: "[Rn] 5f¹⁴ 6d¹⁰ 7s²", originalStateOfMatter: "synthetic", uses: "Research (synthetic).", isotopes: [{ neutrons: 175, abundance: 0, stable: false, halfLife: "30 s" }], isSynthetic: true },
+            { id: 113, name: "Nihonium", symbol: "Nh", atomicMass: 286, group: 13, period: 7, block: "p", classification: "metal", electronegativity: null, ionizationEnergy: null, atomicRadius: null, meltingPoint: null, boilingPoint: null, density: 16, oxidationStates: [1, 3], electronConfiguration: "[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p¹", originalStateOfMatter: "synthetic", uses: "Research (synthetic).", isotopes: [{ neutrons: 173, abundance: 0, stable: false, halfLife: "20 s" }], isSynthetic: true },
+            { id: 114, name: "Flerovium", symbol: "Fl", atomicMass: 289, group: 14, period: 7, block: "p", classification: "metal", electronegativity: null, ionizationEnergy: null, atomicRadius: null, meltingPoint: null, boilingPoint: null, density: 14, oxidationStates: [2, 4], electronConfiguration: "[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p²", originalStateOfMatter: "synthetic", uses: "Research (synthetic).", isotopes: [{ neutrons: 175, abundance: 0, stable: false, halfLife: "2.6 s" }], isSynthetic: true },
+            { id: 115, name: "Moscovium", symbol: "Mc", atomicMass: 290, group: 15, period: 7, block: "p", classification: "metal", electronegativity: null, ionizationEnergy: null, atomicRadius: null, meltingPoint: null, boilingPoint: null, density: 13.5, oxidationStates: [1, 3], electronConfiguration: "[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p³", originalStateOfMatter: "synthetic", uses: "Research (synthetic).", isotopes: [{ neutrons: 175, abundance: 0, stable: false, halfLife: "0.8 s" }], isSynthetic: true },
+            { id: 116, name: "Livermorium", symbol: "Lv", atomicMass: 293, group: 16, period: 7, block: "p", classification: "metal", electronegativity: null, ionizationEnergy: null, atomicRadius: null, meltingPoint: null, boilingPoint: null, density: 12.9, oxidationStates: [2, 4], electronConfiguration: "[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p⁴", originalStateOfMatter: "synthetic", uses: "Research (synthetic).", isotopes: [{ neutrons: 177, abundance: 0, stable: false, halfLife: "0.06 s" }], isSynthetic: true },
+            { id: 117, name: "Tennessine", symbol: "Ts", atomicMass: 294, group: 17, period: 7, block: "p", classification: "nonmetal", electronegativity: null, ionizationEnergy: null, atomicRadius: null, meltingPoint: null, boilingPoint: null, density: 7.2, oxidationStates: [1, 3, 5], electronConfiguration: "[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p⁵", originalStateOfMatter: "synthetic", uses: "Research (synthetic).", isotopes: [{ neutrons: 177, abundance: 0, stable: false, halfLife: "50 ms" }], isSynthetic: true },
+            { id: 118, name: "Oganesson", symbol: "Og", atomicMass: 294, group: 18, period: 7, block: "p", classification: "nonmetal", electronegativity: null, ionizationEnergy: null, atomicRadius: null, meltingPoint: null, boilingPoint: null, density: 5.0, oxidationStates: [0], electronConfiguration: "[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p⁶", originalStateOfMatter: "synthetic", uses: "Research (synthetic).", isotopes: [{ neutrons: 176, abundance: 0, stable: false, halfLife: "0.7 ms" }], isSynthetic: true }
+        ];
+
+        // Global simulation state
+        const simState = {
+            selectedElementId: null,
+            propertyOverlay: 'none', // 'atomicNumber', 'electronegativity', etc.
+            activeFilters: {
+                group: 'all',
+                period: 'all',
+                block: 'all',
+                classification: 'all',
+                state: 'all'
+            },
+            temperature: 25, // Celsius
+            atomicModelType: 'bohr', // 'bohr' or 'cloud'
+            builder: {
+                protons: 1,
+                neutrons: 0,
+                electrons: 1
+            },
+            trendChartInstance: null,
+            atomicModelAnimationId: null,
+            builderAtomicModelAnimationId: null
+        };
+
+        // DOM elements
+        const dom = {
+            periodicTable: document.getElementById('periodicTable'),
+            detailedInfoPanel: document.getElementById('detailedInfoPanel'),
+            closeInfoPanel: document.getElementById('closeInfoPanel'),
+            propertyOverlay: document.getElementById('propertyOverlay'),
+            temperatureSlider: document.getElementById('temperatureSlider'),
+            temperatureValue: document.getElementById('temperatureValue'),
+            infoTempDisplay: document.getElementById('infoTempDisplay'), // Added for displaying current temp in info panel
+            resetButton: document.getElementById('resetButton'),
+            atomicModelCanvas: document.getElementById('atomicModelCanvas'),
+            bohrModelBtn: document.getElementById('bohrModelBtn'),
+            cloudModelBtn: document.getElementById('cloudModelBtn'),
+            trendGraphContainer: document.getElementById('trendGraphContainer'),
+            trendChart: document.getElementById('trendChart'),
+            trendGraphTitle: document.getElementById('trendGraphTitle'),
+            legendMin: document.getElementById('legendMin'),
+            legendMax: document.getElementById('legendMax'),
+            gradientLegend: document.getElementById('gradientLegend'),
+
+            // Info Panel elements
+            infoSymbol: document.getElementById('infoSymbol'),
+            infoName: document.getElementById('infoName'),
+            infoAtomicNumber: document.getElementById('infoAtomicNumber'),
+            infoAtomicMass: document.getElementById('infoAtomicMass'),
+            infoGroup: document.getElementById('infoGroup'),
+            infoPeriod: document.getElementById('infoPeriod'),
+            infoBlock: document.getElementById('infoBlock'),
+            infoClassification: document.getElementById('infoClassification'),
+            infoState: document.getElementById('infoState'),
+            infoElectronegativity: document.getElementById('infoElectronegativity'),
+            infoIonizationEnergy: document.getElementById('infoIonizationEnergy'),
+            infoAtomicRadius: document.getElementById('infoAtomicRadius'),
+            infoMeltingPoint: document.getElementById('infoMeltingPoint'),
+            infoBoilingPoint: document.getElementById('infoBoilingPoint'),
+            infoDensity: document.getElementById('infoDensity'),
+            infoOxidationStates: document.getElementById('infoOxidationStates'),
+            infoElectronConfiguration: document.getElementById('infoElectronConfiguration'),
+            infoUses: document.getElementById('infoUses'),
+            infoIsotopes: document.getElementById('infoIsotopes'),
+            infoHalfLife: document.getElementById('infoHalfLife'),
+
+            // Filter elements
+            filterGroup: document.getElementById('filterGroup'),
+            filterPeriod: document.getElementById('filterPeriod'),
+            filterBlock: document.getElementById('filterBlock'),

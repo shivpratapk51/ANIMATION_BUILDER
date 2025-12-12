@@ -3,700 +3,935 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mass-Spring System Simulation</title>
-    <!-- Tailwind CSS CDN -->
-    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
-    <!-- Chart.js CDN -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.7.0/dist/chart.min.js"></script>
+    <title>Unit Circle & Trigonometric Graphs</title>
     <style>
+        :root {
+            --primary-blue: #2196F3;
+            --light-blue: #BBDEFB;
+            --dark-blue: #1976D2;
+            --accent-green: #4CAF50;
+            --accent-red: #F44336;
+            --background-light: #F8F8F8;
+            --control-panel-bg: #E0E0E0;
+            --text-color: #333;
+            --border-color: #CCC;
+            --shadow-light: 0 2px 4px rgba(0,0,0,0.1);
+            --font-family: 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial, sans-serif;
+        }
+
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
-            overflow: hidden; /* Prevent scroll bars due to canvas/flex */
-        }
-        .container {
-            height: 100vh;
+            font-family: var(--font-family);
+            margin: 0;
+            padding: 0;
+            background-color: var(--background-light);
+            color: var(--text-color);
             display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden; /* Prevent body scroll */
         }
-        .simulation-stage {
-            flex: 3; /* Take 3 parts of the space */
-            background-color: #f7fafc; /* light gray background for simulation */
-            position: relative;
+
+        #app {
+            display: flex;
+            flex-direction: column; /* Default for smaller screens */
+            width: 95vw;
+            max-width: 1600px;
+            background-color: white;
+            border-radius: 12px;
+            box-shadow: var(--shadow-light);
+            overflow: hidden;
         }
-        .control-panel {
-            flex: 1; /* Take 1 part of the space */
-            background-color: #edf2f7; /* slightly darker gray for controls */
-            padding: 1.5rem;
+
+        @media (min-width: 1024px) {
+            #app {
+                flex-direction: row;
+                height: 90vh; /* Fixed height for larger screens */
+            }
+        }
+
+        #simulation-stage {
+            flex-grow: 1;
             display: flex;
             flex-direction: column;
-            gap: 1rem;
-            overflow-y: auto; /* Allow scrolling for many controls */
-        }
-        canvas {
-            width: 100%;
-            height: 100%;
-            display: block;
-        }
-        .control-group {
-            background-color: #ffffff;
-            padding: 1rem;
-            border-radius: 0.5rem;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-        }
-        .slider-label {
-            display: flex;
-            justify-content: space-between;
+            padding: 15px;
+            gap: 15px;
+            background-color: var(--background-light);
+            justify-content: center;
             align-items: center;
-            margin-bottom: 0.5rem;
-            font-weight: 600;
-            color: #2d3748; /* Dark gray for labels */
+            min-width: 500px; /* Minimum width for stage */
         }
-        input[type="range"] {
-            width: 100%;
-            -webkit-appearance: none; /* Remove default styling */
-            appearance: none;
+
+        @media (min-width: 1024px) {
+            #simulation-stage {
+                flex-direction: row;
+                flex-basis: 70%; /* Give more space to simulation */
+            }
+        }
+
+        canvas {
+            background-color: white;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }
+
+        #unitCircleCanvas {
+            width: 480px;
+            height: 480px;
+        }
+
+        #graphCanvas {
+            width: 480px;
+            height: 480px;
+        }
+
+        #control-panel {
+            flex-basis: 30%; /* Less space for controls */
+            min-width: 300px; /* Minimum width for control panel */
+            padding: 20px;
+            background-color: var(--control-panel-bg);
+            border-left: 1px solid var(--border-color);
+            overflow-y: auto; /* Scroll for controls if content overflows */
+        }
+
+        h1, h2, h3 {
+            color: var(--dark-blue);
+            margin-top: 0;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .control-group {
+            margin-bottom: 20px;
+            padding: 12px;
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            border: 1px solid var(--border-color);
+        }
+
+        .control-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: var(--text-color);
+            font-size: 0.95em;
+        }
+
+        .control-group input[type="range"] {
+            width: calc(100% - 10px);
             height: 8px;
-            background: #cbd5e0; /* light gray track */
+            -webkit-appearance: none;
+            background: var(--light-blue);
+            border-radius: 5px;
             outline: none;
-            border-radius: 4px;
+            margin: 0 5px;
+            transition: opacity .2s;
         }
-        input[type="range"]::-webkit-slider-thumb {
+
+        .control-group input[type="range"]::-webkit-slider-thumb {
             -webkit-appearance: none;
             appearance: none;
             width: 20px;
             height: 20px;
             border-radius: 50%;
-            background: #4299e1; /* Blue thumb */
+            background: var(--primary-blue);
             cursor: grab;
-            border: 2px solid #fff;
-            box-shadow: 0 0 2px rgba(0, 0, 0, 0.2);
+            box-shadow: 0 0 0 4px rgba(33, 150, 243, 0.3);
         }
-        input[type="range"]::-moz-range-thumb {
+
+        .control-group input[type="range"]::-moz-range-thumb {
             width: 20px;
             height: 20px;
             border-radius: 50%;
-            background: #4299e1; /* Blue thumb */
+            background: var(--primary-blue);
             cursor: grab;
-            border: 2px solid #fff;
-            box-shadow: 0 0 2px rgba(0, 0, 0, 0.2);
+            box-shadow: 0 0 0 4px rgba(33, 150, 243, 0.3);
         }
-        input[type="checkbox"] {
-            transform: scale(1.2); /* Make checkbox slightly larger */
-            margin-right: 0.5rem;
-            accent-color: #4299e1; /* Blue accent for checkboxes */
+
+        .control-value {
+            font-size: 0.9em;
+            color: #555;
+            margin-top: 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
         }
+        .control-value span {
+            font-weight: bold;
+            color: var(--dark-blue);
+        }
+
+        .button-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
         button {
-            background-color: #4299e1; /* Blue button */
-            color: white;
-            padding: 0.75rem 1.5rem;
-            border-radius: 0.5rem;
-            font-weight: 700;
-            cursor: pointer;
-            transition: background-color 0.2s;
+            padding: 10px 15px;
             border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9em;
+            font-weight: bold;
+            transition: background-color 0.2s, transform 0.1s;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
         }
-        button:hover {
-            background-color: #3182ce; /* Darker blue on hover */
+
+        button.primary {
+            background-color: var(--primary-blue);
+            color: white;
         }
-        #chartContainer {
-            position: absolute;
-            bottom: 0;
-            left: 0;
-            width: 100%;
-            height: 250px; /* Fixed height for the graph */
-            background-color: rgba(255, 255, 255, 0.9);
-            border-top: 1px solid #ccc;
-            padding: 10px;
-            box-sizing: border-box;
-            display: none; /* Hidden by default */
+        button.primary:hover {
+            background-color: var(--dark-blue);
+            transform: translateY(-1px);
         }
-        #chartContainer.active {
-            display: block;
+        button.primary:active {
+            transform: translateY(0);
         }
-        @media (max-width: 768px) {
-            .container {
-                flex-direction: column;
-            }
-            .simulation-stage {
-                flex: 2; /* Take less vertical space on small screens */
-            }
-            .control-panel {
-                flex: 1; /* Take more vertical space for controls */
-                height: auto; /* Allow content to dictate height */
-            }
+
+        button.secondary {
+            background-color: #E0E0E0;
+            color: var(--text-color);
+            border: 1px solid var(--border-color);
+        }
+        button.secondary:hover {
+            background-color: #D5D5D5;
+            transform: translateY(-1px);
+        }
+        button.secondary:active {
+            transform: translateY(0);
+        }
+
+        button.toggle-active {
+            background-color: var(--accent-green);
+            color: white;
+        }
+        button.toggle-active:hover {
+            background-color: #388E3C;
+        }
+
+        #readouts, #equation-display {
+            background-color: white;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 20px;
+            font-size: 1.05em;
+            line-height: 1.6;
+            text-align: center;
+            box-shadow: var(--shadow-light);
+        }
+
+        #equation-display {
+            font-family: 'Times New Roman', serif; /* For math-like rendering */
+            font-size: 1.1em;
+            min-height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+
+        #equation-display span {
+            color: var(--primary-blue);
         }
     </style>
 </head>
-<body class="bg-gray-100 antialiased">
-    <div class="container">
-        <div class="simulation-stage relative" id="simulationStage">
-            <canvas id="simCanvas"></canvas>
-            <div id="chartContainer">
-                <canvas id="physicsChart"></canvas>
-            </div>
+<body>
+    <div id="app">
+        <div id="simulation-stage">
+            <canvas id="unitCircleCanvas" width="500" height="500"></canvas>
+            <canvas id="graphCanvas" width="500" height="500"></canvas>
         </div>
 
-        <div class="control-panel">
-            <h2 class="text-xl font-bold text-center text-gray-800 mb-4">Mass-Spring Simulation</h2>
+        <div id="control-panel">
+            <h2>Trigonometric Functions Explorer</h2>
 
-            <div class="control-group">
-                <div class="slider-label">
-                    <span>Mass (m):</span>
-                    <span id="massValue">10 kg</span>
-                </div>
-                <input type="range" id="massSlider" min="1" max="50" value="10" step="1">
+            <div id="readouts" class="control-group">
+                <strong>Current Values:</strong><br>
+                Angle: <span id="angleReadout">0° (0 rad)</span><br>
+                Cos(θ): <span id="cosineReadout">1.00</span><br>
+                Sin(θ): <span id="sineReadout">0.00</span>
+            </div>
+
+            <div id="equation-display" class="control-group">
+                y = <span id="currentEquation">sin(θ)</span>
             </div>
 
             <div class="control-group">
-                <div class="slider-label">
-                    <span>Spring Constant (k):</span>
-                    <span id="kValue">50 N/m</span>
+                <label for="angleSlider">Angle (θ): <span id="angleValue">0°</span></label>
+                <input type="range" id="angleSlider" min="-720" max="720" value="0" step="0.1">
+                <div class="button-group">
+                    <button id="autoPlayButton" class="secondary">Auto-Play</button>
+                    <button id="resetAllButton" class="primary">Reset All</button>
                 </div>
-                <input type="range" id="kSlider" min="10" max="200" value="50" step="5">
             </div>
 
             <div class="control-group">
-                <div class="slider-label">
-                    <span>Damping (b):</span>
-                    <span id="bValue">0.5 Ns/m</span>
-                </div>
-                <input type="range" id="bSlider" min="0" max="10" value="0.5" step="0.1">
+                <label for="amplitudeSlider">Amplitude (A): <span id="amplitudeValue">1.00</span></label>
+                <input type="range" id="amplitudeSlider" min="0.1" max="5" value="1" step="0.1">
             </div>
 
             <div class="control-group">
-                <div class="slider-label">
-                    <span>Initial Displacement:</span>
-                    <span id="initialDisplacementValue">0.1 m</span>
+                <label for="frequencySlider">Frequency (B): <span id="frequencyValue">1.00</span></label>
+                <div class="control-value">
+                    <input type="range" id="frequencySlider" min="0.1" max="4" value="1" step="0.1">
+                    <span>Period T = <span id="periodValue">2π</span></span>
                 </div>
-                <input type="range" id="initialDisplacementSlider" min="0" max="0.5" value="0.1" step="0.01">
             </div>
 
-            <div class="control-group flex flex-col gap-2">
-                <label class="flex items-center cursor-pointer">
-                    <input type="checkbox" id="gravityToggle">
-                    <span class="text-gray-700">Enable Gravity (g = 9.81 m/s²)</span>
-                </label>
-                <label class="flex items-center cursor-pointer">
-                    <input type="checkbox" id="showVectorsToggle">
-                    <span class="text-gray-700">Show Velocity/Acceleration Vectors</span>
-                </label>
-                <label class="flex items-center cursor-pointer">
-                    <input type="checkbox" id="showGraphToggle">
-                    <span class="text-gray-700">Show Position/Velocity Graph</span>
-                </label>
+            <div class="control-group">
+                <label for="phaseShiftSlider">Phase Shift (C): <span id="phaseShiftValue">0.00 rad</span></label>
+                <input type="range" id="phaseShiftSlider" min="-3.14" max="3.14" value="0" step="0.01">
             </div>
 
-            <button id="resetButton" class="mt-4">Reset All</button>
+            <div class="control-group">
+                <label for="verticalShiftSlider">Vertical Shift (D): <span id="verticalShiftValue">0.00</span></label>
+                <input type="range" id="verticalShiftSlider" min="-3" max="3" value="0" step="0.1">
+            </div>
+
+            <div class="control-group">
+                <label>Display Function:</label>
+                <div class="button-group">
+                    <button id="sineOnlyButton" class="secondary toggle-active">Sine Graph</button>
+                    <button id="cosineOnlyButton" class="secondary">Cosine Graph</button>
+                    <button id="bothGraphsButton" class="secondary">Both Graphs</button>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <label>Snap Angle (Degrees):</label>
+                <div class="button-group">
+                    <button class="snap-angle-btn secondary" data-angle="0">0°</button>
+                    <button class="snap-angle-btn secondary" data-angle="30">30°</button>
+                    <button class="snap-angle-btn secondary" data-angle="45">45°</button>
+                    <button class="snap-angle-btn secondary" data-angle="60">60°</button>
+                    <button class="snap-angle-btn secondary" data-angle="90">90°</button>
+                    <button class="snap-angle-btn secondary" data-angle="180">180°</button>
+                    <button class="snap-angle-btn secondary" data-angle="270">270°</button>
+                    <button class="snap-angle-btn secondary" data-angle="360">360°</button>
+                </div>
+            </div>
         </div>
     </div>
 
     <script>
-        // --- Simulation State ---
-        let simState = {
-            mass: 10,       // kg
-            k: 50,          // N/m
-            b: 0.5,         // Ns/m (damping coefficient)
-            initialDisplacement: 0.1, // m (initial pull from equilibrium)
-            gravityEnabled: false,
-            showVectors: false,
-            showGraph: false,
+        // --- Configuration and Constants ---
+        const UC_CANVAS_ID = 'unitCircleCanvas';
+        const GRAPH_CANVAS_ID = 'graphCanvas';
+        const CANVAS_SIZE = 500;
+        const UC_RADIUS = 150; // Radius for the unit circle on canvas
+        const UC_CENTER_X = CANVAS_SIZE / 2;
+        const UC_CENTER_Y = CANVAS_SIZE / 2;
+        const GRAPH_X_RANGE_RADIANS = 8 * Math.PI; // -4π to 4π, so total 8π
+        const GRAPH_X_OFFSET_RADIANS = 4 * Math.PI; // Graph starts at -4π, so offset makes 0 radians centered
+        const GRAPH_X_PADDING = 50; // Pixels
+        const GRAPH_Y_PADDING = 50; // Pixels
 
-            // Physics variables (will be initialized on reset)
-            position: 0,    // Current displacement from equilibrium in meters
-            velocity: 0,    // m/s
-            acceleration: 0, // m/s^2
-            time: 0,        // seconds
+        // Colors
+        const COLOR_SINE = '#2196F3'; // Primary blue
+        const COLOR_COSINE = '#F44336'; // Red
+        const COLOR_HIGHLIGHT = '#4CAF50'; // Green
+        const COLOR_GRID = '#EEE';
+        const COLOR_AXIS = '#333';
+        const COLOR_POINT = '#7B1FA2'; // Purple
+        const COLOR_TEXT = '#333';
+        const COLOR_QUADRANT_TEXT = '#666';
 
-            // Visual properties
-            pixelScale: 150, // Pixels per meter
-            anchorY: 50,    // Y position of the spring's fixed top point (pixels)
-            springNaturalLengthMeters: 0.5, // Natural length of spring in meters
-            blockWidth: 80, // pixels
-            blockHeight: 60, // pixels
 
-            // Derived for drawing
-            blockY: 0,      // Center Y position of the block in pixels
-            equilibriumY: 0, // Current calculated equilibrium Y position in pixels (where F_net = 0)
-
-            // Graphing
-            graphData: {
-                time: [],
-                position: [],
-                velocity: [],
-                acceleration: []
-            },
-            maxGraphPoints: 500, // Max points to show on graph
-            graphUpdateTime: 0.05 // How often to add a point to graph (seconds)
+        // --- State Management ---
+        const simState = {
+            angleDegrees: 0,
+            angleRadians: 0,
+            amplitude: 1,
+            frequencyB: 1,
+            phaseShiftC: 0, // radians
+            verticalShiftD: 0,
+            showSine: true,
+            showCosine: false,
+            autoPlay: false,
+            animationId: null,
+            lastTimestamp: 0,
+            autoplaySpeed: 0.05 // degrees per frame
         };
 
+        const initialState = JSON.parse(JSON.stringify(simState)); // Deep copy for reset
+
         // --- DOM Elements ---
-        const canvas = document.getElementById('simCanvas');
-        const ctx = canvas.getContext('2d');
-        const simulationStage = document.getElementById('simulationStage');
+        const ucCanvas = document.getElementById(UC_CANVAS_ID);
+        const ucCtx = ucCanvas.getContext('2d');
+        const graphCanvas = document.getElementById(GRAPH_CANVAS_ID);
+        const graphCtx = graphCanvas.getContext('2d');
 
-        const massSlider = document.getElementById('massSlider');
-        const kSlider = document.getElementById('kSlider');
-        const bSlider = document.getElementById('bSlider');
-        const initialDisplacementSlider = document.getElementById('initialDisplacementSlider');
+        const angleSlider = document.getElementById('angleSlider');
+        const angleValueSpan = document.getElementById('angleValue');
+        const autoPlayButton = document.getElementById('autoPlayButton');
+        const resetAllButton = document.getElementById('resetAllButton');
 
-        const massValueSpan = document.getElementById('massValue');
-        const kValueSpan = document.getElementById('kValue');
-        const bValueSpan = document.getElementById('bValue');
-        const initialDisplacementValueSpan = document.getElementById('initialDisplacementValue');
+        const amplitudeSlider = document.getElementById('amplitudeSlider');
+        const amplitudeValueSpan = document.getElementById('amplitudeValue');
+        const frequencySlider = document.getElementById('frequencySlider');
+        const frequencyValueSpan = document.getElementById('frequencyValue');
+        const periodValueSpan = document.getElementById('periodValue');
+        const phaseShiftSlider = document.getElementById('phaseShiftSlider');
+        const phaseShiftValueSpan = document.getElementById('phaseShiftValue');
+        const verticalShiftSlider = document.getElementById('verticalShiftSlider');
+        const verticalShiftValueSpan = document.getElementById('verticalShiftValue');
 
-        const gravityToggle = document.getElementById('gravityToggle');
-        const showVectorsToggle = document.getElementById('showVectorsToggle');
-        const showGraphToggle = document.getElementById('showGraphToggle');
-        const resetButton = document.getElementById('resetButton');
+        const angleReadout = document.getElementById('angleReadout');
+        const cosineReadout = document.getElementById('cosineReadout');
+        const sineReadout = document.getElementById('sineReadout');
+        const currentEquationSpan = document.getElementById('currentEquation');
 
-        const chartContainer = document.getElementById('chartContainer');
-        const physicsChartCanvas = document.getElementById('physicsChart');
-        let physicsChart; // Will hold the Chart.js instance
+        const sineOnlyButton = document.getElementById('sineOnlyButton');
+        const cosineOnlyButton = document.getElementById('cosineOnlyButton');
+        const bothGraphsButton = document.getElementById('bothGraphsButton');
 
-        // --- Constants ---
-        const G = 9.81; // m/s^2
+        const snapAngleButtons = document.querySelectorAll('.snap-angle-btn');
+
+        // --- Helper Functions ---
+        function degreesToRadians(degrees) {
+            return degrees * (Math.PI / 180);
+        }
+
+        function radiansToDegrees(radians) {
+            return radians * (180 / Math.PI);
+        }
+
+        function formatNumber(num, fixed = 2) {
+            return num.toFixed(fixed);
+        }
+
+        function formatRadians(rad, precision = 2) {
+            const pi = Math.PI;
+            const absRad = Math.abs(rad);
+            const sign = rad < 0 ? '-' : '';
+
+            const fractions = [
+                { val: Math.PI / 6, str: 'π/6' }, { val: Math.PI / 4, str: 'π/4' }, { val: Math.PI / 3, str: 'π/3' },
+                { val: Math.PI / 2, str: 'π/2' }, { val: (2 * Math.PI) / 3, str: '2π/3' }, { val: (3 * Math.PI) / 4, str: '3π/4' },
+                { val: (5 * Math.PI) / 6, str: '5π/6' }, { val: Math.PI, str: 'π' },
+                { val: (7 * Math.PI) / 6, str: '7π/6' }, { val: (5 * Math.PI) / 4, str: '5π/4' }, { val: (4 * Math.PI) / 3, str: '4π/3' },
+                { val: (3 * Math.PI) / 2, str: '3π/2' }, { val: (5 * Math.PI) / 3, str: '5π/3' }, { val: (7 * Math.PI) / 4, str: '7π/4' },
+                { val: (11 * Math.PI) / 6, str: '11π/6' }, { val: 2 * Math.PI, str: '2π' }
+            ];
+
+            for (let f of fractions) {
+                if (Math.abs(absRad - f.val) < 1e-5) {
+                    return sign + f.str + ' rad';
+                }
+            }
+            return `${formatNumber(rad, precision)} rad`;
+        }
+
+        // --- Drawing Functions ---
+        function drawUnitCircle() {
+            ucCtx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+
+            // Draw grid lines
+            ucCtx.beginPath();
+            ucCtx.strokeStyle = COLOR_GRID;
+            ucCtx.lineWidth = 0.5;
+            for (let i = 0; i <= 2 * UC_RADIUS; i += UC_RADIUS / 4) {
+                ucCtx.moveTo(UC_CENTER_X - UC_RADIUS, UC_CENTER_Y - UC_RADIUS + i);
+                ucCtx.lineTo(UC_CENTER_X + UC_RADIUS, UC_CENTER_Y - UC_RADIUS + i);
+                ucCtx.moveTo(UC_CENTER_X - UC_RADIUS + i, UC_CENTER_Y - UC_RADIUS);
+                ucCtx.lineTo(UC_CENTER_X - UC_RADIUS + i, UC_CENTER_Y + UC_RADIUS);
+            }
+            ucCtx.stroke();
+
+            // Draw axes
+            ucCtx.beginPath();
+            ucCtx.strokeStyle = COLOR_AXIS;
+            ucCtx.lineWidth = 1;
+            ucCtx.moveTo(0, UC_CENTER_Y);
+            ucCtx.lineTo(CANVAS_SIZE, UC_CENTER_Y);
+            ucCtx.moveTo(UC_CENTER_X, 0);
+            ucCtx.lineTo(UC_CENTER_X, CANVAS_SIZE);
+            ucCtx.stroke();
+
+            // Draw unit circle
+            ucCtx.beginPath();
+            ucCtx.arc(UC_CENTER_X, UC_CENTER_Y, UC_RADIUS, 0, 2 * Math.PI);
+            ucCtx.strokeStyle = COLOR_AXIS;
+            ucCtx.lineWidth = 2;
+            ucCtx.stroke();
+
+            // Draw angle arc
+            ucCtx.beginPath();
+            ucCtx.arc(UC_CENTER_X, UC_CENTER_Y, UC_RADIUS / 4, 0, simState.angleRadians, simState.angleRadians < 0);
+            ucCtx.strokeStyle = COLOR_HIGHLIGHT;
+            ucCtx.lineWidth = 3;
+            ucCtx.stroke();
+
+            // Draw angle text
+            if (Math.abs(simState.angleDegrees) > 0.1) {
+                let displayAngleRad = simState.angleRadians % (2 * Math.PI);
+                if (displayAngleRad < 0) displayAngleRad += 2 * Math.PI;
+
+                const midAngle = displayAngleRad / 2;
+                const textX = UC_CENTER_X + (UC_RADIUS / 3) * Math.cos(midAngle);
+                const textY = UC_CENTER_Y + (UC_RADIUS / 3) * Math.sin(midAngle);
+                ucCtx.fillStyle = COLOR_HIGHLIGHT;
+                ucCtx.font = '14px ' + getComputedStyle(document.body).fontFamily;
+                ucCtx.fillText(simState.angleDegrees + '°', textX + (midAngle > Math.PI/2 && midAngle < 3*Math.PI/2 ? -10 : 10), textY + (midAngle > Math.PI ? 10 : -10));
+            }
+
+
+            // Calculate point on circle
+            const currentX = UC_CENTER_X + UC_RADIUS * Math.cos(simState.angleRadians);
+            const currentY = UC_CENTER_Y - UC_RADIUS * Math.sin(simState.angleRadians); // Y-axis inverted in canvas
+
+            // Draw projection lines
+            ucCtx.setLineDash([5, 5]); // Dashed lines
+            ucCtx.lineWidth = 1.5;
+
+            // Cosine projection (to x-axis)
+            ucCtx.beginPath();
+            ucCtx.strokeStyle = COLOR_COSINE;
+            ucCtx.moveTo(currentX, currentY);
+            ucCtx.lineTo(currentX, UC_CENTER_Y);
+            ucCtx.stroke();
+
+            // Sine projection (to y-axis)
+            ucCtx.beginPath();
+            ucCtx.strokeStyle = COLOR_SINE;
+            ucCtx.moveTo(currentX, currentY);
+            ucCtx.lineTo(UC_CENTER_X, currentY);
+            ucCtx.stroke();
+
+            ucCtx.setLineDash([]); // Reset line dash
+
+            // Draw rotating point
+            ucCtx.beginPath();
+            ucCtx.arc(currentX, currentY, 7, 0, 2 * Math.PI);
+            ucCtx.fillStyle = COLOR_POINT;
+            ucCtx.fill();
+            ucCtx.strokeStyle = '#FFF';
+            ucCtx.lineWidth = 1;
+            ucCtx.stroke();
+
+            // Label point coordinates
+            ucCtx.fillStyle = COLOR_POINT;
+            ucCtx.font = '14px ' + getComputedStyle(document.body).fontFamily;
+            ucCtx.fillText(`(${formatNumber(Math.cos(simState.angleRadians))}, ${formatNumber(Math.sin(simState.angleRadians))})`, currentX + 15, currentY - 10);
+
+            // Quadrant labels
+            ucCtx.fillStyle = COLOR_QUADRANT_TEXT;
+            ucCtx.font = '16px ' + getComputedStyle(document.body).fontFamily;
+            ucCtx.fillText('Quadrant I', UC_CENTER_X + UC_RADIUS * 0.5, UC_CENTER_Y - UC_RADIUS * 0.5);
+            ucCtx.fillText('Quadrant II', UC_CENTER_X - UC_RADIUS * 0.7, UC_CENTER_Y - UC_RADIUS * 0.5);
+            ucCtx.fillText('Quadrant III', UC_CENTER_X - UC_RADIUS * 0.7, UC_CENTER_Y + UC_RADIUS * 0.5 + 20);
+            ucCtx.fillText('Quadrant IV', UC_CENTER_X + UC_RADIUS * 0.5, UC_CENTER_Y + UC_RADIUS * 0.5 + 20);
+
+
+            // Key Angle Markers
+            const angles = [0, Math.PI / 2, Math.PI, 3 * Math.PI / 2];
+            const labels = ['0° / 360°', '90°', '180°', '270°'];
+            ucCtx.fillStyle = COLOR_TEXT;
+            ucCtx.font = '12px ' + getComputedStyle(document.body).fontFamily;
+            angles.forEach((rad, i) => {
+                const x = UC_CENTER_X + (UC_RADIUS + 20) * Math.cos(rad);
+                const y = UC_CENTER_Y - (UC_RADIUS + 20) * Math.sin(rad);
+                ucCtx.beginPath();
+                ucCtx.arc(UC_CENTER_X + UC_RADIUS * Math.cos(rad), UC_CENTER_Y - UC_RADIUS * Math.sin(rad), 4, 0, 2 * Math.PI);
+                ucCtx.fillStyle = COLOR_AXIS;
+                ucCtx.fill();
+                ucCtx.fillText(labels[i], x - ucCtx.measureText(labels[i]).width / 2, y + 5);
+            });
+        }
+
+        function drawGraph() {
+            graphCtx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+
+            const plotWidth = CANVAS_SIZE - 2 * GRAPH_X_PADDING;
+            const plotHeight = CANVAS_SIZE - 2 * GRAPH_Y_PADDING;
+            const xOrigin = GRAPH_X_PADDING;
+            const yOriginCenter = CANVAS_SIZE / 2; // Center of canvas in Y
+
+            // Determine the max absolute Y value the graph needs to display
+            const currentMaxYValue = simState.amplitude + Math.abs(simState.verticalShiftD);
+            const plotMaxYDisplay = Math.max(1.5, currentMaxYValue + 0.5); // Always show at least [-1.5, 1.5]
+
+            // Calculate how many units per pixel for Y-axis
+            const pixelsPerUnit = plotHeight / (2 * plotMaxYDisplay);
+
+            // Calculate the actual Y-coordinate for the 0 value line, adjusted for vertical shift
+            const graphZeroY = yOriginCenter - simState.verticalShiftD * pixelsPerUnit;
+
+            const pixelsPerRad = plotWidth / GRAPH_X_RANGE_RADIANS;
+            const zeroRadX = xOrigin + GRAPH_X_OFFSET_RADIANS * pixelsPerRad; // X-position for 0 radians
+
+            // Draw grid and axes
+            graphCtx.strokeStyle = COLOR_GRID;
+            graphCtx.lineWidth = 0.5;
+
+            // Horizontal grid lines (based on amplitude/display range)
+            for (let yVal = -Math.floor(plotMaxYDisplay); yVal <= Math.ceil(plotMaxYDisplay); yVal += 0.5) {
+                const y = graphZeroY - yVal * pixelsPerUnit;
+                graphCtx.beginPath();
+                graphCtx.moveTo(xOrigin, y);
+                graphCtx.lineTo(xOrigin + plotWidth, y);
+                graphCtx.stroke();
+            }
+
+            // Vertical grid lines (every Pi/2)
+            const angleMarkers = [-4 * Math.PI, -3.5 * Math.PI, -3 * Math.PI, -2.5 * Math.PI, -2 * Math.PI, -1.5 * Math.PI, -Math.PI, -0.5 * Math.PI, 0, 0.5 * Math.PI, Math.PI, 1.5 * Math.PI, 2 * Math.PI, 2.5 * Math.PI, 3 * Math.PI, 3.5 * Math.PI, 4 * Math.PI];
+            graphCtx.strokeStyle = COLOR_GRID;
+            angleMarkers.forEach(rad => {
+                const x = xOrigin + (rad + GRAPH_X_OFFSET_RADIANS) * pixelsPerRad;
+                graphCtx.beginPath();
+                graphCtx.moveTo(x, GRAPH_Y_PADDING);
+                graphCtx.lineTo(x, CANVAS_SIZE - GRAPH_Y_PADDING);
+                graphCtx.stroke();
+            });
+
+            // Draw X-axis (angle)
+            graphCtx.beginPath();
+            graphCtx.strokeStyle = COLOR_AXIS;
+            graphCtx.lineWidth = 1;
+            graphCtx.moveTo(xOrigin, graphZeroY);
+            graphCtx.lineTo(xOrigin + plotWidth, graphZeroY);
+            graphCtx.stroke();
+
+            // Draw Y-axis (value)
+            graphCtx.beginPath();
+            graphCtx.moveTo(zeroRadX, GRAPH_Y_PADDING);
+            graphCtx.lineTo(zeroRadX, CANVAS_SIZE - GRAPH_Y_PADDING);
+            graphCtx.stroke();
+
+            // Labels for axes
+            graphCtx.fillStyle = COLOR_TEXT;
+            graphCtx.font = '14px ' + getComputedStyle(document.body).fontFamily;
+            graphCtx.fillText('Angle (θ)', xOrigin + plotWidth / 2 - 30, CANVAS_SIZE - GRAPH_Y_PADDING / 2 + 10);
+            graphCtx.save();
+            graphCtx.translate(zeroRadX - 30, yOriginCenter); // Translate to center for Y-axis label
+            graphCtx.rotate(-Math.PI / 2);
+            graphCtx.fillText('Value', 0, 0);
+            graphCtx.restore();
+
+            // X-axis angle labels
+            const xLabels = ['-4π', '', '-3π', '', '-2π', '', '-π', '', '0', '', 'π', '', '2π', '', '3π', '', '4π']; // Sparse labels for clarity
+            angleMarkers.forEach((rad, i) => {
+                if (xLabels[i] !== '') {
+                    const x = xOrigin + (rad + GRAPH_X_OFFSET_RADIANS) * pixelsPerRad;
+                    graphCtx.fillText(xLabels[i], x - graphCtx.measureText(xLabels[i]).width / 2, graphZeroY + 20);
+                }
+            });
+
+            // Y-axis value labels
+            for (let yVal = -Math.floor(plotMaxYDisplay); yVal <= Math.ceil(plotMaxYDisplay); yVal += 1) {
+                if (yVal !== 0) { // Don't label the main x-axis at 0
+                    const y = graphZeroY - yVal * pixelsPerUnit;
+                    graphCtx.fillText(yVal.toString(), zeroRadX - 25, y + 5);
+                }
+            }
+
+            // Draw the waves
+            const drawWave = (func, color) => {
+                graphCtx.beginPath();
+                graphCtx.strokeStyle = color;
+                graphCtx.lineWidth = 2;
+
+                let firstPoint = true;
+                for (let i = 0; i <= plotWidth; i += 1) { // Iterate pixel by pixel
+                    const currentAngleInGraph = i / pixelsPerRad - GRAPH_X_OFFSET_RADIANS; // Angle corresponding to this pixel
+                    const yValue = simState.amplitude * func(simState.frequencyB * (currentAngleInGraph + simState.phaseShiftC)) + simState.verticalShiftD;
+                    const plotY = graphZeroY - yValue * pixelsPerUnit;
+
+                    if (firstPoint) {
+                        graphCtx.moveTo(xOrigin + i, plotY);
+                        firstPoint = false;
+                    } else {
+                        graphCtx.lineTo(xOrigin + i, plotY);
+                    }
+                }
+                graphCtx.stroke();
+            };
+
+            if (simState.showSine) {
+                drawWave(Math.sin, COLOR_SINE);
+            }
+            if (simState.showCosine) {
+                drawWave(Math.cos, COLOR_COSINE);
+            }
+
+            // Trace current point on graph
+            const currentGraphX = xOrigin + (simState.angleRadians + GRAPH_X_OFFSET_RADIANS) * pixelsPerRad;
+
+            const tracePoint = (func, color) => {
+                const yValue = simState.amplitude * func(simState.frequencyB * (simState.angleRadians + simState.phaseShiftC)) + simState.verticalShiftD;
+                const currentGraphY = graphZeroY - yValue * pixelsPerUnit;
+
+                // Draw connecting lines from unit circle to graph
+                const ucPointX = UC_CENTER_X + UC_RADIUS * Math.cos(simState.angleRadians);
+                const ucPointY = UC_CENTER_Y - UC_RADIUS * Math.sin(simState.angleRadians);
+
+                graphCtx.setLineDash([5, 5]);
+                graphCtx.strokeStyle = color;
+
+                if (func === Math.sin) {
+                    graphCtx.beginPath();
+                    graphCtx.moveTo(UC_CENTER_X, ucPointY); // From UC's Y-projection point
+                    graphCtx.lineTo(zeroRadX, currentGraphY); // To graph's Y-axis equivalent
+                    graphCtx.lineTo(currentGraphX, currentGraphY); // To graph point
+                    graphCtx.stroke();
+                } else if (func === Math.cos) {
+                    graphCtx.beginPath();
+                    graphCtx.moveTo(ucPointX, UC_CENTER_Y); // From UC's X-projection point
+                    graphCtx.lineTo(currentGraphX, graphZeroY); // To graph's X-axis equivalent
+                    graphCtx.lineTo(currentGraphX, currentGraphY); // To graph point
+                    graphCtx.stroke();
+                }
+                graphCtx.setLineDash([]);
+
+
+                // Draw tracing dot
+                graphCtx.beginPath();
+                graphCtx.arc(currentGraphX, currentGraphY, 6, 0, 2 * Math.PI);
+                graphCtx.fillStyle = color;
+                graphCtx.fill();
+                graphCtx.strokeStyle = '#FFF';
+                graphCtx.lineWidth = 1;
+                graphCtx.stroke();
+
+                // Highlight max/min/zero crossings
+                const tolerance = 0.01;
+                const normalizedValue = func(simState.frequencyB * (simState.angleRadians + simState.phaseShiftC));
+                const highlightY = simState.amplitude * normalizedValue + simState.verticalShiftD;
+
+                if (Math.abs(highlightY - (simState.amplitude + simState.verticalShiftD)) < tolerance || // Max
+                    Math.abs(highlightY - (-simState.amplitude + simState.verticalShiftD)) < tolerance || // Min
+                    Math.abs(highlightY - simState.verticalShiftD) < tolerance) { // Zero crossing (relative to D)
+                     graphCtx.beginPath();
+                     graphCtx.arc(currentGraphX, currentGraphY, 10, 0, 2 * Math.PI);
+                     graphCtx.strokeStyle = COLOR_HIGHLIGHT;
+                     graphCtx.lineWidth = 3;
+                     graphCtx.stroke();
+                }
+
+            };
+
+            if (simState.showSine) {
+                tracePoint(Math.sin, COLOR_SINE);
+            }
+            if (simState.showCosine) {
+                tracePoint(Math.cos, COLOR_COSINE);
+            }
+
+            // Sine-Cosine relationship: If both are active, show the shift
+            if (simState.showSine && simState.showCosine) {
+                graphCtx.fillStyle = COLOR_TEXT;
+                graphCtx.font = '14px ' + getComputedStyle(document.body).fontFamily;
+                graphCtx.fillText('cos(θ) = sin(θ + π/2)', xOrigin + 10, GRAPH_Y_PADDING + 15);
+            }
+        }
+
+        // --- UI Update & Synchronization ---
+        function updateEquationDisplay() {
+            let funcType = '';
+            if (simState.showSine && simState.showCosine) {
+                funcType = 'both';
+            } else if (simState.showSine) {
+                funcType = 'sin';
+            } else if (simState.showCosine) {
+                funcType = 'cos';
+            } else {
+                currentEquationSpan.textContent = 'y = Choose a function';
+                return;
+            }
+
+            let equation = 'y = ';
+            const A = simState.amplitude;
+            const B = simState.frequencyB;
+            const C = simState.phaseShiftC;
+            const D = simState.verticalShiftD;
+
+            const formatVal = (val, fixed = 1) => val === Math.floor(val) ? val.toFixed(0) : val.toFixed(fixed);
+            const formatPiFraction = (val) => {
+                const absVal = Math.abs(val);
+                if (Math.abs(absVal - Math.PI/2) < 1e-5) return 'π/2';
+                if (Math.abs(absVal - Math.PI) < 1e-5) return 'π';
+                if (Math.abs(absVal - 2*Math.PI) < 1e-5) return '2π';
+                return formatNumber(absVal, 2);
+            };
+
+            if (funcType === 'sin' || funcType === 'both') {
+                if (A !== 1) equation += formatVal(A);
+                equation += 'sin(';
+                if (B !== 1) equation += formatVal(B);
+                equation += 'θ';
+                if (C !== 0) {
+                    equation += (C > 0 ? ' + ' : ' - ') + formatPiFraction(C);
+                }
+                equation += ')';
+                if (D !== 0) {
+                    equation += (D > 0 ? ' + ' : ' - ') + formatVal(D);
+                }
+            }
+
+            if (funcType === 'both') {
+                equation += ' AND ';
+            }
+
+            if (funcType === 'cos' || funcType === 'both') {
+                if (funcType === 'cos' || funcType === 'both') {
+                    if (A !== 1) equation += formatVal(A);
+                    equation += 'cos(';
+                    if (B !== 1) equation += formatVal(B);
+                    equation += 'θ';
+                    if (C !== 0) {
+                        equation += (C > 0 ? ' + ' : ' - ') + formatPiFraction(C);
+                    }
+                    equation += ')';
+                    if (D !== 0) {
+                        equation += (D > 0 ? ' + ' : ' - ') + formatVal(D);
+                    }
+                }
+            }
+            currentEquationSpan.textContent = equation;
+        }
+
+
+        function updateDisplay() {
+            simState.angleRadians = degreesToRadians(simState.angleDegrees);
+
+            const currentCos = Math.cos(simState.angleRadians);
+            const currentSin = Math.sin(simState.angleRadians);
+
+            angleReadout.textContent = `${formatNumber(simState.angleDegrees, 1)}° (${formatRadians(simState.angleRadians)})`;
+            cosineReadout.textContent = formatNumber(currentCos);
+            sineReadout.textContent = formatNumber(currentSin);
+
+            angleValueSpan.textContent = `${formatNumber(simState.angleDegrees, 1)}°`;
+            amplitudeValueSpan.textContent = formatNumber(simState.amplitude, 2);
+            frequencyValueSpan.textContent = formatNumber(simState.frequencyB, 2);
+            periodValueSpan.textContent = simState.frequencyB === 0 ? '∞' : formatRadians(2 * Math.PI / simState.frequencyB, 2);
+            phaseShiftValueSpan.textContent = formatRadians(simState.phaseShiftC, 2);
+            verticalShiftValueSpan.textContent = formatNumber(simState.verticalShiftD, 2);
+
+            angleSlider.value = simState.angleDegrees;
+            amplitudeSlider.value = simState.amplitude;
+            frequencySlider.value = simState.frequencyB;
+            phaseShiftSlider.value = simState.phaseShiftC;
+            verticalShiftSlider.value = simState.verticalShiftD;
+
+            updateEquationDisplay();
+            drawUnitCircle();
+            drawGraph();
+        }
+
+        function toggleFunctionButtons(sine, cosine) {
+            simState.showSine = sine;
+            simState.showCosine = cosine;
+
+            sineOnlyButton.classList.toggle('toggle-active', sine && !cosine);
+            cosineOnlyButton.classList.toggle('toggle-active', cosine && !sine);
+            bothGraphsButton.classList.toggle('toggle-active', sine && cosine);
+
+            updateDisplay();
+        }
 
         // --- Animation Loop ---
-        let lastTime = 0;
-        let animationFrameId;
+        function animate(timestamp) {
+            if (!simState.lastTimestamp) simState.lastTimestamp = timestamp;
+            const deltaTime = timestamp - simState.lastTimestamp;
+            simState.lastTimestamp = timestamp;
 
-        function animate(currentTime) {
-            if (!lastTime) lastTime = currentTime;
-            const deltaTime = (currentTime - lastTime) / 1000; // Convert ms to seconds
-            lastTime = currentTime;
+            if (simState.autoPlay) {
+                simState.angleDegrees += simState.autoplaySpeed * (deltaTime / 16); // Scale speed for ~60fps
+                
+                // Allow angle to go beyond slider limits but keep values in readouts meaningful
+                if (simState.angleDegrees > 720) simState.angleDegrees -= 1440; // Wrap around for continuous animation
+                if (simState.angleDegrees < -720) simState.angleDegrees += 1440;
+                
+                // Update slider value but clamp it to stay within its visual range
+                angleSlider.value = Math.max(parseFloat(angleSlider.min), Math.min(parseFloat(angleSlider.max), simState.angleDegrees));
 
-            updatePhysics(deltaTime);
-            drawSimulation();
-            updateChart(deltaTime);
-
-            animationFrameId = requestAnimationFrame(animate);
-        }
-
-        function stopAnimation() {
-            if (animationFrameId) {
-                cancelAnimationFrame(animationFrameId);
-                animationFrameId = null;
-            }
-        }
-
-        // --- Physics Logic ---
-        function calculateEquilibrium() {
-            let stretchDueToGravityMeters = 0;
-            if (simState.gravityEnabled) {
-                stretchDueToGravityMeters = (simState.mass * G) / simState.k;
-            }
-            // Equilibrium Y in pixels (center of block)
-            simState.equilibriumY = simState.anchorY + (simState.springNaturalLengthMeters + stretchDueToGravityMeters) * simState.pixelScale + (simState.blockHeight / 2);
-        }
-
-        function resetSimulation() {
-            stopAnimation(); // Stop any existing animation
-
-            // Update state from controls
-            simState.mass = parseFloat(massSlider.value);
-            simState.k = parseFloat(kSlider.value);
-            simState.b = parseFloat(bSlider.value);
-            simState.initialDisplacement = parseFloat(initialDisplacementSlider.value);
-            simState.gravityEnabled = gravityToggle.checked;
-            simState.showVectors = showVectorsToggle.checked;
-            simState.showGraph = showGraphToggle.checked;
-
-            // Recalculate equilibrium based on new mass/k/gravity
-            calculateEquilibrium();
-
-            // Set initial conditions
-            simState.velocity = 0;
-            simState.acceleration = 0;
-            simState.time = 0;
-            // Initial block Y position based on displacement from new equilibrium
-            simState.blockY = simState.equilibriumY + simState.initialDisplacement * simState.pixelScale;
-
-            // Clear graph data
-            simState.graphData.time = [];
-            simState.graphData.position = [];
-            simState.graphData.velocity = [];
-            simState.graphData.acceleration = [];
-            if (physicsChart) {
-                physicsChart.data.labels = [];
-                physicsChart.data.datasets[0].data = [];
-                physicsChart.data.datasets[1].data = [];
-                physicsChart.data.datasets[2].data = [];
-                physicsChart.update();
+                updateDisplay();
             }
 
-            // Start animation
-            lastTime = 0; // Reset lastTime for accurate dt on first frame
-            if (!animationFrameId) { // Only start if not already running
-                animationFrameId = requestAnimationFrame(animate);
-            }
-            drawSimulation(); // Initial draw
+            simState.animationId = requestAnimationFrame(animate);
         }
-
-        function updatePhysics(dt) {
-            simState.time += dt;
-
-            // Current spring length and displacement from natural length
-            const currentSpringLengthMeters = (simState.blockY - simState.anchorY - simState.blockHeight / 2) / simState.pixelScale;
-            const springDisplacementFromNatural = currentSpringLengthMeters - simState.springNaturalLengthMeters;
-
-            // Forces
-            const F_spring = -simState.k * springDisplacementFromNatural; // N
-            const F_damping = -simState.b * simState.velocity;           // N
-            const F_gravity = simState.gravityEnabled ? (simState.mass * G) : 0; // N
-
-            const F_net = F_spring + F_damping + F_gravity; // Total force in Newtons
-
-            simState.acceleration = F_net / simState.mass; // m/s^2
-
-            // Integration (Euler method)
-            simState.velocity += simState.acceleration * dt; // m/s
-            simState.blockY += simState.velocity * dt * simState.pixelScale; // pixels
-
-            // Clamp block position to prevent going above anchor or too far down (visual bounds only)
-            const minYVisual = simState.anchorY + (simState.springNaturalLengthMeters * simState.pixelScale) - (0.1 * simState.pixelScale) + (simState.blockHeight / 2);
-            const maxYVisual = canvas.height - simState.blockHeight / 2 - 10; // 10px from bottom
-
-            if (simState.blockY < minYVisual && simState.velocity < 0) {
-                 // Not strictly physical, but prevents block from flying off too high visually
-                // simState.blockY = minYVisual;
-                // simState.velocity = 0;
-            }
-            if (simState.blockY > maxYVisual && simState.velocity > 0) {
-                // simState.blockY = maxYVisual;
-                // simState.velocity = 0;
-            }
-        }
-
-        // --- Drawing Logic ---
-        function drawSimulation() {
-            ctx.clearRect(0, 0, canvas.width, canvas.height); // Clear canvas
-
-            const centerX = canvas.width / 2;
-
-            // Draw anchor
-            ctx.fillStyle = '#607d8b'; // Blue-grey
-            ctx.fillRect(centerX - 40, simState.anchorY - 5, 80, 10); // Anchor bar
-            ctx.beginPath();
-            ctx.arc(centerX, simState.anchorY, 5, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Draw spring
-            const numCoils = 15;
-            const springWidth = 20;
-            const springTop = simState.anchorY + 5; // Start drawing below anchor bar
-            const springBottom = simState.blockY - simState.blockHeight / 2; // End at top of block
-
-            ctx.strokeStyle = '#4a5568'; // Dark gray
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.moveTo(centerX, springTop);
-
-            if (springBottom - springTop > 20) { // Ensure enough space for coils
-                const coilHeight = (springBottom - springTop) / numCoils;
-                for (let i = 0; i < numCoils; i++) {
-                    ctx.lineTo(centerX + (i % 2 === 0 ? springWidth : -springWidth), springTop + (i + 0.5) * coilHeight);
-                }
-            }
-            ctx.lineTo(centerX, springBottom);
-            ctx.stroke();
-
-            // Draw mass block
-            ctx.fillStyle = '#4299e1'; // Blue
-            ctx.strokeStyle = '#2b6cb0'; // Darker blue border
-            ctx.lineWidth = 2;
-            const blockX = centerX - simState.blockWidth / 2;
-            const blockY = simState.blockY - simState.blockHeight / 2; // Top-left corner
-            ctx.fillRect(blockX, blockY, simState.blockWidth, simState.blockHeight);
-            ctx.strokeRect(blockX, blockY, simState.blockWidth, simState.blockHeight);
-
-            // Draw vectors if enabled
-            if (simState.showVectors) {
-                drawVector(centerX, simState.blockY, simState.velocity, 'Velocity', '#48bb78'); // Green
-                drawVector(centerX, simState.blockY + (simState.velocity > 0 ? 40 : -40), simState.acceleration, 'Accel', '#e53e3e'); // Red
-            }
-
-            // Display current values (optional, can also be on controls)
-            ctx.fillStyle = '#2d3748';
-            ctx.font = '14px Arial';
-            ctx.textAlign = 'left';
-            ctx.fillText(`Time: ${simState.time.toFixed(2)} s`, 10, canvas.height - 70);
-            const displacementFromEquilibriumMeters = (simState.blockY - simState.equilibriumY) / simState.pixelScale;
-            ctx.fillText(`Displacement: ${displacementFromEquilibriumMeters.toFixed(3)} m`, 10, canvas.height - 50);
-            ctx.fillText(`Velocity: ${simState.velocity.toFixed(3)} m/s`, 10, canvas.height - 30);
-        }
-
-        function drawVector(x, y, value, label, color) {
-            if (Math.abs(value) < 0.005) return; // Don't draw tiny vectors
-
-            const arrowLength = Math.min(Math.abs(value) * 30, 80); // Scale arrow length, max 80px
-            const arrowDir = value > 0 ? 1 : -1;
-            const startY = y;
-            const endY = y + arrowLength * arrowDir;
-
-            ctx.strokeStyle = color;
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.moveTo(x, startY);
-            ctx.lineTo(x, endY);
-            ctx.stroke();
-
-            // Arrow head
-            ctx.beginPath();
-            ctx.moveTo(x, endY);
-            ctx.lineTo(x - 6, endY - 10 * arrowDir);
-            ctx.lineTo(x + 6, endY - 10 * arrowDir);
-            ctx.closePath();
-            ctx.fillStyle = color;
-            ctx.fill();
-
-            // Label
-            ctx.fillStyle = color;
-            ctx.font = '12px Arial';
-            ctx.textAlign = 'center';
-            ctx.fillText(`${label}: ${value.toFixed(2)}`, x, endY + (arrowDir * 15));
-        }
-
-        // --- Chart.js Logic ---
-        function initChart() {
-            physicsChart = new Chart(physicsChartCanvas, {
-                type: 'line',
-                data: {
-                    labels: [],
-                    datasets: [
-                        {
-                            label: 'Displacement (m)',
-                            borderColor: '#4299e1', // Blue
-                            backgroundColor: 'rgba(66, 153, 225, 0.2)',
-                            data: [],
-                            fill: false,
-                            tension: 0.1
-                        },
-                        {
-                            label: 'Velocity (m/s)',
-                            borderColor: '#48bb78', // Green
-                            backgroundColor: 'rgba(72, 187, 120, 0.2)',
-                            data: [],
-                            fill: false,
-                            tension: 0.1
-                        },
-                        {
-                            label: 'Acceleration (m/s²)',
-                            borderColor: '#e53e3e', // Red
-                            backgroundColor: 'rgba(229, 62, 62, 0.2)',
-                            data: [],
-                            fill: false,
-                            tension: 0.1
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    animation: {
-                        duration: 0 // Disable animations on update for real-time feel
-                    },
-                    scales: {
-                        x: {
-                            type: 'linear',
-                            title: {
-                                display: true,
-                                text: 'Time (s)'
-                            },
-                            ticks: {
-                                callback: function(value) {
-                                    return value.toFixed(1); // Format X-axis ticks
-                                }
-                            }
-                        },
-                        y: {
-                            title: {
-                                display: true,
-                                text: 'Value'
-                            }
-                        }
-                    },
-                    plugins: {
-                        legend: {
-                            position: 'top',
-                        },
-                        title: {
-                            display: true,
-                            text: 'Physics Quantities Over Time'
-                        }
-                    }
-                }
-            });
-        }
-
-        let graphLastUpdateTime = 0;
-        function updateChart(dt) {
-            graphLastUpdateTime += dt;
-            if (simState.showGraph && graphLastUpdateTime >= simState.graphUpdateTime) {
-                const displacementFromEquilibriumMeters = (simState.blockY - simState.equilibriumY) / simState.pixelScale;
-
-                simState.graphData.time.push(simState.time); // Store actual time, let chart format
-                simState.graphData.position.push(displacementFromEquilibriumMeters);
-                simState.graphData.velocity.push(simState.velocity);
-                simState.graphData.acceleration.push(simState.acceleration);
-
-                // Keep data array size limited
-                if (simState.graphData.time.length > simState.maxGraphPoints) {
-                    simState.graphData.time.shift();
-                    simState.graphData.position.shift();
-                    simState.graphData.velocity.shift();
-                    simState.graphData.acceleration.shift();
-                }
-
-                physicsChart.data.labels = simState.graphData.time; // Labels are x-axis values in Chart.js for linear scales
-                physicsChart.data.datasets[0].data = simState.graphData.position;
-                physicsChart.data.datasets[1].data = simState.graphData.velocity;
-                physicsChart.data.datasets[2].data = simState.graphData.acceleration;
-                physicsChart.update('none'); // 'none' disables animation
-                graphLastUpdateTime = 0;
-            } else if (!simState.showGraph && physicsChart) {
-                // If graph is hidden, ensure it's not trying to update
-                graphLastUpdateTime = 0;
-            }
-        }
-
 
         // --- Event Listeners ---
-        function setupEventListeners() {
-            massSlider.addEventListener('input', () => {
-                massValueSpan.textContent = `${massSlider.value} kg`;
-                resetSimulation();
+        angleSlider.addEventListener('input', (event) => {
+            simState.angleDegrees = parseFloat(event.target.value);
+            updateDisplay();
+        });
+
+        amplitudeSlider.addEventListener('input', (event) => {
+            simState.amplitude = parseFloat(event.target.value);
+            updateDisplay();
+        });
+
+        frequencySlider.addEventListener('input', (event) => {
+            simState.frequencyB = parseFloat(event.target.value);
+            updateDisplay();
+        });
+
+        phaseShiftSlider.addEventListener('input', (event) => {
+            simState.phaseShiftC = parseFloat(event.target.value);
+            updateDisplay();
+        });
+
+        verticalShiftSlider.addEventListener('input', (event) => {
+            simState.verticalShiftD = parseFloat(event.target.value);
+            updateDisplay();
+        });
+
+        autoPlayButton.addEventListener('click', () => {
+            simState.autoPlay = !simState.autoPlay;
+            autoPlayButton.classList.toggle('toggle-active', simState.autoPlay);
+            if (simState.autoPlay && !simState.animationId) {
+                simState.lastTimestamp = 0; // Reset timestamp for smooth start
+                simState.animationId = requestAnimationFrame(animate);
+            } else if (!simState.autoPlay && simState.animationId) {
+                cancelAnimationFrame(simState.animationId);
+                simState.animationId = null;
+            }
+        });
+
+        resetAllButton.addEventListener('click', () => {
+            Object.assign(simState, JSON.parse(JSON.stringify(initialState))); // Reset to initial deep copy
+            if (simState.autoPlay) {
+                autoPlayButton.click(); // Stop autoplay if it was on
+            }
+            toggleFunctionButtons(initialState.showSine, initialState.showCosine); // Reset function toggles
+            updateDisplay();
+        });
+
+        sineOnlyButton.addEventListener('click', () => toggleFunctionButtons(true, false));
+        cosineOnlyButton.addEventListener('click', () => toggleFunctionButtons(false, true));
+        bothGraphsButton.addEventListener('click', () => toggleFunctionButtons(true, true));
+
+        snapAngleButtons.forEach(button => {
+            button.addEventListener('click', (event) => {
+                simState.angleDegrees = parseFloat(event.target.dataset.angle);
+                updateDisplay();
             });
-            kSlider.addEventListener('input', () => {
-                kValueSpan.textContent = `${kSlider.value} N/m`;
-                resetSimulation();
-            });
-            bSlider.addEventListener('input', () => {
-                bValueSpan.textContent = `${parseFloat(bSlider.value).toFixed(1)} Ns/m`;
-                resetSimulation();
-            });
-            initialDisplacementSlider.addEventListener('input', () => {
-                initialDisplacementValueSpan.textContent = `${parseFloat(initialDisplacementSlider.value).toFixed(2)} m`;
-                resetSimulation();
-            });
-
-            gravityToggle.addEventListener('change', resetSimulation);
-            showVectorsToggle.addEventListener('change', () => {
-                simState.showVectors = showVectorsToggle.checked;
-                drawSimulation(); // Redraw immediately to reflect change
-            });
-            showGraphToggle.addEventListener('change', () => {
-                simState.showGraph = showGraphToggle.checked;
-                chartContainer.classList.toggle('active', simState.showGraph);
-                if (simState.showGraph) {
-                    // Reset graph data when shown
-                    simState.graphData.time = [];
-                    simState.graphData.position = [];
-                    simState.graphData.velocity = [];
-                    simState.graphData.acceleration = [];
-                    if (physicsChart) {
-                        physicsChart.data.labels = [];
-                        physicsChart.data.datasets[0].data = [];
-                        physicsChart.data.datasets[1].data = [];
-                        physicsChart.data.datasets[2].data = [];
-                        physicsChart.update();
-                    }
-                }
-            });
-
-            resetButton.addEventListener('click', resetSimulation);
-
-            // Draggable block for initial displacement
-            let isDragging = false;
-            let dragOffset = 0;
-
-            canvas.addEventListener('mousedown', (e) => {
-                const rect = canvas.getBoundingClientRect();
-                const mouseX = e.clientX - rect.left;
-                const mouseY = e.clientY - rect.top;
-
-                const blockX = canvas.width / 2 - simState.blockWidth / 2;
-                const blockY = simState.blockY - simState.blockHeight / 2;
-
-                if (mouseX > blockX && mouseX < blockX + simState.blockWidth &&
-                    mouseY > blockY && mouseY < blockY + simState.blockHeight) {
-                    isDragging = true;
-                    stopAnimation(); // Stop physics while dragging
-                    dragOffset = mouseY - simState.blockY; // Offset from mouse to block center
-                    canvas.style.cursor = 'grabbing';
-                }
-            });
-
-            canvas.addEventListener('mousemove', (e) => {
-                if (!isDragging) return;
-                const rect = canvas.getBoundingClientRect();
-                const mouseY = e.clientY - rect.top;
-                simState.blockY = mouseY - dragOffset;
-
-                // Clamp to reasonable bounds
-                const minDragY = simState.anchorY + (simState.springNaturalLengthMeters * simState.pixelScale) - (0.6 * simState.pixelScale) + (simState.blockHeight / 2); // Allow some compression
-                const maxDragY = canvas.height - simState.blockHeight / 2 - (0.05 * simState.pixelScale); // Don't drag off screen
-                simState.blockY = Math.max(minDragY, Math.min(maxDragY, simState.blockY));
-
-                drawSimulation();
-            });
-
-            canvas.addEventListener('mouseup', () => {
-                if (isDragging) {
-                    isDragging = false;
-                    canvas.style.cursor = 'grab';
-
-                    // Update initial displacement based on where it was released
-                    const currentDisplacement = (simState.blockY - simState.equilibriumY) / simState.pixelScale;
-                    // Clamp to slider's range for initial displacement
-                    const clampedDisplacement = Math.max(
-                        parseFloat(initialDisplacementSlider.min),
-                        Math.min(parseFloat(initialDisplacementSlider.max), currentDisplacement)
-                    );
-                    initialDisplacementSlider.value = clampedDisplacement.toFixed(2);
-                    initialDisplacementValueSpan.textContent = `${clampedDisplacement.toFixed(2)} m`;
-                    
-                    // Reset with new initial displacement and zero velocity
-                    resetSimulation();
-                }
-            });
-            canvas.addEventListener('mouseleave', () => { // If mouse leaves canvas while dragging
-                if (isDragging) {
-                    canvas.dispatchEvent(new Event('mouseup')); // Simulate a mouseup
-                }
-            });
-            canvas.style.cursor = 'grab'; // Default cursor for draggable area
-        }
-
+        });
 
         // --- Initialization ---
         function init() {
-            // Set canvas size dynamically
-            canvas.width = simulationStage.clientWidth;
-            canvas.height = simulationStage.clientHeight;
+            ucCanvas.width = CANVAS_SIZE;
+            ucCanvas.height = CANVAS_SIZE;
+            graphCanvas.width = CANVAS_SIZE;
+            graphCanvas.height = CANVAS_SIZE;
 
-            // Initialize Chart.js
-            initChart();
+            // Set initial button states
+            toggleFunctionButtons(simState.showSine, simState.showCosine);
+            autoPlayButton.classList.toggle('toggle-active', simState.autoPlay);
 
-            // Setup all event listeners
-            setupEventListeners();
-
-            // Perform initial setup and start simulation
-            resetSimulation();
-
-            // Resize observer for responsive canvas
-            const resizeObserver = new ResizeObserver(entries => {
-                for (let entry of entries) {
-                    if (entry.target === simulationStage) {
-                        canvas.width = entry.contentRect.width;
-                        canvas.height = entry.contentRect.height;
-                        drawSimulation(); // Redraw on resize
-                    }
-                }
-            });
-            resizeObserver.observe(simulationStage);
+            updateDisplay();
+            simState.animationId = requestAnimationFrame(animate); // Start the animation loop
         }
 
-        // Run initialization when the DOM is fully loaded
-        document.addEventListener('DOMContentLoaded', init);
+        init();
     </script>
 </body>
 </html>

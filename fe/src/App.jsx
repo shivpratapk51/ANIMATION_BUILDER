@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from "react";
-import { useNavigate } from "react-router-dom"; // IMPORT THIS
+import { useNavigate } from "react-router-dom";
 import "./App.css";
-import { CodeBlock } from "@/components/ui/code-block"; 
+import { CodeBlock } from "@/components/ui/code-block";
 import axios from "axios";
 import { io } from "socket.io-client";
 import { motion, AnimatePresence } from "framer-motion";
@@ -14,6 +14,8 @@ import {
   FileCode2,
   Play
 } from "lucide-react";
+// IMPORT THE NEW BACKGROUND COMPONENT
+import ParticleBackground from "./components/ParticleBackground"; 
 
 function App() {
   const [code, setCode] = useState("");
@@ -25,8 +27,7 @@ function App() {
 
   const socketRef = useRef(null);
   const codeContainerRef = useRef(null);
-  
-  // Initialize Navigation
+
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -90,14 +91,13 @@ function App() {
     }
   };
 
-  // Function to navigate to Render page
   const handleRunSimulation = () => {
     if (simulationData?.file?.outputPath) {
-      navigate("/render", { 
-        state: { 
-          filePath: simulationData.file.outputPath, // Pass the path, not the code
-          fileName: fileName 
-        } 
+      navigate("/render", {
+        state: {
+          filePath: simulationData.file.outputPath,
+          fileName: fileName
+        }
       });
     } else {
       console.error("No output path available");
@@ -106,10 +106,43 @@ function App() {
 
   return (
     <div className="min-h-screen w-full bg-neutral-950 text-neutral-200 selection:bg-indigo-500/30 font-sans relative overflow-hidden">
+      
+      {/* --- BACKGROUND ANIMATION LAYER START --- */}
+      
+      {/* 1. The Canvas Network Animation (Top layer of background) */}
+      <ParticleBackground />
+
+      {/* 2. The Breathing Gradient Blobs (Bottom layer of background) */}
       <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none z-0">
-        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-purple-900/20 rounded-full blur-[120px]" />
-        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-indigo-900/20 rounded-full blur-[120px]" />
+        <motion.div 
+          animate={{ 
+            scale: [1, 1.2, 1],
+            opacity: [0.3, 0.5, 0.3],
+          }}
+          transition={{ 
+            duration: 8, 
+            repeat: Infinity,
+            ease: "easeInOut" 
+          }}
+          className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-purple-900/30 rounded-full blur-[120px]" 
+        />
+        <motion.div 
+          animate={{ 
+            scale: [1, 1.1, 1],
+            opacity: [0.3, 0.5, 0.3],
+            x: [0, 50, 0]
+          }}
+          transition={{ 
+            duration: 10, 
+            repeat: Infinity, 
+            ease: "easeInOut",
+            delay: 1 
+          }}
+          className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-indigo-900/30 rounded-full blur-[120px]" 
+        />
       </div>
+      {/* --- BACKGROUND ANIMATION LAYER END --- */}
+
 
       <div className="relative z-10 max-w-7xl mx-auto px-6 py-12 lg:h-screen lg:flex lg:gap-8 lg:items-center">
         {/* LEFT COLUMN */}
@@ -120,24 +153,27 @@ function App() {
           transition={{ duration: 0.5 }}
         >
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-medium">
-              <span className={`w-2 h-2 rounded-full ${isConnected ? "bg-green-500" : "bg-red-500"}`} />
-              {isConnected ? "System Online" : "Connecting..."}
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-medium backdrop-blur-sm">
+              <span className={`w-2 h-2 rounded-full ${isConnected ? "bg-green-500" : "bg-red-500"} shadow-[0_0_10px_rgba(0,255,0,0.3)]`} />
+              {isConnected ? "Online" : "Connecting..."}
             </div>
-            <h1 className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-white to-neutral-500 bg-clip-text text-transparent">
-              SimAI
+            <h1 className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-white via-neutral-200 to-neutral-500 bg-clip-text text-transparent drop-shadow-sm">
+              PARALLAX
             </h1>
-            <p className="text-neutral-400 text-lg">
-              Describe your concept and watch it come to life in real-time.
+            <p className="text-neutral-400 text-lg leading-relaxed">
+              Describe your concept and watch it come to live  in <span className="text-indigo-400 font-medium">real-time</span>.
             </p>
           </div>
 
-          <div className="bg-neutral-900/50 backdrop-blur-xl border border-neutral-800 rounded-2xl p-6 shadow-2xl">
-            <label className="block text-sm font-medium text-neutral-400 mb-2">
+          <div className="bg-neutral-900/40 backdrop-blur-md border border-white/5 rounded-2xl p-6 shadow-2xl relative group">
+            {/* Subtle glow effect on container hover */}
+            <div className="absolute -inset-0.5 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-2xl opacity-0 group-hover:opacity-10 transition duration-500 blur"></div>
+            
+            <label className="block text-sm font-medium text-neutral-400 mb-2 relative">
               Your Prompt
             </label>
             <textarea
-              className="w-full h-32 bg-neutral-950 border border-neutral-800 rounded-xl p-4 text-neutral-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500/50 transition-all resize-none placeholder:text-neutral-600"
+              className="w-full h-32 bg-neutral-950/50 border border-neutral-800 rounded-xl p-4 text-neutral-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500/50 transition-all resize-none placeholder:text-neutral-600 relative z-10"
               placeholder="e.g. Create a simulation of Simple Harmonic Motion..."
               onChange={(e) => setPrompt(e.target.value)}
               value={prompt}
@@ -148,10 +184,10 @@ function App() {
               whileTap={{ scale: 0.98 }}
               onClick={handleGenerate}
               disabled={status === "generating" || (!prompt && status === "idle")}
-              className={`mt-4 w-full flex items-center justify-center gap-2 py-4 rounded-xl font-bold text-white transition-all shadow-lg
+              className={`mt-4 w-full flex items-center justify-center gap-2 py-4 rounded-xl font-bold text-white transition-all shadow-lg relative z-10
                 ${status === "generating"
                     ? "bg-neutral-800 cursor-not-allowed text-neutral-500"
-                    : "bg-gradient-to-r from-indigo-600 to-purple-600 hover:shadow-indigo-500/25"
+                    : "bg-gradient-to-r from-indigo-600 to-purple-600 hover:shadow-indigo-500/25 hover:from-indigo-500 hover:to-purple-500"
                 }`}
             >
               {status === "generating" ? (
@@ -182,8 +218,9 @@ function App() {
                 transition={{ duration: 0.4 }}
                 className="h-full flex flex-col items-center justify-center text-neutral-600"
               >
-                <div className="w-24 h-24 bg-neutral-900/50 rounded-full flex items-center justify-center border border-neutral-800 mb-6">
-                  <Zap className="w-10 h-10 text-neutral-700" />
+                <div className="w-24 h-24 bg-neutral-900/30 backdrop-blur-sm rounded-full flex items-center justify-center border border-neutral-800 mb-6 relative">
+                  <div className="absolute inset-0 bg-indigo-500/10 rounded-full animate-pulse"></div>
+                  <Zap className="w-10 h-10 text-neutral-600" />
                 </div>
                 <p className="text-xl font-medium text-neutral-500">
                   Waiting for instructions...
@@ -200,8 +237,8 @@ function App() {
                 transition={{ type: "spring", stiffness: 100, damping: 20 }}
                 className="flex flex-col h-full gap-4"
               >
-                <div className="flex-1 bg-neutral-950 border border-neutral-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col relative">
-                  <div className="flex items-center justify-between px-4 py-3 bg-neutral-900 border-b border-neutral-800 flex-shrink-0">
+                <div className="flex-1 bg-neutral-950/80 backdrop-blur-md border border-neutral-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col relative">
+                  <div className="flex items-center justify-between px-4 py-3 bg-neutral-900/90 border-b border-neutral-800 flex-shrink-0">
                     <div className="flex items-center gap-2">
                       <div className="w-3 h-3 rounded-full bg-red-500/20 border border-red-500/50"></div>
                       <div className="w-3 h-3 rounded-full bg-yellow-500/20 border border-yellow-500/50"></div>
@@ -214,14 +251,14 @@ function App() {
                     <div className="w-10"></div>
                   </div>
 
-                  <div ref={codeContainerRef} className="relative flex-1 bg-black/50 p-0 overflow-y-auto custom-scrollbar">
+                  <div ref={codeContainerRef} className="relative flex-1 bg-black/40 p-0 overflow-y-auto custom-scrollbar">
                     {code ? (
                       <CodeBlock language="html" filename={fileName} code={code} />
                     ) : (
                       <div className="flex flex-col items-center justify-center h-full text-neutral-500 gap-3">
                         <Loader2 className="w-8 h-8 animate-spin text-indigo-500" />
                         <span className="text-xs font-mono tracking-widest uppercase opacity-70">
-                          Establishing Stream
+                          Doing magic..
                         </span>
                       </div>
                     )}
@@ -234,10 +271,10 @@ function App() {
                     <motion.div
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="bg-neutral-900/80 backdrop-blur border border-green-500/30 rounded-xl p-4 flex items-center justify-between gap-4 shadow-lg shadow-green-900/10 flex-shrink-0"
+                      className="bg-neutral-900/60 backdrop-blur-xl border border-green-500/20 rounded-xl p-4 flex items-center justify-between gap-4 shadow-lg shadow-green-900/5 flex-shrink-0"
                     >
                       <div className="flex items-start gap-4 flex-1">
-                        <div className="mt-1 p-2 bg-green-500/20 rounded-full">
+                        <div className="mt-1 p-2 bg-green-500/10 border border-green-500/20 rounded-full">
                           <CheckCircle2 className="w-5 h-5 text-green-400" />
                         </div>
                         <div className="space-y-1">
@@ -251,12 +288,11 @@ function App() {
                         </div>
                       </div>
 
-                      {/* THE NAVIGATION BUTTON */}
                       <motion.button
                         whileHover={{ scale: 1.05 }}
                         whileTap={{ scale: 0.95 }}
                         onClick={handleRunSimulation}
-                        className="flex items-center gap-2 bg-green-500 hover:bg-green-400 text-neutral-950 font-bold px-5 py-2.5 rounded-lg text-sm transition-colors shadow-lg shadow-green-500/20"
+                        className="flex items-center gap-2 bg-green-600 hover:bg-green-500 text-white font-semibold px-5 py-2.5 rounded-lg text-sm transition-colors shadow-lg shadow-green-900/20 border border-green-500/50"
                       >
                         <Play className="w-4 h-4 fill-current" />
                         Run Simulation

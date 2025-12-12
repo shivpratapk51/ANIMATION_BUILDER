@@ -1,0 +1,12 @@
+hey let's redefine the ppt 
+i want the introduction of me team my team name is LIMITLESS and Members are SHIVPRATAP and LAV RATHORE
+then i want the problem statement slide which include the problem statement wrt respect to indian education
+then i want innovative solution slide which include the solution of the problem which is my project
+then i want market feasibiltiy slide of the project 
+then i want the social impact of the project according to indian education system, you can also add nep reference 
+then i want how i build this project like tech stacks in frontend i am using react and backend i am using express js and ai model google 2.5 flash 
+then at last i want a conclusion and thank you slide 
+
+please make it in more natural language, make it simple, to the point you can go with the points, add the visual refrence also , add the sleek transition between the slides, give me seperate prompts of visual references.
+
+do not give me prompt for ppt generation give me the description of each slides i will create the ppt with my self just give me description

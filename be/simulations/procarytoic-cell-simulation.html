@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prokaryotic Cell Simulation</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Math.js CDN (for potential future complex math, though simple ops will dominate) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/10.0.0/math.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        /* Custom scrollbar for control panel */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 flex flex-col min-h-screen">
+
+    <div class="flex flex-col lg:flex-row w-full max-w-screen-2xl mx-auto p-4 gap-4 flex-grow">
+
+        <!-- Main Simulation Stage -->
+        <div class="lg:w-3/4 bg-white rounded-xl shadow-lg flex flex-col overflow-hidden">
+            <h2 class="text-2xl font-bold text-gray-700 p-6 pb-4 border-b border-gray-200">Prokaryotic Cell Dynamics</h2>
+            <div class="flex-grow relative overflow-hidden">
+                <canvas id="simCanvas" class="w-full h-full bg-white"></canvas>
+                <div id="sim-info-overlay" class="absolute top-2 left-2 p-3 bg-white bg-opacity-80 rounded-lg text-sm shadow-md">
+                    <p>Time: <span id="time-display">0</span>s</p>
+                    <p>Population: <span id="population-display">0</span></p>
+                    <p>Avg ATP: <span id="avg-atp-display">0</span></p>
+                    <p>Resistant: <span id="resistant-display">0%</span></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Control Panel & Data Visualizations -->
+        <div class="lg:w-1/4 bg-gradient-to-br from-blue-50 to-indigo-100 rounded-xl shadow-lg p-6 custom-scrollbar overflow-y-auto max-h-[90vh]">
+            <h2 class="text-2xl font-bold text-indigo-800 mb-6">Simulation Controls</h2>
+
+            <div class="space-y-6">
+                <!-- Environmental Conditions -->
+                <div class="bg-white rounded-lg p-4 shadow-sm">
+                    <h3 class="font-semibold text-lg text-gray-700 mb-3">Environment</h3>
+                    <div>
+                        <label for="temp-slider" class="block text-sm font-medium text-gray-700">Temperature: <span id="temp-value" class="font-mono text-indigo-600">25</span>°C</label>
+                        <input type="range" id="temp-slider" min="-10" max="100" value="25" step="1" class="w-full h-2 bg-blue-100 rounded-lg appearance-none cursor-pointer accent-indigo-500">
+                    </div>
+                    <div class="mt-4">
+                        <label for="ph-slider" class="block text-sm font-medium text-gray-700">pH: <span id="ph-value" class="font-mono text-indigo-600">7.0</span></label>
+                        <input type="range" id="ph-slider" min="0" max="14" value="7.0" step="0.1" class="w-full h-2 bg-blue-100 rounded-lg appearance-none cursor-pointer accent-indigo-500">
+                    </div>
+                    <div class="mt-4">
+                        <label for="nutrient-slider" class="block text-sm font-medium text-gray-700">Nutrient Conc.: <span id="nutrient-value" class="font-mono text-indigo-600">50</span>%</label>
+                        <input type="range" id="nutrient-slider" min="0" max="100" value="50" step="1" class="w-full h-2 bg-blue-100 rounded-lg appearance-none cursor-pointer accent-indigo-500">
+                    </div>
+                    <div class="mt-4">
+                        <label for="oxygen-slider" class="block text-sm font-medium text-gray-700">Oxygen Avail.: <span id="oxygen-value" class="font-mono text-indigo-600">50</span>%</label>
+                        <input type="range" id="oxygen-slider" min="0" max="100" value="50" step="1" class="w-full h-2 bg-blue-100 rounded-lg appearance-none cursor-pointer accent-indigo-500">
+                    </div>
+                    <div class="mt-4">
+                        <label for="antibiotic-slider" class="block text-sm font-medium text-gray-700">Antibiotic Conc.: <span id="antibiotic-value" class="font-mono text-indigo-600">0</span></label>
+                        <input type="range" id="antibiotic-slider" min="0" max="100" value="0" step="1" class="w-full h-2 bg-red-100 rounded-lg appearance-none cursor-pointer accent-red-500">
+                    </div>
+                </div>
+
+                <!-- Cellular Characteristics -->
+                <div class="bg-white rounded-lg p-4 shadow-sm">
+                    <h3 class="font-semibold text-lg text-gray-700 mb-3">Cell Characteristics</h3>
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-sm font-medium text-gray-700">Gram Type:</span>
+                        <div class="flex space-x-2">
+                            <label class="inline-flex items-center cursor-pointer">
+                                <input type="radio" name="gram-type" value="positive" checked class="form-radio h-4 w-4 text-purple-600 focus:ring-purple-500" id="gram-pos">
+                                <span class="ml-2 text-gray-700 text-sm">Gram+</span>
+                            </label>
+                            <label class="inline-flex items-center cursor-pointer">
+                                <input type="radio" name="gram-type" value="negative" class="form-radio h-4 w-4 text-pink-600 focus:ring-pink-500" id="gram-neg">
+                                <span class="ml-2 text-gray-700 text-sm">Gram-</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between mb-3">
+                        <label for="flagella-toggle" class="text-sm font-medium text-gray-700">Flagella (Motility)</label>
+                        <input type="checkbox" id="flagella-toggle" class="sr-only peer" checked>
+                        <div class="relative w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+                    </div>
+                    <div class="flex items-center justify-between mb-3">
+                        <label for="pili-toggle" class="text-sm font-medium text-gray-700">Pili (Adhesion/HGT)</label>
+                        <input type="checkbox" id="pili-toggle" class="sr-only peer" checked>
+                        <div class="relative w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+                    </div>
+                    <div class="flex items-center justify-between mb-3">
+                        <label for="plasmid-toggle" class="text-sm font-medium text-gray-700">Resist. Plasmid (Start w/)</label>
+                        <input type="checkbox" id="plasmid-toggle" class="sr-only peer">
+                        <div class="relative w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+                    </div>
+                    <div>
+                        <label for="mutation-slider" class="block text-sm font-medium text-gray-700">Mutation Rate: <span id="mutation-value" class="font-mono text-indigo-600">0.1</span>%</label>
+                        <input type="range" id="mutation-slider" min="0" max="1" value="0.1" step="0.01" class="w-full h-2 bg-blue-100 rounded-lg appearance-none cursor-pointer accent-indigo-500">
+                    </div>
+                </div>
+
+                <!-- Simulation Controls & Display Options -->
+                <div class="bg-white rounded-lg p-4 shadow-sm">
+                    <h3 class="font-semibold text-lg text-gray-700 mb-3">Simulation & Display</h3>
+                    <div class="flex items-center justify-between mb-3">
+                        <label for="pause-toggle" class="text-sm font-medium text-gray-700">Pause Simulation</label>
+                        <input type="checkbox" id="pause-toggle" class="sr-only peer">
+                        <div class="relative w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-yellow-300 dark:peer-focus:ring-yellow-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-yellow-500"></div>
+                    </div>
+                    <div class="flex items-center justify-between mb-3">
+                        <label for="show-gram-stain" class="text-sm font-medium text-gray-700">Show Gram Stain</label>
+                        <input type="checkbox" id="show-gram-stain" class="sr-only peer">
+                        <div class="relative w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-green-300 dark:peer-focus:ring-green-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-green-600"></div>
+                    </div>
+                    <button id="reset-button" class="mt-4 w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded-lg transition duration-200 ease-in-out shadow-md">
+                        Reset All
+                    </button>
+                </div>
+
+                <!-- Metabolic Activity Monitor -->
+                <div class="bg-white rounded-lg p-4 shadow-sm">
+                    <h3 class="font-semibold text-lg text-gray-700 mb-3">Metabolic Monitor</h3>
+                    <p class="text-sm text-gray-600 mb-2">ATP Levels: <span id="monitor-atp" class="font-mono text-indigo-600">--</span></p>
+                    <div class="w-full bg-gray-200 rounded-full h-2.5 mb-2">
+                        <div class="bg-emerald-500 h-2.5 rounded-full" id="atp-bar" style="width: 0%"></div>
+                    </div>
+                    <p class="text-sm text-gray-600 mb-2">Intracellular pH: <span id="monitor-ph" class="font-mono text-indigo-600">--</span></p>
+                    <p class="text-sm text-gray-600 mb-2">Nutrient Uptake: <span id="monitor-nutrient-uptake" class="font-mono text-indigo-600">--</span> units/s</p>
+                    <p class="text-sm text-gray-600">Waste Accumulation: <span id="monitor-waste" class="font-mono text-indigo-600">--</span> units</p>
+                </div>
+
+                <!-- Gene Expression Profile -->
+                <div class="bg-white rounded-lg p-4 shadow-sm">
+                    <h3 class="font-semibold text-lg text-gray-700 mb-3">Gene Expression</h3>
+                    <div class="grid grid-cols-2 gap-2 text-sm">
+                        <div id="gene-stress" class="p-2 rounded-md bg-gray-100 text-gray-600 text-center transition-colors duration-200">Stress Response</div>
+                        <div id="gene-nutrient" class="p-2 rounded-md bg-gray-100 text-gray-600 text-center transition-colors duration-200">Nutrient Scavenging</div>
+                        <div id="gene-resistance" class="p-2 rounded-md bg-gray-100 text-gray-600 text-center transition-colors duration-200">Antibiotic Resistance</div>
+                        <div id="gene-motility" class="p-2 rounded-md bg-gray-100 text-gray-600 text-center transition-colors duration-200">Motility Genes</div>
+                    </div>
+                </div>
+
+                <!-- Population Growth Curve -->
+                <div class="bg-white rounded-lg p-4 shadow-sm">
+                    <h3 class="font-semibold text-lg text-gray-700 mb-3">Population Growth</h3>
+                    <canvas id="populationChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Simulation State Management ---
+        const simState = {
+            // Environmentals
+            temperature: 25, // °C
+            pH: 7.0,
+            nutrientConcentration: 50, // %
+            oxygenAvailability: 50, // %
+            antibioticConcentration: 0, // 0-100
+
+            // Cellular Characteristics (initial for new cells)
+            initialCellWallType: 'positive', // 'positive' or 'negative'
+            initialHasFlagella: true,
+            initialHasPili: true,
+            initialHasPlasmid: false, // Resistance plasmid
+            mutationRate: 0.001, // 0-1, chance per cell per update cycle
+
+            // Simulation parameters
+            cellSize: 15, // Base radius
+            maxCellsOnCanvas: 150, // Max cells to render for performance
+            initialNumCells: 5,
+            simulationSpeedFactor: 1, // Multiplier for delta time
+            time: 0, // Simulation time in seconds
+            generation: 0,
+            paused: false,
+            showGramStain: false,
+
+            // Cells array
+            cells: [],
+
+            // Data for charts/monitors
+            populationHistory: [],
+            atpLevelsHistory: [],
+            phLevelsHistory: [],
+            timePoints: [],
+            resistantCellsCount: 0,
+            avgATP: 0,
+            avgIntracellularpH: 7.0,
+            avgNutrientUptakeRate: 0,
+            avgWasteAccumulation: 0,
+        };
+
+        // --- Constants and Configuration ---
+        const CANVAS_WIDTH = 800; // Will be responsive, but base values
+        const CANVAS_HEIGHT = 600;
+        const CELL_DIVISION_THRESHOLD_ATP = 80; // ATP level for division
+        const CELL_MAX_SIZE_FACTOR = 1.3; // How much larger a cell gets before dividing
+        const ATP_PRODUCTION_RATE = 0.5; // Base ATP per update
+        const NUTRIENT_CONSUMPTION_RATE = 0.05;
+        const WASTE_PRODUCTION_RATE = 0.01;
+        const OPTIMAL_TEMP = { min: 20, max: 40, ideal: 30 };
+        const OPTIMAL_PH = { min: 6.0, max: 8.0, ideal: 7.0 };
+        const DEATH_THRESHOLD_ATP = 10;
+        const MIN_CELL_AGE_FOR_DIVISION = 50; // Updates cycles
+        const HGT_RADIUS = simState.cellSize * 2; // Radius for Horizontal Gene Transfer proximity
+
+        // --- Canvas Setup ---
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        let animationFrameId;
+        let lastTimestamp = 0;
+
+        // --- UI Elements ---
+        const timeDisplay = document.getElementById('time-display');
+        const populationDisplay = document.getElementById('population-display');
+        const avgATPDisplay = document.getElementById('avg-atp-display');
+        const resistantDisplay = document.getElementById('resistant-display');
+
+        // Environmental Sliders
+        const tempSlider = document.getElementById('temp-slider');
+        const tempValue = document.getElementById('temp-value');
+        const phSlider = document.getElementById('ph-slider');
+        const phValue = document.getElementById('ph-value');
+        const nutrientSlider = document.getElementById('nutrient-slider');
+        const nutrientValue = document.getElementById('nutrient-value');
+        const oxygenSlider = document.getElementById('oxygen-slider');
+        const oxygenValue = document.getElementById('oxygen-value');
+        const antibioticSlider = document.getElementById('antibiotic-slider');
+        const antibioticValue = document.getElementById('antibiotic-value');
+
+        // Cellular Characteristic Toggles/Radios
+        const gramPosRadio = document.getElementById('gram-pos');
+        const gramNegRadio = document.getElementById('gram-neg');
+        const flagellaToggle = document.getElementById('flagella-toggle');
+        const piliToggle = document.getElementById('pili-toggle');
+        const plasmidToggle = document.getElementById('plasmid-toggle');
+        const mutationSlider = document.getElementById('mutation-slider');
+        const mutationValue = document.getElementById('mutation-value');
+
+        // Simulation Controls
+        const pauseToggle = document.getElementById('pause-toggle');
+        const showGramStainToggle = document.getElementById('show-gram-stain');
+        const resetButton = document.getElementById('reset-button');
+
+        // Metabolic Monitor
+        const monitorATP = document.getElementById('monitor-atp');
+        const atpBar = document.getElementById('atp-bar');
+        const monitorpH = document.getElementById('monitor-ph');
+        const monitorNutrientUptake = document.getElementById('monitor-nutrient-uptake');
+        const monitorWaste = document.getElementById('monitor-waste');
+
+        // Gene Expression Panel
+        const geneStress = document.getElementById('gene-stress');
+        const geneNutrient = document.getElementById('gene-nutrient');
+        const geneResistance = document.getElementById('gene-resistance');
+        const geneMotility = document.getElementById('gene-motility');
+
+
+        // --- Chart.js Setup ---
+        let populationChart;
+        function initCharts() {
+            const ctxPop = document.getElementById('populationChart').getContext('2d');
+            populationChart = new Chart(ctxPop, {
+                type: 'line',
+                data: {
+                    labels: simState.timePoints,
+                    datasets: [{
+                        label: 'Cell Population',
+                        data: simState.populationHistory,
+                        borderColor: 'rgb(75, 192, 192)',
+                        tension: 0.1,
+                        fill: false,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            title: { display: true, text: 'Time (s)' },
+                            type: 'linear',
+                            ticks: {
+                                callback: function(value) { return value.toFixed(0); }
+                            }
+                        },
+                        y: {
+                            title: { display: true, text: 'Number of Cells' },
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateCharts() {
+            populationChart.data.labels = simState.timePoints;
+            populationChart.data.datasets[0].data = simState.populationHistory;
+            populationChart.update();
+        }
+
+        // --- Cell Class ---
+        class Cell {
+            constructor(x, y, id, isResistant = simState.initialHasPlasmid) {
+                this.id = id;
+                this.x = x;
+                this.y = y;
+                this.radius = simState.cellSize;
+                this.baseRadius = simState.cellSize;
+                this.color = 'lightblue';
+                this.dx = (Math.random() - 0.5) * 2; // Initial random movement
+                this.dy = (Math.random() - 0.5) * 2;
+                this.age = 0;
+                this.currentATP = 50; // Start with some ATP
+                this.currentNutrients = 50;
+                this.currentWaste = 0;
+                this.internalpH = simState.pH; // Initialize internal pH to external
+                this.isStressed = false;
+                this.isDead = false;
+                this.isResistant = isResistant;
+                this.hasFlagella = simState.initialHasFlagella;
+                this.hasPili = simState.initialHasPili;
+                this.cellWallType = simState.initialCellWallType; // 'positive' or 'negative'
+                this.lastHGTTime = 0; // To prevent rapid HGT
+            }
+
+            // Simple boundary checking
+            constrainToCanvas() {
+                if (this.x < this.radius) this.x = this.radius;
+                if (this.x > canvas.width - this.radius) this.x = canvas.width - this.radius;
+                if (this.y < this.radius) this.y = this.radius;
+                if (this.y > canvas.height - this.radius) this.y = canvas.height - this.radius;
+            }
+
+            // Simplified chemotaxis towards nutrients
+            seekNutrients() {
+                if (!this.hasFlagella || simState.nutrientConcentration <= 10) return;
+
+                // Simple attraction towards center of higher nutrient concentration (if any)
+                // For a more advanced sim, would need a nutrient gradient map
+                let targetX = canvas.width / 2; // Assume nutrients are more concentrated towards center for simplicity
+                let targetY = canvas.height / 2;
+
+                const dx_target = targetX - this.x;
+                const dy_target = targetY - this.y;
+                const dist = Math.sqrt(dx_target * dx_target + dy_target * dy_target);
+
+                if (dist > 100) { // Only try to seek if far enough
+                    const speed = 0.5;
+                    this.dx = (this.dx * 0.9) + (dx_target / dist) * speed; // Blend with current movement
+                    this.dy = (this.dy * 0.9) + (dy_target / dist) * speed;
+                }
+            }
+
+            update(deltaTime) {
+                if (this.isDead) return;
+
+                this.age += deltaTime;
+
+                // Environmental effects
+                this.applyEnvironmentEffects(deltaTime);
+
+                if (this.isDead) return; // Check if dead after environmental effects
+
+                // Metabolism & Energy Production
+                this.uptakeNutrients(deltaTime);
+                this.generateATP(deltaTime);
+                this.excreteWaste(deltaTime);
+
+                // Movement
+                if (this.hasFlagella) {
+                    this.seekNutrients();
+                    this.x += this.dx * deltaTime * 0.1;
+                    this.y += this.dy * deltaTime * 0.1;
+                    this.constrainToCanvas();
+                } else {
+                    // Slight Brownian motion if no flagella
+                    this.x += (Math.random() - 0.5) * 0.5;
+                    this.y += (Math.random() - 0.5) * 0.5;
+                    this.constrainToCanvas();
+                }
+
+                // Growth
+                if (this.currentATP > 50 && this.radius < this.baseRadius * CELL_MAX_SIZE_FACTOR) {
+                    this.radius += 0.01;
+                } else if (this.radius > this.baseRadius) {
+                    this.radius -= 0.005; // Shrink if low on energy
+                }
+
+                // Check for reproduction
+                if (this.currentATP >= CELL_DIVISION_THRESHOLD_ATP && this.radius >= this.baseRadius * CELL_MAX_SIZE_FACTOR && this.age > MIN_CELL_AGE_FOR_DIVISION) {
+                    this.reproduce();
+                }
+
+                // Mutation
+                if (Math.random() < simState.mutationRate * deltaTime) {
+                    if (!this.isResistant) {
+                        this.isResistant = true; // Develop antibiotic resistance
+                        console.log(`Cell ${this.id} mutated to become resistant!`);
+                    }
+                }
+            }
+
+            applyEnvironmentEffects(deltaTime) {
+                this.isStressed = false;
+
+                // Temperature
+                let tempEffect = 1;
+                if (simState.temperature < OPTIMAL_TEMP.min || simState.temperature > OPTIMAL_TEMP.max) {
+                    this.isStressed = true;
+                    const diff = Math.abs(simState.temperature - OPTIMAL_TEMP.ideal);
+                    tempEffect = 1 - (diff / 100); // Reduce efficiency, increase stress
+                    if (tempEffect < 0.1) tempEffect = 0.1; // Clamp minimum effect
+                    this.currentATP -= (1 - tempEffect) * 0.5 * deltaTime; // Energy cost for stress
+                }
+
+                // pH
+                let phEffect = 1;
+                const phDiff = Math.abs(simState.pH - this.internalpH);
+                if (simState.pH < OPTIMAL_PH.min || simState.pH > OPTIMAL_PH.max || phDiff > 0.5) {
+                    this.isStressed = true;
+                    phEffect = 1 - (phDiff / 7); // Max diff 7 for 0-14 pH scale
+                    if (phEffect < 0.1) phEffect = 0.1;
+                    this.currentATP -= (1 - phEffect) * 0.5 * deltaTime; // Energy cost for pH regulation
+                }
+                // Try to balance internal pH with external (homeostasis)
+                this.internalpH += (simState.pH - this.internalpH) * 0.01 * deltaTime;
+
+                // Oxygen availability (simplified for now, affects ATP production rate later)
+                // For now, extreme low/high oxygen can be a stressor for some theoretical 'type'
+                if (simState.oxygenAvailability < 10 || simState.oxygenAvailability > 90) {
+                     // For 'facultative anaerobes', this wouldn't be as stressful, but general cell might be
+                    this.isStressed = true;
+                    this.currentATP -= 0.1 * deltaTime;
+                }
+
+                // Antibiotics
+                if (simState.antibioticConcentration > 0 && !this.isResistant) {
+                    this.isStressed = true;
+                    const damage = simState.antibioticConcentration * 0.05 * deltaTime;
+                    this.currentATP -= damage; // Antibiotics consume cell's energy/damage structures
+                    if (this.cellWallType === 'negative') { // Gram-negative often more resistant
+                         this.currentATP -= damage * 0.5; // Less damage to gram-negative
+                    } else {
+                        this.currentATP -= damage;
+                    }
+                }
+
+                // Clamp ATP
+                this.currentATP = Math.max(0, this.currentATP);
+
+                // Death condition
+                if (this.currentATP < DEATH_THRESHOLD_ATP) {
+                    this.isDead = true;
+                }
+            }
+
+            uptakeNutrients(deltaTime) {
+                // Nutrient uptake depends on external concentration and cell's metabolic needs
+                let uptakeRate = NUTRIENT_CONSUMPTION_RATE * (simState.nutrientConcentration / 100) * deltaTime;
+                if (this.isStressed) uptakeRate *= 0.5; // Reduced uptake when stressed
+
+                this.currentNutrients += uptakeRate;
+                simState.avgNutrientUptakeRate = (simState.avgNutrientUptakeRate * 9 + uptakeRate) / 10; // Simple average
+            }
+
+            generateATP(deltaTime) {
+                // ATP production depends on nutrients, oxygen, and environmental conditions
+                let atpFactor = 1;
+                if (simState.nutrientConcentration < 20) atpFactor *= 0.5;
+                if (simState.oxygenAvailability < 20) atpFactor *= 0.5; // Less ATP for anaerobic
+                if (simState.temperature < OPTIMAL_TEMP.min || simState.temperature > OPTIMAL_TEMP.max) atpFactor *= 0.3;
+                if (Math.abs(simState.pH - this.internalpH) > 0.5) atpFactor *= 0.5;
+                if (this.isStressed) atpFactor *= 0.7;
+
+                const producedATP = ATP_PRODUCTION_RATE * atpFactor * (this.currentNutrients / 100) * deltaTime;
+                this.currentATP += producedATP;
+                this.currentNutrients -= NUTRIENT_CONSUMPTION_RATE * deltaTime; // Consume nutrients for ATP
+                this.currentNutrients = Math.max(0, this.currentNutrients);
+
+                // Clamp ATP
+                this.currentATP = Math.min(100, this.currentATP); // Max ATP level for gauge
+            }
+
+            excreteWaste(deltaTime) {
+                // Waste production is a byproduct of metabolism
+                let wasteProduced = WASTE_PRODUCTION_RATE * deltaTime;
+                if (this.isStressed) wasteProduced *= 1.5; // More waste if stressed
+
+                this.currentWaste += wasteProduced;
+                simState.avgWasteAccumulation = (simState.avgWasteAccumulation * 9 + wasteProduced) / 10;
+            }
+
+            reproduce() {
+                this.currentATP /= 2; // Split ATP
+                this.radius = this.baseRadius; // Reset size
+                this.age = 0; // Reset age
+
+                // Create a new cell
+                const newCellX = this.x + (Math.random() - 0.5) * simState.cellSize;
+                const newCellY = this.y + (Math.random() - 0.5) * simState.cellSize;
+                const newCell = new Cell(newCellX, newCellY, `cell-${Date.now()}-${Math.random()}`, this.isResistant);
+                newCell.hasFlagella = this.hasFlagella;
+                newCell.hasPili = this.hasPili;
+                newCell.cellWallType = this.cellWallType;
+                newCell.currentATP = this.currentATP;
+                simState.cells.push(newCell);
+            }
+
+            // Draw function for the cell
+            draw() {
+                if (this.isDead) return;
+
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+
+                if (simState.showGramStain) {
+                    // Gram Stain visualizer
+                    this.color = this.cellWallType === 'positive' ? '#9C27B0' : '#E91E63'; // Purple for Gram+, Pink for Gram-
+                } else {
+                    // Normal coloring based on state
+                    if (this.isResistant) {
+                        this.color = 'gold'; // Resistant cells glow gold
+                    } else if (this.isStressed) {
+                        this.color = 'orange'; // Stressed cells are orange
+                    } else if (this.currentATP < 30) {
+                        this.color = 'lightcoral'; // Low energy
+                    } else {
+                        this.color = 'lightblue'; // Healthy
+                    }
+                }
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.strokeStyle = this.isStressed ? 'red' : 'gray'; // Red border for stress
+                ctx.lineWidth = 1;
+                ctx.stroke();
+
+                // Nucleoid (simplified)
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius * 0.4, 0, Math.PI * 2);
+                ctx.fillStyle = 'darkblue';
+                ctx.fill();
+
+                // Ribosomes (simplified dots)
+                for (let i = 0; i < 3; i++) {
+                    ctx.beginPath();
+                    const rx = this.x + Math.cos(i * Math.PI * 2 / 3) * (this.radius * 0.7);
+                    const ry = this.y + Math.sin(i * Math.PI * 2 / 3) * (this.radius * 0.7);
+                    ctx.arc(rx, ry, this.radius * 0.1, 0, Math.PI * 2);
+                    ctx.fillStyle = 'gray';
+                    ctx.fill();
+                }
+
+                // Flagella
+                if (this.hasFlagella && simState.initialHasFlagella) { // Only draw if initially had flagella and toggle is on
+                    ctx.beginPath();
+                    ctx.moveTo(this.x, this.y);
+                    const angle = Math.atan2(this.dy, this.dx);
+                    ctx.lineTo(this.x + Math.cos(angle) * (this.radius * 2), this.y + Math.sin(angle) * (this.radius * 2));
+                    ctx.strokeStyle = 'darkgreen';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+
+                // Pili (simplified as small protrusions)
+                if (this.hasPili && simState.initialHasPili) { // Only draw if initially had pili and toggle is on
+                    for (let i = 0; i < 4; i++) {
+                        ctx.beginPath();
+                        const piliAngle = i * Math.PI / 2;
+                        const px = this.x + Math.cos(piliAngle) * this.radius;
+                        const py = this.y + Math.sin(piliAngle) * this.radius;
+                        ctx.moveTo(px, py);
+                        ctx.lineTo(px + Math.cos(piliAngle) * (this.radius * 0.3), py + Math.sin(piliAngle) * (this.radius * 0.3));
+                        ctx.strokeStyle = 'darkgray';
+                        ctx.lineWidth = 1;
+                        ctx.stroke();
+                    }
+                }
+            }
+        }
+
+        // --- Core Simulation Loop ---
+        function update(deltaTime) {
+            if (simState.paused) return;
+
+            simState.time += deltaTime / 1000; // Convert to seconds
+
+            let livingCells = [];
+            simState.resistantCellsCount = 0;
+            let totalATP = 0;
+            let totalpH = 0;
+
+            // Update cells
+            for (let i = 0; i < simState.cells.length; i++) {
+                const cell = simState.cells[i];
+                cell.update(deltaTime);
+                if (!cell.isDead) {
+                    livingCells.push(cell);
+                    if (cell.isResistant) {
+                        simState.resistantCellsCount++;
+                    }
+                    totalATP += cell.currentATP;
+                    totalpH += cell.internalpH;
+                }
+            }
+            simState.cells = livingCells; // Remove dead cells
+
+            // Horizontal Gene Transfer (simplified, checking for proximity)
+            if (simState.initialHasPili && simState.initialHasPlasmid) { // HGT only if cells can have pili and plasmid option is relevant
+                for (let i = 0; i < simState.cells.length; i++) {
+                    const cell1 = simState.cells[i];
+                    if (!cell1.hasPili || cell1.isDead || simState.time - cell1.lastHGTTime < 5) continue; // HGT cooldown
+
+                    for (let j = i + 1; j < simState.cells.length; j++) {
+                        const cell2 = simState.cells[j];
+                        if (cell2.isDead) continue;
+
+                        const dist = Math.sqrt(Math.pow(cell1.x - cell2.x, 2) + Math.pow(cell1.y - cell2.y, 2));
+
+                        if (dist < HGT_RADIUS) { // Cells are close enough for HGT
+                            if (cell1.isResistant && !cell2.isResistant) {
+                                cell2.isResistant = true;
+                                console.log(`HGT: Cell ${cell1.id} transferred resistance to Cell ${cell2.id}!`);
+                                cell1.lastHGTTime = simState.time; // Apply cooldown
+                            } else if (!cell1.isResistant && cell2.isResistant) {
+                                cell1.isResistant = true;
+                                console.log(`HGT: Cell ${cell2.id} transferred resistance to Cell ${cell1.id}!`);
+                                cell2.lastHGTTime = simState.time; // Apply cooldown
+                            }
+                        }
+                    }
+                }
+            }
+
+
+            // Update global averages
+            if (simState.cells.length > 0) {
+                simState.avgATP = totalATP / simState.cells.length;
+                simState.avgIntracellularpH = totalpH / simState.cells.length;
+            } else {
+                simState.avgATP = 0;
+                simState.avgIntracellularpH = simState.pH; // Revert to external pH if no cells
+            }
+
+            // Update data for charts/monitors
+            if (simState.timePoints.length === 0 || simState.time - simState.timePoints[simState.timePoints.length - 1] >= 0.5) {
+                simState.timePoints.push(simState.time);
+                simState.populationHistory.push(simState.cells.length);
+                simState.atpLevelsHistory.push(simState.avgATP);
+                simState.phLevelsHistory.push(simState.avgIntracellularpH);
+
+                // Trim history to prevent performance issues with very long simulations
+                const maxHistoryPoints = 200;
+                if (simState.timePoints.length > maxHistoryPoints) {
+                    simState.timePoints.shift();
+                    simState.populationHistory.shift();
+                    simState.atpLevelsHistory.shift();
+                    simState.phLevelsHistory.shift();
+                }
+
+                updateCharts();
+            }
+
+            updateUI(); // Update dashboard values
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height); // Clear canvas
+
+            // Draw cells (limit for performance on canvas)
+            const cellsToDraw = simState.cells.slice(0, simState.maxCellsOnCanvas);
+            cellsToDraw.forEach(cell => cell.draw());
+        }
+
+        function animate(timestamp) {
+            const deltaTime = timestamp - lastTimestamp;
+            lastTimestamp = timestamp;
+
+            if (deltaTime > 0) { // Avoid division by zero and extremely small delta
+                update(deltaTime * simState.simulationSpeedFactor);
+                draw();
+            }
+
+            animationFrameId = requestAnimationFrame(animate);
+        }
+
+        // --- UI Update and Event Listeners ---
+        function updateUI() {
+            timeDisplay.textContent = simState.time.toFixed(1);
+            populationDisplay.textContent = simState.cells.length;
+            avgATPDisplay.textContent = simState.avgATP.toFixed(1);
+            if (simState.cells.length > 0) {
+                resistantDisplay.textContent = ((simState.resistantCellsCount / simState.cells.length) * 100).toFixed(1) + '%';
+            } else {
+                resistantDisplay.textContent = '0%';
+            }
+
+
+            // Metabolic Monitor
+            monitorATP.textContent = simState.avgATP.toFixed(1);
+            atpBar.style.width = `${simState.avgATP.toFixed(1)}%`;
+            atpBar.className = `bg-${simState.avgATP > 70 ? 'emerald' : (simState.avgATP > 30 ? 'yellow' : 'red')}-500 h-2.5 rounded-full`;
+
+            monitorpH.textContent = simState.avgIntracellularpH.toFixed(1);
+            monitorNutrientUptake.textContent = simState.avgNutrientUptakeRate.toFixed(2);
+            monitorWaste.textContent = simState.avgWasteAccumulation.toFixed(2);
+
+            // Gene Expression Panel (simplified activation)
+            const geneActiveClass = 'bg-blue-200 text-blue-800 font-bold';
+            const geneInactiveClass = 'bg-gray-100 text-gray-600';
+
+            geneStress.className = `p-2 rounded-md text-center transition-colors duration-200 ${simState.avgATP < 40 || Math.abs(simState.pH - simState.avgIntracellularpH) > 1 ? geneActiveClass : geneInactiveClass}`;
+            geneNutrient.className = `p-2 rounded-md text-center transition-colors duration-200 ${simState.nutrientConcentration < 30 ? geneActiveClass : geneInactiveClass}`;
+            geneResistance.className = `p-2 rounded-md text-center transition-colors duration-200 ${simState.antibioticConcentration > 0 ? geneActiveClass : geneInactiveClass}`;
+            geneMotility.className = `p-2 rounded-md text-center transition-colors duration-200 ${simState.initialHasFlagella ? geneActiveClass : geneInactiveClass}`;
+
+        }
+
+        function setupEventListeners() {
+            tempSlider.addEventListener('input', (e) => {
+                simState.temperature = parseFloat(e.target.value);
+                tempValue.textContent = simState.temperature;
+            });
+            phSlider.addEventListener('input', (e) => {
+                simState.pH = parseFloat(e.target.value);
+                phValue.textContent = simState.pH.toFixed(1);
+            });
+            nutrientSlider.addEventListener('input', (e) => {
+                simState.nutrientConcentration = parseFloat(e.target.value);
+                nutrientValue.textContent = simState.nutrientConcentration;
+            });
+            oxygenSlider.addEventListener('input', (e) => {
+                simState.oxygenAvailability = parseFloat(e.target.value);
+                oxygenValue.textContent = simState.oxygenAvailability;
+            });
+            antibioticSlider.addEventListener('input', (e) => {
+                simState.antibioticConcentration = parseFloat(e.target.value);
+                antibioticValue.textContent = simState.antibioticConcentration;
+            });
+            mutationSlider.addEventListener('input', (e) => {
+                simState.mutationRate = parseFloat(e.target.value) / 100; // Convert % to decimal
+                mutationValue.textContent = parseFloat(e.target.value).toFixed(1);
+            });
+
+            gramPosRadio.addEventListener('change', () => { simState.initialCellWallType = 'positive'; });
+            gramNegRadio.addEventListener('change', () => { simState.initialCellWallType = 'negative'; });
+            flagellaToggle.addEventListener('change', () => { simState.initialHasFlagella = flagellaToggle.checked; });
+            piliToggle.addEventListener('change', () => { simState.initialHasPili = piliToggle.checked; });
+            plasmidToggle.addEventListener('change', () => { simState.initialHasPlasmid = plasmidToggle.checked; });
+
+            pauseToggle.addEventListener('change', () => { simState.paused = pauseToggle.checked; });
+            showGramStainToggle.addEventListener('change', () => { simState.showGramStain = showGramStainToggle.checked; });
+            resetButton.addEventListener('click', resetSimulation);
+
+            // Resize canvas on window resize
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas(); // Initial resize
+        }
+
+        function resizeCanvas() {
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            draw(); // Redraw cells after resize
+        }
+
+        function initSimulation() {
+            // Clear existing cells and data
+            simState.cells = [];
+            simState.time = 0;
+            simState.populationHistory = [];
+            simState.atpLevelsHistory = [];
+            simState.phLevelsHistory = [];
+            simState.timePoints = [];
+            simState.resistantCellsCount = 0;
+            simState.avgATP = 0;
+            simState.avgIntracellularpH = simState.pH;
+            simState.avgNutrientUptakeRate = 0;
+            simState.avgWasteAccumulation = 0;
+
+
+            // Populate initial cells
+            for (let i = 0; i < simState.initialNumCells; i++) {
+                const x = Math.random() * canvas.width;
+                const y = Math.random() * canvas.height;
+                simState.cells.push(new Cell(x, y, `cell-${i}`));
+            }
+
+            // Reset UI values to match simState
+            tempSlider.value = simState.temperature; tempValue.textContent = simState.temperature;
+            phSlider.value = simState.pH; phValue.textContent = simState.pH.toFixed(1);
+            nutrientSlider.value = simState.nutrientConcentration; nutrientValue.textContent = simState.nutrientConcentration;
+            oxygenSlider.value = simState.oxygenAvailability; oxygenValue.textContent = simState.oxygenAvailability;
+            antibioticSlider.value = simState.antibioticConcentration; antibioticValue.textContent = simState.antibioticConcentration;
+            mutationSlider.value = (simState.mutationRate * 100).toFixed(1); mutationValue.textContent = (simState.mutationRate * 100).toFixed(1);
+
+            gramPosRadio.checked = simState.initialCellWallType === 'positive';
+            gramNegRadio.checked = simState.initialCellWallType === 'negative';
+            flagellaToggle.checked = simState.initialHasFlagella;
+            piliToggle.checked = simState.initialHasPili;
+            plasmidToggle.checked = simState.initialHasPlasmid;
+            pauseToggle.checked = simState.paused;
+            showGramStainToggle.checked = simState.showGramStain;
+
+
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+            }
+            lastTimestamp = performance.now(); // Reset timestamp for smooth start
+            animate(lastTimestamp); // Start animation loop
+            updateCharts(); // Initial chart draw
+            updateUI(); // Initial UI update
+        }
+
+        function resetSimulation() {
+            // Reset all simState variables to their default (initial) values
+            Object.assign(simState, {
+                temperature: 25,
+                pH: 7.0,
+                nutrientConcentration: 50,
+                oxygenAvailability: 50,
+                antibioticConcentration: 0,
+                initialCellWallType: 'positive',
+                initialHasFlagella: true,
+                initialHasPili: true,
+                initialHasPlasmid: false,
+                mutationRate: 0.001,
+                time: 0,
+                paused: false,
+                showGramStain: false,
+                cells: [], // Will be repopulated by initSimulation
+                populationHistory: [],
+                atpLevelsHistory: [],
+                phLevelsHistory: [],
+                timePoints: [],
+                resistantCellsCount: 0,
+                avgATP: 0,
+                avgIntracellularpH: 7.0,
+                avgNutrientUptakeRate: 0,
+                avgWasteAccumulation: 0,
+            });
+
+            // Reinitialize the simulation
+            initSimulation();
+        }
+
+
+        // --- Main Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            initCharts();
+            setupEventListeners();
+            initSimulation();
+        });
+    </script>
+</body>
+</html>

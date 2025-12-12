@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crystal Field Theory Simulation</title>
+    <!-- Tailwind CSS CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.7.0/dist/chart.min.js"></script>
+    <!-- Math.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/10.0.0/math.min.js"></script>
+    <style>
+        /* Custom styles for better aesthetics and specific elements */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f2f5; /* Light gray background */
+            color: #333;
+        }
+        .control-panel {
+            background-color: #ffffff;
+            border-right: 1px solid #e0e0e0;
+            box-shadow: 2px 0 5px rgba(0,0,0,0.05);
+            padding: 1.5rem;
+            min-width: 280px;
+            max-width: 350px;
+            overflow-y: auto;
+        }
+        .main-stage {
+            background-color: #fdfefe; /* Slightly off-white for main stage */
+        }
+        .slider-label {
+            font-weight: 600;
+            color: #4a5568;
+            margin-bottom: 0.5rem;
+        }
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 8px;
+            background: #e0e7ff; /* Light blue track */
+            outline: none;
+            border-radius: 4px;
+            margin-top: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: #4f46e5; /* Violet thumb */
+            cursor: pointer;
+            border-radius: 50%;
+            border: 2px solid #ffffff;
+            box-shadow: 0 0 5px rgba(0,0,0,0.2);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            background: #4f46e5; /* Violet thumb */
+            cursor: pointer;
+            border-radius: 50%;
+            border: 2px solid #ffffff;
+            box-shadow: 0 0 5px rgba(0,0,0,0.2);
+        }
+        select, button {
+            border-color: #cbd5e0;
+            border-radius: 0.375rem;
+            padding: 0.5rem 1rem;
+            transition: all 0.2s ease-in-out;
+            margin-bottom: 1rem;
+        }
+        select:focus, button:focus {
+            outline: none;
+            border-color: #6366f1;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.3);
+        }
+        .btn-primary {
+            background-color: #6366f1;
+            color: white;
+        }
+        .btn-primary:hover {
+            background-color: #4f46e5;
+        }
+        .btn-secondary {
+            background-color: #e2e8f0;
+            color: #4a5568;
+        }
+        .btn-secondary:hover {
+            background-color: #cbd5e0;
+        }
+        .value-display {
+            font-size: 0.9em;
+            color: #6b7280;
+            margin-left: 0.5rem;
+        }
+        canvas {
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            background-color: #ffffff;
+        }
+        .energy-level-line {
+            height: 2px;
+            background-color: #333;
+            position: absolute;
+            left: 0;
+            right: 0;
+            z-index: 1; /* Ensure line is below electrons */
+        }
+        .electron {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background-color: #ef4444; /* Red for electrons */
+            border: 1px solid #b91c1c;
+            transform-origin: center;
+            z-index: 2; /* Ensure electrons are above lines */
+        }
+        .electron-up { transform: rotate(45deg); } /* Represents spin up */
+        .electron-down { transform: rotate(-45deg); } /* Represents spin down */
+
+        .orbital-label {
+            font-size: 0.75rem;
+            color: #6b7280;
+            position: absolute;
+            text-align: right;
+            width: 80px; /* Increased width to accommodate longer labels */
+            z-index: 1;
+        }
+        .orbitals-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden; /* Prevent labels from overflowing */
+        }
+    </style>
+</head>
+<body class="flex flex-col lg:flex-row h-screen overflow-hidden">
+
+    <!-- Control Panel -->
+    <aside class="control-panel flex flex-col p-4 space-y-4 text-sm overflow-y-auto">
+        <h1 class="text-2xl font-bold text-gray-800 mb-4">Crystal Field Theory Simulation</h1>
+
+        <!-- Reset Button -->
+        <button id="resetBtn" class="btn-secondary py-2 px-4 rounded-md font-semibold text-lg hover:bg-gray-200">Reset All</button>
+
+        <!-- Central Metal Ion -->
+        <div>
+            <label for="metalIon" class="block slider-label">Central Metal Ion:</label>
+            <select id="metalIon" class="w-full mt-1 p-2 border border-gray-300 rounded-md">
+                <option value="Sc3+">Sc³⁺ (d⁰)</option>
+                <option value="Ti3+">Ti³⁺ (d¹)</option>
+                <option value="V3+">V³⁺ (d²)</option>
+                <option value="Cr3+">Cr³⁺ (d³)</option>
+                <option value="Mn2+">Mn²⁺ (d⁵)</option>
+                <option value="Fe2+">Fe²⁺ (d⁶)</option>
+                <option value="Co2+">Co²⁺ (d⁷)</option>
+                <option value="Ni2+">Ni²⁺ (d⁸)</option>
+                <option value="Cu2+">Cu²⁺ (d⁹)</option>
+                <option value="Zn2+">Zn²⁺ (d¹⁰)</option>
+            </select>
+        </div>
+
+        <!-- Coordination Geometry -->
+        <div>
+            <label for="geometry" class="block slider-label">Coordination Geometry:</label>
+            <select id="geometry" class="w-full mt-1 p-2 border border-gray-300 rounded-md">
+                <option value="Octahedral">Octahedral</option>
+                <option value="Tetrahedral">Tetrahedral</option>
+                <option value="SquarePlanar">Square Planar</option>
+            </select>
+        </div>
+
+        <!-- Ligand Field Strength -->
+        <div>
+            <label for="ligandStrength" class="block slider-label">Ligand Field Strength: <span id="ligandStrengthVal" class="value-display"></span></label>
+            <input type="range" id="ligandStrength" min="0" max="1" value="0.5" step="0.01">
+            <div class="flex justify-between text-xs text-gray-500 -mt-2 mb-2">
+                <span>Weak Field (I⁻)</span>
+                <span>Strong Field (CN⁻)</span>
+            </div>
+        </div>
+
+        <!-- Metal-Ligand Bond Distance -->
+        <div>
+            <label for="bondDistance" class="block slider-label">Metal-Ligand Bond Distance: <span id="bondDistanceVal" class="value-display"></span></label>
+            <input type="range" id="bondDistance" min="0.5" max="1.5" value="1.0" step="0.01">
+            <div class="flex justify-between text-xs text-gray-500 -mt-2 mb-2">
+                <span>Close</span>
+                <span>Far</span>
+            </div>
+        </div>
+        
+        <!-- Toggle for Jahn-Teller Distortion -->
+        <div class="flex items-center space-x-2 mt-4">
+            <input type="checkbox" id="jahnTellerToggle" class="form-checkbox h-4 w-4 text-indigo-600 transition duration-150 ease-in-out">
+            <label for="jahnTellerToggle" class="text-gray-700 font-semibold">Jahn-Teller Distortion</label>
+        </div>
+        <p class="text-xs text-gray-500 italic mt-1">
+            (Applies to certain d-electron counts e.g., d⁹ O<sub>h</sub>, d⁴ high-spin O<sub>h</sub>)
+        </p>
+
+    </aside>
+
+    <!-- Main Stage for Visualization and Outputs -->
+    <main class="main-stage flex-1 flex flex-col p-6 overflow-auto">
+        <!-- Molecular Model & Orbital Splitting -->
+        <div class="flex flex-col lg:flex-row gap-6 mb-6 h-1/2 min-h-64">
+            <div class="flex-1 border p-4 rounded-lg shadow-sm flex items-center justify-center relative">
+                <h2 class="absolute top-2 left-4 text-xl font-semibold text-gray-700">Molecular Model</h2>
+                <canvas id="molecularCanvas" class="w-full h-full"></canvas>
+            </div>
+            <div class="flex-1 border p-4 rounded-lg shadow-sm flex items-center justify-center relative">
+                <h2 class="absolute top-2 left-4 text-xl font-semibold text-gray-700">d-Orbital Splitting</h2>
+                <div id="orbitalSplittingContainer" class="orbitals-container w-full h-full p-4 flex items-center justify-center">
+                    <!-- Dynamic energy levels and electrons will be rendered here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Analytical Outputs & Color Display -->
+        <div class="flex flex-col lg:flex-row gap-6 h-1/2 min-h-64">
+            <div class="flex-1 border p-4 rounded-lg shadow-sm flex flex-col justify-around">
+                <h2 class="text-xl font-semibold text-gray-700 mb-4">Analytical Outputs</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <p class="text-lg font-medium text-gray-600">d-Electron Count:</p>
+                        <p id="dElectronCount" class="text-2xl font-bold text-indigo-700">N/A</p>
+                    </div>
+                    <div>
+                        <p class="text-lg font-medium text-gray-600">Electron Configuration:</p>
+                        <p id="electronConfig" class="text-2xl font-bold text-indigo-700">N/A</p>
+                    </div>
+                    <div>
+                        <p class="text-lg font-medium text-gray-600">Δ Value (splitting energy):</p>
+                        <p id="deltaValue" class="text-2xl font-bold text-indigo-700">N/A</p>
+                    </div>
+                    <div>
+                        <p class="text-lg font-medium text-gray-600">Crystal Field Stabilization Energy (CFSE):</p>
+                        <p id="cfseValue" class="text-2xl font-bold text-indigo-700">N/A</p>
+                    </div>
+                    <div>
+                        <p class="text-lg font-medium text-gray-600">Magnetic Properties:</p>
+                        <p id="magneticProperties" class="text-2xl font-bold text-indigo-700">N/A</p>
+                    </div>
+                    <div>
+                        <p class="text-lg font-medium text-gray-600">Unpaired Electrons:</p>
+                        <p id="unpairedElectrons" class="text-2xl font-bold text-indigo-700">N/A</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex-1 border p-4 rounded-lg shadow-sm flex flex-col items-center justify-center">
+                <h2 class="text-xl font-semibold text-gray-700 mb-4">Complex Color</h2>
+                <div id="complexColorSwatch" class="w-32 h-32 rounded-full border-4 border-gray-200 shadow-md mb-4" style="background-color: #f0f2f5;"></div>
+                <p id="complexColorText" class="text-lg font-semibold text-gray-800">No color / White</p>
+                <div class="mt-4 w-full max-w-xs h-32">
+                    <canvas id="absorptionSpectrumCanvas"></canvas>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // --- Global State Management ---
+        const simState = {
+            metalIon: 'Fe2+', // Default: Fe2+ (d6)
+            dElectronCount: 6,
+            pairingEnergy: 20000, // cm⁻¹ (example value, will vary per metal)
+            geometry: 'Octahedral',
+            ligandStrength: 0.5, // 0 (weak) to 1 (strong)
+            bondDistance: 1.0, // 0.5 (close) to 1.5 (far)
+            jahnTellerEnabled: false,
+
+            // Calculated values
+            delta: 0, // Crystal field splitting energy
+            cfse: 0,
+            unpairedElectrons: 0,
+            magneticProperties: 'N/A',
+            electronConfig: 'N/A',
+            complexColor: '#f0f2f5', // Default light gray
+            absorptionWavelength: 0, // nm
+        };
+
+        // --- Constants and Mappings ---
+        const METAL_DATA = {
+            'Sc3+': { d: 0, P: 0, color: '#9ca3af' }, // d0
+            'Ti3+': { d: 1, P: 17000, color: '#3b82f6' },
+            'V3+': { d: 2, P: 18000, color: '#8b5cf6' },
+            'Cr3+': { d: 3, P: 23000, color: '#22c55e' },
+            'Mn2+': { d: 5, P: 25000, color: '#f59e0b' },
+            'Fe2+': { d: 6, P: 20000, color: '#eab308' },
+            'Co2+': { d: 7, P: 18000, color: '#f97316' },
+            'Ni2+': { d: 8, P: 17000, color: '#a855f7' },
+            'Cu2+': { d: 9, P: 15000, color: '#ef4444' },
+            'Zn2+': { d: 10, P: 0, color: '#9ca3af' }, // d10
+        };
+
+        const SPECTROCHEMICAL_SERIES = [ // Relative field strength from 0 to 1
+            { name: "I⁻", strength: 0.1 },
+            { name: "Br⁻", strength: 0.2 },
+            { name: "Cl⁻", strength: 0.3 },
+            { name: "F⁻", strength: 0.4 },
+            { name: "H₂O", strength: 0.5 },
+            { name: "NH₃", strength: 0.7 },
+            { name: "en", strength: 0.8 },
+            { name: "NO₂⁻", strength: 0.9 },
+            { name: "CN⁻", strength: 1.0 },
+            { name: "CO", strength: 1.0 },
+        ];
+
+        // Base delta values (cm⁻¹) for a "medium" ligand field strength and average bond distance
+        // These are illustrative and not precise experimental values
+        const BASE_DELTA = {
+            'Octahedral': 18000, // Δo
+            'Tetrahedral': 8000, // Δt ≈ 4/9 Δo
+            'SquarePlanar': 25000 // Δsp typically > Δo
+        };
+
+        // --- DOM Elements ---
+        const metalIonSelect = document.getElementById('metalIon');
+        const geometrySelect = document.getElementById('geometry');
+        const ligandStrengthSlider = document.getElementById('ligandStrength');
+        const ligandStrengthValSpan = document.getElementById('ligandStrengthVal');
+        const bondDistanceSlider = document.getElementById('bondDistance');
+        const bondDistanceValSpan = document.getElementById('bondDistanceVal');
+        const jahnTellerToggle = document.getElementById('jahnTellerToggle');
+        const resetBtn = document.getElementById('resetBtn');
+
+        const molecularCanvas = document.getElementById('molecularCanvas');
+        const molecularCtx = molecularCanvas.getContext('2d');
+        const orbitalSplittingContainer = document.getElementById('orbitalSplittingContainer');
+        const absorptionSpectrumCanvas = document.getElementById('absorptionSpectrumCanvas');
+
+        const dElectronCountEl = document.getElementById('dElectronCount');
+        const electronConfigEl = document.getElementById('electronConfig');
+        const deltaValueEl = document.getElementById('deltaValue');
+        const cfseValueEl = document.getElementById('cfseValue');
+        const magneticPropertiesEl = document.getElementById('magneticProperties');
+        const unpairedElectronsEl = document.getElementById('unpairedElectrons');
+        const complexColorSwatch = document.getElementById('complexColorSwatch');
+        const complexColorText = document.getElementById('complexColorText');
+
+        let absorptionChart; // Chart.js instance
+
+        // --- Initialization ---
+        function init() {
+            // Set initial state from DOM
+            metalIonSelect.value = 'Fe2+'; // Default value
+            geometrySelect.value = 'Octahedral'; // Default value
+            ligandStrengthSlider.value = '0.5'; // Default value
+            bondDistanceSlider.value = '1.0'; // Default value
+            jahnTellerToggle.checked = false; // Default value
+
+            // Initialize Chart.js
+            absorptionChart = new Chart(absorptionSpectrumCanvas, {
+                type: 'line',
+                data: {
+                    labels: Array.from({ length: 16 }, (_, i) => 380 + i * 20), // 380nm to 680nm
+                    datasets: [{
+                        label: 'Absorption Intensity',
+                        data: [],
+                        borderColor: '#6366f1',
+                        backgroundColor: 'rgba(99, 102, 241, 0.2)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { title: { display: true, text: 'Wavelength (nm)' }, min: 380, max: 780 },
+                        y: { title: { display: true, text: 'Absorbance' }, beginAtZero: true, max: 1.2 }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { mode: 'index', intersect: false }
+                    }
+                }
+            });
+
+            // Set up event listeners
+            metalIonSelect.addEventListener('change', updateState);
+            geometrySelect.addEventListener('change', updateState);
+            ligandStrengthSlider.addEventListener('input', updateState);
+            bondDistanceSlider.addEventListener('input', updateState);
+            jahnTellerToggle.addEventListener('change', updateState);
+            resetBtn.addEventListener('click', resetSimulation);
+
+            // Initial simulation update and draw
+            updateState();
+            requestAnimationFrame(animate);
+        }
+
+        // --- Update State & Re-calculate ---
+        function updateState() {
+            simState.metalIon = metalIonSelect.value;
+            simState.geometry = geometrySelect.value;
+            simState.ligandStrength = parseFloat(ligandStrengthSlider.value);
+            simState.bondDistance = parseFloat(bondDistanceSlider.value);
+            
+            const metalData = METAL_DATA[simState.metalIon];
+            simState.dElectronCount = metalData.d;
+            simState.pairingEnergy = metalData.P;
+
+            // Calculate delta first to determine if JT applies
+            let deltaBase = BASE_DELTA[simState.geometry];
+            if (simState.dElectronCount === 0 || simState.dElectronCount === 10) {
+                simState.delta = 0;
+            } else {
+                simState.delta = deltaBase * (0.5 + simState.ligandStrength * 1.5) * (1 / (simState.bondDistance * simState.bondDistance));
+            }
+
+            // Determine if Jahn-Teller can be enabled for the current state
+            // Strong JT distortions for d9, d4 high-spin, d7 low-spin in Octahedral.
+            let isHighSpin = true;
+            if (simState.geometry === 'Octahedral' && simState.dElectronCount >= 4 && simState.dElectronCount <= 7) {
+                isHighSpin = simState.delta < simState.pairingEnergy;
+            }
+
+            const enableJahnTeller = (simState.geometry === 'Octahedral' &&
+                ((simState.dElectronCount === 9) ||
+                 (simState.dElectronCount === 4 && isHighSpin) ||
+                 (simState.dElectronCount === 7 && !isHighSpin)));
+            
+            jahnTellerToggle.disabled = !enableJahnTeller;
+            if (!enableJahnTeller) {
+                jahnTellerToggle.checked = false; // Force disable if not applicable
+            }
+            simState.jahnTellerEnabled = jahnTellerToggle.checked;
+
+            calculateCFT();
+            updateUIOutputs();
+            drawVisuals();
+        }
+
+        function resetSimulation() {
+            metalIonSelect.value = 'Fe2+';
+            geometrySelect.value = 'Octahedral';
+            ligandStrengthSlider.value = '0.5';
+            bondDistanceSlider.value = '1.0';
+            jahnTellerToggle.checked = false;
+            updateState();
+        }
+
+        function calculateCFT() {
+            const d = simState.dElectronCount;
+            const P = simState.pairingEnergy;
+            const geometry = simState.geometry;
+            const jahnTeller = simState.jahnTellerEnabled;
+
+            let deltaBase = BASE_DELTA[geometry];
+            if (d === 0 || d === 10) {
+                simState.delta = 0; // No splitting for d0 or d10
+            } else {
+                simState.delta = deltaBase * (0.5 + simState.ligandStrength * 1.5) * (1 / (simState.bondDistance * simState.bondDistance));
+            }
+
+            let orbitalEnergyValues = {}; // Actual energy values (cm⁻¹) relative to barycenter
+            let electronsFilled = []; // List of {orbital: name, spin: 'up'/'down'}
+            let unpaired = 0;
+            let cfse = 0; // in cm⁻¹
+
+            // Determine high-spin/low-spin configuration for d4-d7 in Octahedral
+            let isHighSpin = true; // Default
+            if (geometry === 'Octahedral' && d >= 4 && d <= 7) {
+                isHighSpin = simState.delta < P;
+            }
+
+            // --- Define Orbital Energy Levels and Filling Order ---
+            let fillingStrategy = []; // List of orbital names in filling preference order
+
+            if (d === 0 || d === 10) {
+                // No splitting
+                orbitalEnergyValues = { 'dxy': 0, 'dxz': 0, 'dyz': 0, 'dz²': 0, 'dx²-y²': 0 };
+                fillingStrategy = ['dxy', 'dxz', 'dyz', 'dz²', 'dx²-y²']; // All degenerate
+            } else if (geometry === 'Octahedral') {
+                if (jahnTeller) {
+                    // Octahedral with JT distortion (e.g., d9, d4 HS, d7 LS) - elongated along z-axis
+                    // dz^2 stabilized most, dx^2-y^2 destabilized most, dxz/dyz slightly stabilized, dxy slightly destabilized
+                    orbitalEnergyValues = {
+                        'dz²': -0.4 * simState.delta - 0.2 * simState.delta, // Most stabilized
+                        'dxz': -0.4 * simState.delta + 0.1 * simState.delta, // t2g split
+                        'dyz': -0.4 * simState.delta + 0.1 * simState.delta, // t2g split
+                        'dx²-y²': 0.6 * simState.delta + 0.2 * simState.delta, // Most destabilized
+                        'dxy': 0.6 * simState.delta - 0.2 * simState.delta  // eg split
+                    };
+                    // Fill in order of increasing energy
+                    fillingStrategy = ['dz²', 'dxz', 'dyz', 'dxy', 'dx²-y²'];
+                } else {
+                    // Standard Octahedral
+                    orbitalEnergyValues = {
+                        'dxy': -0.4 * simState.delta, 'dxz': -0.4 * simState.delta, 'dyz': -0.4 * simState.delta, // t2g (degenerate)
+                        'dz²': 0.6 * simState.delta, 'dx²-y²': 0.6 * simState.delta // eg (degenerate)
+                    };
+                    fillingStrategy = ['dxy', 'dxz', 'dyz', 'dz²', 'dx²-y²']; // General order
+                }
+            } else if (geometry === 'Tetrahedral') {
+                // Tetrahedral: e (lower) and t2 (higher), Δt ≈ 4/9 Δo. Always high spin considered here.
+                orbitalEnergyValues = {
+                    'dz²': -0.6 * simState.delta, 'dx²-y²': -0.6 * simState.delta, // e (degenerate)
+                    'dxy': 0.4 * simState.delta, 'dxz': 0.4 * simState.delta, 'dyz': 0.4 * simState.delta // t2 (degenerate)
+                };
+                fillingStrategy = ['dz²', 'dx²-y²', 'dxy', 'dxz', 'dyz'];
+            } else if (geometry === 'SquarePlanar') {
+                // Square Planar: dz^2 < dxy < dxz/dyz < dx^2-y^2 (most common order, usually low spin)
+                // These factors are illustrative, not exact
+                orbitalEnergyValues = {
+                    'dz²': -0.8 * simState.delta, // Lowest
+                    'dxy': -0.4 * simState.delta, // Next lowest
+                    'dxz': 0.6 * simState.delta, 'dyz': 0.6 * simState.delta, // Degenerate, higher
+                    'dx²-y²': 1.0 * simState.delta // Highest
+                };
+                fillingStrategy = ['dz²', 'dxy', 'dxz', 'dyz', 'dx²-y²'];
+            }
+
+            // --- Electron Filling Logic ---
+            let orbitalOccupancy = {}; // {orbitalName: count, ...}
+            for (const orbName of Object.keys(orbitalEnergyValues)) {
+                orbitalOccupancy[orbName] = 0;
+            }
+
+            if (d === 0) {
+                // No electrons
+            } else if (d === 10) {
+                // All orbitals fully occupied
+                for (const orb of fillingStrategy) {
+                    if (orbitalOccupancy[orb] < 2) {
+                        electronsFilled.push({ orbital: orb, spin: 'up' });
+                        orbitalOccupancy[orb]++;
+                    }
+                    if (orbitalOccupancy[orb] < 2) {
+                        electronsFilled.push({ orbital: orb, spin: 'down' });
+                        orbitalOccupancy[orb]++;
+                    }
+                }
+            } else {
+                if (geometry === 'Octahedral' && !jahnTeller && d >= 4 && d <= 7 && !isHighSpin) {
+                    // Specific Low Spin filling for Octahedral d4-d7: t2g fills first completely
+                    const t2gOrbitals = ['dxy', 'dxz', 'dyz'];
+                    const egOrbitals = ['dz²', 'dx²-y²'];
+
+                    // Fill t2g completely first
+                    for (const orb of t2gOrbitals) {
+                        if (electronsFilled.length < d) {
+                            electronsFilled.push({ orbital: orb, spin: 'up' });
+                            orbitalOccupancy[orb]++;
+                        }
+                        if (electronsFilled.length < d) {
+                            electronsFilled.push({ orbital: orb, spin: 'down' });
+                            orbitalOccupancy[orb]++;
+                        }
+                    }
+                    // Then fill eg
+                    for (const orb of egOrbitals) {
+                        if (electronsFilled.length < d) {
+                            electronsFilled.push({ orbital: orb, spin: 'up' });
+                            orbitalOccupancy[orb]++;
+                        }
+                        if (electronsFilled.length < d) {
+                            electronsFilled.push({ orbital: orb, spin: 'down' });
+                            orbitalOccupancy[orb]++;
+                        }
+                    }
+                } else {
+                    // General filling: fill singly first, then pair if more electrons remain
+                    // For high-spin or geometries where low-spin isn't a strong option
+                    let singlyFilledOrbitals = []; // To track which orbitals have one electron for Hund's rule
+
+                    // Fill singly
+                    for (let i = 0; i < fillingStrategy.length && electronsFilled.length < d; i++) {
+                        const orb = fillingStrategy[i];
+                        if (orbitalOccupancy[orb] === 0) {
+                            electronsFilled.push({ orbital: orb, spin: 'up' });
+                            orbitalOccupancy[orb]++;
+                            singlyFilledOrbitals.push(orb);
+                        }
+                    }
+
+                    // Then pair up remaining electrons in the same order
+                    for (let i = 0; i < singlyFilledOrbitals.length && electronsFilled.length < d; i++) {
+                        const orb = singlyFilledOrbitals[i];
+                        if (orbitalOccupancy[orb] === 1) { // Only pair if one electron is already there
+                            electronsFilled.push({ orbital: orb, spin: 'down' });
+                            orbitalOccupancy[orb]++;
+                        }
+                    }
+                    
+                    // If still more electrons (for d8, d9, d10), continue filling in order
+                    // This covers cases where all orbitals are singly filled, and then we go back to pair up,
+                    // but there might be more electrons than singly filled initial orbitals for pairing.
+                    let currentOrbIdx = 0;
+                    while (electronsFilled.length < d && currentOrbIdx < fillingStrategy.length) {
+                        const orb = fillingStrategy[currentOrbIdx];
+                        if (orbitalOccupancy[orb] < 2) {
+                            electronsFilled.push({ orbital: orb, spin: 'up' }); // Or down, doesn't matter for pairing
+                            orbitalOccupancy[orb]++;
+                        } else {
+                            currentOrbIdx++;
+                        }
+                    }
+                    // If d9 or d10, need to fill up remaining
+                    while (electronsFilled.length < d) {
+                        const nextOrb = fillingStrategy[electronsFilled.length % fillingStrategy.length]; // Cycle through orbitals
+                        if (orbitalOccupancy[nextOrb] < 2) {
+                            electronsFilled.push({ orbital: nextOrb, spin: 'up' });
+                            orbitalOccupancy[nextOrb]++;
+                        } else {
+                            // This orbital is full, find the next one
+                            let found = false;
+                            for (let i = 0; i < fillingStrategy.length; i++) {
+                                const checkOrb = fillingStrategy[i];
+                                if (orbitalOccupancy[checkOrb] < 2) {
+                                    electronsFilled.push({ orbital: checkOrb, spin: (orbitalOccupancy[checkOrb] === 0 ? 'up' : 'down') });
+                                    orbitalOccupancy[checkOrb]++;
+                                    found = true;
+                                    break;
+                                }
+                            }
+                            if (!found) break; // All orbitals are full (d10 case handled above)
+                        }
+                    }
+                }
+            }
+
+
+            // --- Calculate CFSE and Unpaired Electrons ---
+            unpaired = 0;
+            cfse = 0;
+            let finalOrbitalCounts = {}; // Track final electron count per orbital for CFSE
+
+            for (const orbName of Object.keys(orbitalEnergyValues)) {
+                finalOrbitalCounts[orbName] = { up: 0, down: 0 };
+            }
+            
+            for (const electron of electronsFilled) {
+                cfse += orbitalEnergyValues[electron.orbital];
+                if (electron.spin === 'up') finalOrbitalCounts[electron.orbital].up++;
+                else finalOrbitalCounts[electron.orbital].down++;
+            }
+
+            for (const orbName of Object.keys(finalOrbitalCounts)) {
+                if (finalOrbitalCounts[orbName].up !== finalOrbitalCounts[orbName].down) {
+                    unpaired += Math.abs(finalOrbitalCounts[orbName].up - finalOrbitalCounts[orbName].down);
+                }
+            }
+
+            simState.electronsFilled = electronsFilled; // Store for drawing
+            simState.unpairedElectrons = unpaired;
+            simState.cfse = cfse;
+            simState.magneticProperties = unpaired > 0 ? 'Paramagnetic' : 'Diamagnetic';
+            simState.electronConfig = formatElectronConfiguration(electronsFilled, geometry, isHighSpin, jahnTeller);
+
+            // Determine complex color
+            determineComplexColor();
+        }
+
+        // Helper to format electron configuration
+        function formatElectronConfiguration(electronsFilled, geometry, isHighSpin, jahnTeller) {
+            if (electronsFilled.length === 0) return "d⁰";
+            if (electronsFilled.length === 10) return "d¹⁰";
+
+            let groups = {};
+            // Initialize orbital groups based on geometry
+            if (geometry === 'Octahedral') {
+                if (jahnTeller) {
+                    groups = {'dz²': 0, 'dxz': 0, 'dyz': 0, 'dxy': 0, 'dx²-y²': 0};
+                } else {
+                    groups['t₂g'] = 0; // dxy, dxz, dyz
+                    groups['eg'] = 0;  // dz², dx²-y²
+                }
+            } else if (geometry === 'Tetrahedral') {
+                groups['e'] = 0;   // dz², dx²-y²
+                groups['t₂'] = 0;  // dxy, dxz, dyz
+            } else if (geometry === 'SquarePlanar') {
+                groups['dz²'] = 0;
+                groups['dxy'] = 0;
+                groups['dxz/dyz'] = 0; // Treat as one group
+                groups['dx²-y²'] = 0;
+            }
+
+            for (const e of electronsFilled) {
+                if (geometry === 'Octahedral') {
+                    if (jahnTeller) {
+                        groups[e.orbital]++;
+                    } else {
+                        if (['dxy', 'dxz', 'dyz'].includes(e.orbital)) groups['t₂g']++;
+                        if (['dz²', 'dx²-y²'].includes(e.orbital)) groups['eg']++;
+                    }
+                } else if (geometry === 'Tetrahedral') {
+                    if (['dz²', 'dx²-y²'].includes(e.orbital)) groups['e']++;
+                    if (['dxy', 'dxz', 'dyz'].includes(e.orbital)) groups['t₂']++;
+                } else if (geometry === 'SquarePlanar') {
+                    if (e.orbital === 'dz²') groups['dz²']++;
+                    else if (e.orbital === 'dxy') groups['dxy']++;
+                    else if (['dxz', 'dyz'].includes(e.orbital)) groups['dxz/dyz']++;
+                    else if (e.orbital === 'dx²-y²') groups['dx²-y²']++;
+                }
+            }
+
+            let configParts = [];
+            if (geometry === 'Octahedral' && !jahnTeller) {
+                if (groups['t₂g'] > 0) configParts.push(`t₂g<sup>${groups['t₂g']}</sup>`);
+                if (groups['eg'] > 0) configParts.push(`eg<sup>${groups['eg']}</sup>`);
+                return `d<sup>${electronsFilled.length}</sup> (${configParts.join(' ')} ${isHighSpin ? '(high-spin)' : '(low-spin)'})`;
+            } else if (geometry === 'Tetrahedral') {
+                if (groups['e'] > 0) configParts.push(`e<sup>${groups['e']}</sup>`);
+                if (groups['t₂'] > 0) configParts.push(`t₂<sup>${groups['t₂']}</sup>`);
+                return `d<sup>${electronsFilled.length}</sup> (${configParts.join(' ')})`;
+            } else if (geometry === 'SquarePlanar') {
+                if (groups['dz²'] > 0) configParts.push(`dz²<sup>${groups['dz²']}</sup>`);
+                if (groups['dxy'] > 0) configParts.push(`dxy<sup>${groups['dxy']}</sup>`);
+                if (groups['dxz/dyz'] > 0) configParts.push(`(dxz,dyz)<sup>${groups['dxz/dyz']}</sup>`);
+                if (groups['dx²-y²'] > 0) configParts.push(`dx²-y²<sup>${groups['dx²-y²']}</sup>`);
+                 return `d<sup>${electronsFilled.length}</sup> (${configParts.join(' ')})`;
+            } else if (geometry === 'Octahedral' && jahnTeller) {
+                 const jtOrbitalOrder = ['dz²', 'dxz', 'dyz', 'dxy', 'dx²-y²']; // Visual order
+                 for(const orb of jtOrbitalOrder) {
+                     if (groups[orb] > 0) {
+                        configParts.push(`${orb.replace('d', '')}<sup>${groups[orb]}</sup>`);
+                     }
+                 }
+                 return `d<sup>${electronsFilled.length}</sup> (${configParts.join(' ')} (J-T))`;
+            }
+            return `d<sup>${electronsFilled.length}</sup> (complex configuration)`;
+        }
+
+
+        // Simplified color determination based on Δ
+        function determineComplexColor() {
+            const d = simState.dElectronCount;
+            if (d === 0 || d === 10 || simState.delta === 0) {
+                simState.complexColor = '#f0f2f5'; // White/gray for colorless
+                complexColorText.textContent = 'Colorless';
+                simState.absorptionWavelength = 0;
+                return;
+            }
+
+            // Convert delta (cm⁻¹) to wavelength (nm)
+            // λ (nm) = 10⁷ / E(cm⁻¹)
+            const absorbedWavelength = 10000000 / simState.delta;
+
+            simState.absorptionWavelength = absorbedWavelength;
+
+            // Map absorbed wavelength to its complementary color
+            const colorMap = [
+                { range: [380, 435], absorbed: 'Violet', complementary: 'Yellow-Green', hex: '#ADFF2F' },
+                { range: [435, 480], absorbed: 'Blue', complementary: 'Yellow', hex: '#FFFF00' },
+                { range: [480, 490], absorbed: 'Blue-Green', complementary: 'Orange', hex: '#FFA500' },
+                { range: [490, 500], absorbed: 'Green-Blue', complementary: 'Red', hex: '#FF0000' },
+                { range: [500, 560], absorbed: 'Green', complementary: 'Magenta', hex: '#FF00FF' },
+                { range: [560, 580], absorbed: 'Yellow-Green', complementary: 'Violet', hex: '#EE82EE' },
+                { range: [580, 595], absorbed: 'Yellow', complementary: 'Blue', hex: '#0000FF' },
+                { range: [595, 605], absorbed: 'Orange', complementary: 'Blue-Green', hex: '#00FFFF' },
+                { range: [605, 780], absorbed: 'Red', complementary: 'Green-Blue', hex: '#00FF7F' },
+            ];
+
+            let observedColor = '#f0f2f5'; // Default colorless
+            let observedColorText = 'Colorless';
+            
+            for (const color of colorMap) {
+                if (absorbedWavelength >= color.range[0] && absorbedWavelength < color.range[1]) {
+                    observedColor = color.hex;
+                    observedColorText = color.complementary;
+                    break;
+                }
+            }
+
+            simState.complexColor = observedColor;
+            complexColorText.textContent = observedColorText;
+        }
+
+        // --- UI Update Functions ---
+        function updateUIOutputs() {
+            ligandStrengthValSpan.textContent = `${(simState.ligandStrength * 100).toFixed(0)}%`;
+            bondDistanceValSpan.textContent = `${simState.bondDistance.toFixed(2)} Å`; // Assuming Angstroms
+
+            dElectronCountEl.textContent = simState.dElectronCount;
+            electronConfigEl.innerHTML = simState.electronConfig; // Use innerHTML for superscripts
+            deltaValueEl.textContent = `${simState.delta.toFixed(0)} cm⁻¹`;
+            cfseValueEl.textContent = `${simState.cfse.toFixed(0)} cm⁻¹`;
+            magneticPropertiesEl.textContent = simState.magneticProperties;
+            unpairedElectronsEl.textContent = simState.unpairedElectrons;
+            complexColorSwatch.style.backgroundColor = simState.complexColor;
+
+            // Update absorption spectrum
+            const absorptionData = new Array(absorptionChart.data.labels.length).fill(0);
+            if (simState.absorptionWavelength > 0) {
+                const mu = simState.absorptionWavelength;
+                const sigma = 20; // Standard deviation for the peak width (nm)
+                
+                absorptionChart.data.labels.forEach((x, i) => {
+                    absorptionData[i] = Math.exp(-0.5 * Math.pow((x - mu) / sigma, 2));
+                });
+            }
+            absorptionChart.data.datasets[0].data = absorptionData;
+            absorptionChart.update();
+        }
+
+        // --- Drawing Functions ---
+        function drawVisuals() {
+            drawMolecularModel();
+            drawOrbitalSplittingDiagram();
+        }
+
+        // --- Molecular Model (Simplified 3D-like representation on 2D Canvas) ---
+        function drawMolecularModel() {
+            molecularCanvas.width = molecularCanvas.clientWidth;
+            molecularCanvas.height = molecularCanvas.clientHeight;
+            molecularCtx.clearRect(0, 0, molecularCanvas.width, molecularCanvas.height);
+
+            const centerX = molecularCanvas.width / 2;
+            const centerY = molecularCanvas.height / 2;
+            const metalRadius = 30;
+            const ligandRadius = 20;
+            const bondLengthBase = 80;
+            const bondLength = bondLengthBase * (1.0 / simState.bondDistance); // Visual effect of bond distance
+
+            // Metal ion
+            molecularCtx.beginPath();
+            molecularCtx.arc(centerX, centerY, metalRadius, 0, Math.PI * 2);
+            molecularCtx.fillStyle = METAL_DATA[simState.metalIon].color;
+            molecularCtx.strokeStyle = '#333';
+            molecularCtx.lineWidth = 2;
+            molecularCtx.fill();
+            molecularCtx.stroke();
+            molecularCtx.fillStyle = '#fff';
+            molecularCtx.textAlign = 'center';
+            molecularCtx.textBaseline = 'middle';
+            molecularCtx.font = 'bold 16px sans-serif';
+            molecularCtx.fillText(simState.metalIon, centerX, centerY);
+
+            let ligandPositions = []; // {x, y, z}
+
+            if (simState.geometry === 'Octahedral') {
+                // 6 ligands: ±x, ±y, ±z
+                ligandPositions = [
+                    { x: bondLength, y: 0, z: 0 }, { x: -bondLength, y: 0, z: 0 },
+                    { x: 0, y: bondLength, z: 0 }, { x: 0, y: -bondLength, z: 0 },
+                    { x: 0, y: 0, z: bondLength }, { x: 0, y: 0, z: -bondLength }
+                ];
+                if (simState.jahnTellerEnabled) {
+                    // Elongate z-axis: ligands on z-axis move further, xy-plane ligands move closer
+                    const jtFactorLong = 1.3;
+                    const jtFactorShort = 0.8;
+                    ligandPositions[4].z *= jtFactorLong; // +z
+                    ligandPositions[5].z *= jtFactorLong; // -z
+                    ligandPositions[0].x *= jtFactorShort; // +x
+                    ligandPositions[1].x *= jtFactorShort; // -x
+                    ligandPositions[2].y *= jtFactorShort; // +y
+                    ligandPositions[3].y *= jtFactorShort; // -y
+                }
+            } else if (simState.geometry === 'Tetrahedral') {
+                // 4 ligands at alternate corners of a cube scaled by bondLength
+                const a = bondLength / Math.sqrt(3); // distance from center to vertex
+                ligandPositions = [
+                    { x: a, y: a, z: a }, { x: -a, y: -a, z: a },
+                    { x: -a, y: a, z: -a }, { x: a, y: -a, z: -a }
+                ];
+            } else if (simState.geometry === 'SquarePlanar') {
+                // 4 ligands in xy plane
+                ligandPositions = [
+                    { x: bondLength, y: 0, z: 0 }, { x: -bondLength, y: 0, z: 0 },
+                    { x: 0, y: bondLength, z: 0 }, { x: 0, y: -bondLength, z: 0 }
+                ];
+            }
+
+            // Simple 3D rotation and projection
+            const angleX = Math.PI / 8; // Tilt slightly for 3D effect
+            const angleY = Math.PI / 10;
+            const dist = 300; // Focal length for perspective
+
+            const rotate = (p, ax, ay) => {
+                let x = p.x, y = p.y, z = p.z;
+                // Rotate around X axis
+                let cosX = Math.cos(ax), sinX = Math.sin(ax);
+                let newY = y * cosX - z * sinX;
+                let newZ = y * sinX + z * cosX;
+                y = newY; z = newZ;
+                // Rotate around Y axis
+                let cosY = Math.cos(ay), sinY = Math.sin(ay);
+                let newX = x * cosY + z * sinY;
+                newZ = -x * sinY + z * cosY;
+                x = newX; z = newZ;
+                return { x: x, y: y, z: z };
+            };
+
+            const project = (p) => {
+                const scale = dist / (dist + p.z);
+                return { x: centerX + p.x * scale, y: centerY + p.y * scale, scale: scale };
+            };
+
+            // Sort ligands by Z-coordinate for correct drawing order (back to front)
+            const sortedLigands = ligandPositions.map(p => {
+                const rotated = rotate(p, angleX, angleY);
+                return { original: p, rotated: rotated, projected: project(rotated) };
+            }).sort((a, b) => a.rotated.z - b.rotated.z);
+
+            // Draw bonds first
+            for (const l of sortedLigands) {
+                molecularCtx.beginPath();
+                molecularCtx.moveTo(centerX, centerY);
+                molecularCtx.lineTo(l.projected.x, l.projected.y);
+                molecularCtx.strokeStyle = '#666';
+                molecularCtx.lineWidth = 2 * l.projected.scale; // Thicker bonds in front
+                molecularCtx.stroke();
+            }
+
+            // Then draw ligands
+            for (const l of sortedLigands) {
+                molecularCtx.beginPath();
+                molecularCtx.arc(l.projected.x, l.projected.y, ligandRadius * l.projected.scale, 0, Math.PI * 2);
+                molecularCtx.fillStyle = '#60a5fa'; // Light blue ligands
+                molecularCtx.strokeStyle = '#3b82f6';
+                molecularCtx.lineWidth = 2;
+                molecularCtx.fill();
+                molecularCtx.stroke();
+                molecularCtx.fillStyle = '#fff';
+                molecularCtx.font = `${14 * l.projected.scale}px sans-serif`;
+                molecularCtx.fillText('L', l.projected.x, l.projected.y); // Generic ligand label
+            }
+        }
+
+        // --- d-Orbital Splitting Diagram ---
+        function drawOrbitalSplittingDiagram() {
+            orbitalSplittingContainer.innerHTML = ''; // Clear previous elements
+
+            const d = simState.dElectronCount;
+            const geometry = simState.geometry;
+            const delta = simState.delta;
+            const electrons = simState.electronsFilled || []; // Get electrons from simState
+
+            // Define base Y coordinates and spacing
+            const barycenterY = orbitalSplittingContainer.clientHeight / 2;
+            const energyScaleFactor = 0.003; // Pixels per cm⁻¹ (tune for visual spacing)
+            const orbitalWidth = 80; // Width of the energy level lines
+            const orbitalLineX = orbitalSplittingContainer.clientWidth / 2; // Center point for lines
+            const electronOffsetX = 10; // Offset for electrons on the line
+
+            let orbitalDisplayLevels = {}; // {orbitalName: displayYCoordinate, ...}
+
+            if (d === 0 || d === 10 || delta === 0) {
+                const y = barycenterY;
+                createEnergyLine('dxy, dxz, dyz, dz², dx²-y²', y, orbitalWidth);
+                if (d === 10) { // Fill with 10 electrons if d10
+                     for (let i = 0; i < 5; i++) {
+                        // Place electrons around the line center
+                        electrons.push({ orbital: 'd-degenerate', x: orbitalLineX - electronOffsetX - 10, y: y, spin: 'up' });
+                        electrons.push({ orbital: 'd-degenerate', x: orbitalLineX + electronOffsetX - 10, y: y, spin: 'down' });
+                    }
+                }
+            } else if (geometry === 'Octahedral') {
+                let t2gY = barycenterY + (0.4 * delta * energyScaleFactor); // t2g is lower
+                let egY = barycenterY - (0.6 * delta * energyScaleFactor);  // eg is higher
+
+                if (simState.jahnTellerEnabled) {
+                    // JT distorted octahedral
+                    orbitalDisplayLevels['dz²'] = barycenterY + (0.4 * delta + 0.2 * delta) * energyScaleFactor; // Most stabilized
+                    orbitalDisplayLevels['dxz'] = barycenterY + (0.4 * delta - 0.1 * delta) * energyScaleFactor;
+                    orbitalDisplayLevels['dyz'] = barycenterY + (0.4 * delta - 0.1 * delta) * energyScaleFactor;
+                    orbitalDisplayLevels['dxy'] = barycenterY - (0.6 * delta - 0.2 * delta) * energyScaleFactor;
+                    orbitalDisplayLevels['dx²-y²'] = barycenterY - (0.6 * delta + 0.2 * delta) * energyScaleFactor; // Most destabilized
+                    
+                    // Create individual lines for JT
+                    createEnergyLine('dz²', orbitalDisplayLevels['dz²'], orbitalWidth);
+                    createEnergyLine('dxz', orbitalDisplayLevels['dxz'], orbitalWidth);
+                    createEnergyLine('dyz', orbitalDisplayLevels['dyz'], orbitalWidth);
+                    createEnergyLine('dxy', orbitalDisplayLevels['dxy'], orbitalWidth);
+                    createEnergyLine('dx²-y²', orbitalDisplayLevels['dx²-y²'], orbitalWidth);
+                    createDeltaLine(t2gY, egY, delta); // Delta line for overall octahedral splitting
+                } else {
+                    // Standard Octahedral
+                    createEnergyLine('t₂g (dxy, dxz, dyz)', t2gY, orbitalWidth);
+                    createEnergyLine('e_g (dz², dx²-y²)', egY, orbitalWidth);
+                    createDeltaLine(t2gY, egY, delta);
+
+                    orbitalDisplayLevels['dxy'] = t2gY;
+                    orbitalDisplayLevels['dxz'] = t2gY;
+                    orbitalDisplayLevels['dyz'] = t2gY;
+                    orbitalDisplayLevels['dz²'] = egY;
+                    orbitalDisplayLevels['dx²-y²'] = egY;
+                }
+            } else if (geometry === 'Tetrahedral') {
+                const eY = barycenterY + (0.6 * delta * energyScaleFactor); // e is lower
+                const t2Y = barycenterY - (0.4 * delta * energyScaleFactor); // t2 is higher
+
+                createEnergyLine('e (dz², dx²-y²)', eY, orbitalWidth);
+                createEnergyLine('t₂ (dxy, dxz, dyz)', t2Y, orbitalWidth);
+                createDeltaLine(eY, t2Y, delta);
+
+                orbitalDisplayLevels['dz²'] = eY;
+                orbitalDisplayLevels['dx²-y²'] = eY;
+                orbitalDisplayLevels['dxy'] = t2Y;
+                orbitalDisplayLevels['dxz'] = t2Y;
+                orbitalDisplayLevels['dyz'] = t2Y;
+            } else if (geometry === 'SquarePlanar') {
+                // Square planar has unique splitting pattern
+                // These factors illustrate the splitting, roughly relative to barycenter
+                orbitalDisplayLevels['dz²'] = barycenterY + (0.8 * delta * energyScaleFactor); // Lowest
+                orbitalDisplayLevels['dxy'] = barycenterY + (0.4 * delta * energyScaleFactor); // Next lowest
+                orbitalDisplayLevels['dxz'] = barycenterY - (0.6 * delta * energyScaleFactor); // Degenerate higher
+                orbitalDisplayLevels['dyz'] = barycenterY - (0.6 * delta * energyScaleFactor);
+                orbitalDisplayLevels['dx²-y²'] = barycenterY - (1.0 * delta * energyScaleFactor); // Highest
+
+                createEnergyLine('dz²', orbitalDisplayLevels['dz²'], orbitalWidth);
+                createEnergyLine('dxy', orbitalDisplayLevels['dxy'], orbitalWidth);
+                createEnergyLine('(dxz,dyz)', orbitalDisplayLevels['dxz'], orbitalWidth); // Group for display
+                createEnergyLine('dx²-y²', orbitalDisplayLevels['dx²-y²'], orbitalWidth);
+                // For Square Planar, delta often refers to the energy between highest and lowest, not a simple 2-level split.
+                // For this simulation, we'll draw a delta line from the barycenter to highest/lowest, or just the highest-lowest.
+                createDeltaLine(orbitalDisplayLevels['dz²'], orbitalDisplayLevels['dx²-y²'], delta);
+            }
+            
+            // Draw electrons after all lines are created, using their calculated positions
+            let electronPositions = {}; // Tracks {orbital: [{x,y,spin}, ...]}
+            for (const orbName of Object.keys(orbitalDisplayLevels)) {
+                electronPositions[orbName] = [];
+            }
+            
+            for (const electron of electrons) {
+                if (orbitalDisplayLevels[electron.orbital]) {
+                    electronPositions[electron.orbital].push({
+                        y: orbitalDisplayLevels[electron.orbital],
+                        spin: electron.spin
+                    });
+                }
+            }
+
+            // Distribute electrons on the lines (up/down spin)
+            for (const orbName in electronPositions) {
+                let electronsInOrb = electronPositions[orbName];
+                // Sort to ensure up-spins are placed before down-spins
+                electronsInOrb.sort((a,b) => a.spin === 'up' ? -1 : 1);
+
+                electronsInOrb.forEach((e, index) => {
+                    const x = orbitalLineX + (index % 2 === 0 ? -electronOffsetX : electronOffsetX);
+                    const electronDiv = document.createElement('div');
+                    electronDiv.className = `electron ${e.spin === 'up' ? 'electron-up' : 'electron-down'}`;
+                    electronDiv.style.left = `${x}px`;
+                    electronDiv.style.top = `${e.y - 6}px`; // Adjust for electron div height
+                    orbitalSplittingContainer.appendChild(electronDiv);
+                });
+            }
+        }
+
+        function createEnergyLine(label, y, width) {
+            const line = document.createElement('div');
+            line.className = 'energy-level-line';
+            line.style.top = `${y}px`;
+            line.style.width = `${width}px`;
+            line.style.left = `calc(50% - ${width / 2}px)`; // Center the line
+            orbitalSplittingContainer.appendChild(line);
+
+            const labelSpan = document.createElement('span');
+            labelSpan.className = 'orbital-label';
+            labelSpan.innerHTML = label; // Use innerHTML for subscripts
+            labelSpan.style.top = `${y - 10}px`;
+            labelSpan.style.left = `calc(50% - ${width / 2}px - 90px)`; // Position label to the left
+            orbitalSplittingContainer.appendChild(labelSpan);
+        }
+
+        function createDeltaLine(y1, y2, deltaValue) {
+            if (deltaValue === 0) return; // Don't draw delta line if no splitting
+
+            const lineX = orbitalSplittingContainer.clientWidth / 2 + 60; // Offset to the right
+            const minY = Math.min(y1, y2);
+            const maxY = Math.max(y1, y2);
+            const height = Math.abs(y1 - y2);
+
+            if (height < 20) return; // Don't draw if too small
+
+            const arrowLine = document.createElement('div');
+            arrowLine.style.position = 'absolute';
+            arrowLine.style.left = `${lineX}px`;
+            arrowLine.style.top = `${minY}px`;
+            arrowLine.style.height = `${height}px`;
+            arrowLine.style.width = '1px';
+            arrowLine.style.backgroundColor = '#4f46e5';
+            orbitalSplittingContainer.appendChild(arrowLine);
+
+            // Top arrow head
+            const arrowTop = document.createElement('div');
+            arrowTop.style.position = 'absolute';
+            arrowTop.style.left = `${lineX - 5}px`;
+            arrowTop.style.top = `${minY}px`;
+            arrowTop.style.width = '10px';
+            arrowTop.style.height = '10px';
+            arrowTop.style.border = 'solid #4f46e5';
+            arrowTop.style.borderWidth = '0 1px 1px 0';
+            arrowTop.style.transform = 'rotate(-45deg)';
+            arrowTop.style.zIndex = '3';
+            orbitalSplittingContainer.appendChild(arrowTop);
+
+            // Bottom arrow head
+            const arrowBottom = document.createElement('div');
+            arrowBottom.style.position = 'absolute';
+            arrowBottom.style.left = `${lineX - 5}px`;
+            arrowBottom.style.top = `${maxY - 10}px`;
+            arrowBottom.style.width = '10px';
+            arrowBottom.style.height = '10px';
+            arrowBottom.style.border = 'solid #4f46e5';
+            arrowBottom.style.borderWidth = '0 1px 1px 0';
+            arrowBottom.style.transform = 'rotate(135deg)';
+            arrowBottom.style.zIndex = '3';
+            orbitalSplittingContainer.appendChild(arrowBottom);
+
+            const deltaText = document.createElement('span');
+            deltaText.style.position = 'absolute';
+            deltaText.style.left = `${lineX + 10}px`;
+            deltaText.style.top = `${(y1 + y2) / 2 - 10}px`;
+            deltaText.style.color = '#4f46e5';
+            deltaText.style.fontWeight = 'bold';
+            deltaText.textContent = `Δ = ${deltaValue.toFixed(0)} cm⁻¹`;
+            deltaText.style.zIndex = '3';
+            orbitalSplittingContainer.appendChild(deltaText);
+        }
+
+        // --- Animation Loop (Currently idle, but ready for future animations) ---
+        function animate() {
+            // No continuous animation needed for CFT, but requestAnimationFrame can be used for smooth transitions if added later.
+            // requestAnimationFrame(animate);
+        }
+
+        // --- Run Initialization ---
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>

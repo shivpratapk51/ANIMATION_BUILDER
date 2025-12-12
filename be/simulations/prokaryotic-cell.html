@@ -1,0 +1,1970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prokaryotic Cell Simulation</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Math.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.3.0/math.js"></script>
+    <style>
+        /* Custom scrollbar for control panel */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+        /* Chart.js specific overrides for responsiveness if needed */
+        .chartjs-render-monitor {
+            width: 100% !important;
+            height: auto !important;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans text-gray-800 antialiased h-screen flex flex-col">
+
+    <div class="container mx-auto p-4 flex-grow flex flex-col lg:flex-row space-y-4 lg:space-y-0 lg:space-x-4">
+
+        <!-- Main Simulation Stage -->
+        <div class="relative bg-white rounded-lg shadow-lg flex-grow overflow-hidden flex flex-col">
+            <h2 class="text-2xl font-bold p-4 pb-2 text-center text-blue-700">Prokaryotic Cell Simulation</h2>
+
+            <!-- Module Navigation Tabs -->
+            <div class="flex border-b border-gray-200">
+                <button id="tab-3DModel" class="tab-button flex-1 py-3 text-center text-sm font-medium text-blue-600 hover:bg-blue-50 focus:outline-none transition-colors duration-200 border-b-2 border-blue-600">3D Explorable Model</button>
+                <button id="tab-DynamicProcesses" class="tab-button flex-1 py-3 text-center text-sm font-medium text-gray-600 hover:bg-gray-50 focus:outline-none transition-colors duration-200">Dynamic Processes</button>
+                <button id="tab-EnvironmentalLab" class="tab-button flex-1 py-3 text-center text-sm font-medium text-gray-600 hover:bg-gray-50 focus:outline-none transition-colors duration-200">Environmental Impact</button>
+                <button id="tab-Comparison" class="tab-button flex-1 py-3 text-center text-sm font-medium text-gray-600 hover:bg-gray-50 focus:outline-none transition-colors duration-200">Prokaryote vs. Eukaryote</button>
+            </div>
+
+            <!-- Simulation Canvas Container -->
+            <div class="relative flex-grow p-4 bg-gray-50 overflow-hidden flex items-center justify-center">
+                <canvas id="simCanvas" class="w-full h-full max-w-full max-h-full block"></canvas>
+
+                <!-- Component Info Panel -->
+                <div id="infoPanel" class="absolute bottom-4 left-4 bg-white p-4 rounded-lg shadow-xl max-w-sm hidden border border-blue-200 z-10">
+                    <h3 id="infoPanelTitle" class="font-bold text-lg mb-2 text-blue-800"></h3>
+                    <p id="infoPanelDescription" class="text-sm text-gray-700 mb-2"></p>
+                    <p id="infoPanelAnalogy" class="text-xs text-gray-500 italic mb-1"></p>
+                    <p id="infoPanelRelevance" class="text-xs text-gray-600"></p>
+                    <button class="absolute top-2 right-2 text-gray-400 hover:text-gray-600" onclick="document.getElementById('infoPanel').classList.add('hidden')">&times;</button>
+                </div>
+
+                <!-- Cell Health Indicator -->
+                <div id="healthIndicator" class="absolute top-4 right-4 bg-white p-3 rounded-lg shadow-xl hidden z-10">
+                    <span class="text-sm font-semibold text-gray-700 mr-2">Cell Health:</span>
+                    <div class="w-32 bg-gray-200 rounded-full h-3">
+                        <div id="healthBar" class="bg-green-500 h-3 rounded-full transition-all duration-300" style="width: 100%;"></div>
+                    </div>
+                    <p id="healthStatus" class="text-xs text-center mt-1 text-green-700">Optimal</p>
+                </div>
+
+                 <!-- Microscopic View Container -->
+                <div id="microscopicViewContainer" class="absolute top-4 left-4 bg-white p-3 rounded-lg shadow-xl hidden z-10">
+                    <h4 class="font-semibold text-gray-700 mb-2">Microscopic View</h4>
+                    <canvas id="microscopicCanvas" width="200" height="200" class="border border-gray-300 rounded"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Control Panel -->
+        <div class="bg-white rounded-lg shadow-lg p-6 w-full lg:w-96 flex-shrink-0 flex flex-col custom-scrollbar overflow-y-auto">
+            <h2 class="text-2xl font-bold mb-6 text-center text-blue-700">Controls & Settings</h2>
+
+            <div id="controls-3DModel" class="module-controls">
+                <div class="mb-4">
+                    <label for="cellType" class="block text-sm font-medium text-gray-700 mb-2">Cell Type:</label>
+                    <select id="cellType" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md shadow-sm">
+                        <option value="Gram-negative">Gram-Negative Bacterium</option>
+                        <option value="Gram-positive">Gram-Positive Bacterium</option>
+                        <option value="Archaean">Archaean Cell</option>
+                    </select>
+                </div>
+                <div class="mb-4 flex items-center">
+                    <input type="checkbox" id="showLabelsToggle" class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded" checked>
+                    <label for="showLabelsToggle" class="ml-2 block text-sm text-gray-900">Show Component Labels</label>
+                </div>
+                <div class="mb-4">
+                    <label for="cameraZoom" class="block text-sm font-medium text-gray-700 mb-2">Zoom: <span id="cameraZoomValue" class="font-semibold text-blue-600">100%</span></label>
+                    <input type="range" id="cameraZoom" min="0.5" max="2" value="1" step="0.1" class="w-full h-2 bg-blue-100 rounded-lg appearance-none cursor-pointer">
+                </div>
+            </div>
+
+            <div id="controls-DynamicProcesses" class="module-controls hidden">
+                <h3 class="font-bold text-lg mb-4 text-blue-700">Binary Fission</h3>
+                <div class="mb-4">
+                    <label for="replicationRate" class="block text-sm font-medium text-gray-700 mb-2">DNA Replication Rate: <span id="replicationRateValue" class="font-semibold text-blue-600">1x</span></label>
+                    <input type="range" id="replicationRate" min="0.1" max="2" value="1" step="0.1" class="w-full h-2 bg-blue-100 rounded-lg appearance-none cursor-pointer">
+                </div>
+                <div class="mb-4">
+                    <label for="divisionRate" class="block text-sm font-medium text-gray-700 mb-2">Cell Division Rate: <span id="divisionRateValue" class="font-semibold text-blue-600">1x</span></label>
+                    <input type="range" id="divisionRate" min="0.1" max="2" value="1" step="0.1" class="w-full h-2 bg-blue-100 rounded-lg appearance-none cursor-pointer">
+                </div>
+                <div class="mb-4">
+                    <label for="maxCells" class="block text-sm font-medium text-gray-700 mb-2">Max Cells for Graph: <span id="maxCellsValue" class="font-semibold text-blue-600">100</span></label>
+                    <input type="range" id="maxCells" min="10" max="1000" value="100" step="10" class="w-full h-2 bg-blue-100 rounded-lg appearance-none cursor-pointer">
+                </div>
+                <div class="mb-6">
+                    <canvas id="cellCountChart" class="w-full h-48"></canvas>
+                </div>
+
+                <h3 class="font-bold text-lg mb-4 text-blue-700">Motility (Chemotaxis)</h3>
+                <div class="mb-4">
+                    <label for="attractantConcentration" class="block text-sm font-medium text-gray-700 mb-2">Attractant Concentration: <span id="attractantConcentrationValue" class="font-semibold text-blue-600">50%</span></label>
+                    <input type="range" id="attractantConcentration" min="0" max="100" value="50" step="1" class="w-full h-2 bg-blue-100 rounded-lg appearance-none cursor-pointer">
+                </div>
+                <div class="mb-4">
+                    <label for="repellantConcentration" class="block text-sm font-medium text-gray-700 mb-2">Repellant Concentration: <span id="repellantConcentrationValue" class="font-semibold text-blue-600">0%</span></label>
+                    <input type="range" id="repellantConcentration" min="0" max="100" value="0" step="1" class="w-full h-2 bg-blue-100 rounded-lg appearance-none cursor-pointer">
+                </div>
+
+                <h3 class="font-bold text-lg mb-4 text-blue-700">Nutrient Transport</h3>
+                 <div class="mb-4">
+                    <label for="externalNutrientConcentration" class="block text-sm font-medium text-gray-700 mb-2">External Nutrient Conc.: <span id="externalNutrientConcentrationValue" class="font-semibold text-blue-600">80%</span></label>
+                    <input type="range" id="externalNutrientConcentration" min="0" max="100" value="80" step="1" class="w-full h-2 bg-blue-100 rounded-lg appearance-none cursor-pointer">
+                </div>
+                <div class="mb-4">
+                    <label for="externalWasteConcentration" class="block text-sm font-medium text-gray-700 mb-2">External Waste Conc.: <span id="externalWasteConcentrationValue" class="font-semibold text-blue-600">20%</span></label>
+                    <input type="range" id="externalWasteConcentration" min="0" max="100" value="20" step="1" class="w-full h-2 bg-blue-100 rounded-lg appearance-none cursor-pointer">
+                </div>
+            </div>
+
+            <div id="controls-EnvironmentalLab" class="module-controls hidden">
+                <h3 class="font-bold text-lg mb-4 text-blue-700">Environment Parameters</h3>
+                <div class="mb-4">
+                    <label for="temperature" class="block text-sm font-medium text-gray-700 mb-2">Temperature: <span id="temperatureValue" class="font-semibold text-blue-600">37°C</span></label>
+                    <input type="range" id="temperature" min="0" max="100" value="37" step="1" class="w-full h-2 bg-blue-100 rounded-lg appearance-none cursor-pointer">
+                </div>
+                <div class="mb-4">
+                    <label for="pH" class="block text-sm font-medium text-gray-700 mb-2">pH: <span id="pHValue" class="font-semibold text-blue-600">7</span></label>
+                    <input type="range" id="pH" min="1" max="14" value="7" step="0.1" class="w-full h-2 bg-blue-100 rounded-lg appearance-none cursor-pointer">
+                </div>
+                <div class="mb-4">
+                    <label for="salinity" class="block text-sm font-medium text-gray-700 mb-2">Salinity: <span id="salinityValue" class="font-semibold text-blue-600">0.9%</span></label>
+                    <input type="range" id="salinity" min="0" max="20" value="0.9" step="0.1" class="w-full h-2 bg-blue-100 rounded-lg appearance-none cursor-pointer">
+                </div>
+                <div class="mb-4">
+                    <label for="nutrientAvailability" class="block text-sm font-medium text-gray-700 mb-2">Nutrient Availability: <span id="nutrientAvailabilityValue" class="font-semibold text-blue-600">50%</span></label>
+                    <input type="range" id="nutrientAvailability" min="0" max="100" value="50" step="1" class="w-full h-2 bg-blue-100 rounded-lg appearance-none cursor-pointer">
+                </div>
+                <div class="mb-4 flex items-center">
+                    <input type="checkbox" id="antibioticPresent" class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                    <label for="antibioticPresent" class="ml-2 block text-sm text-gray-900">Antibiotic Present</label>
+                </div>
+                <div id="antibioticTypeContainer" class="mb-4 pl-6 hidden">
+                    <label for="antibioticType" class="block text-sm font-medium text-gray-700 mb-2">Antibiotic Type:</label>
+                    <select id="antibioticType" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md shadow-sm">
+                        <option value="penicillin">Penicillin (Cell Wall Inhibitor)</option>
+                        <option value="tetracycline">Tetracycline (Protein Synthesis Inhibitor)</option>
+                    </select>
+                </div>
+                <div class="mb-6">
+                    <canvas id="growthCurveChart" class="w-full h-48"></canvas>
+                </div>
+            </div>
+
+            <div id="controls-Comparison" class="module-controls hidden">
+                <p class="text-sm text-gray-600">Click on highlighted differences in the simulation view for explanations.</p>
+            </div>
+
+            <div class="mt-auto pt-6 border-t border-gray-200">
+                <button id="resetButton" class="w-full bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded-md shadow transition-colors duration-200">Reset All</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Global simulation state object
+        const simState = {
+            activeModule: '3DModel',
+            showLabels: true,
+            camera: { x: 0, y: 0, zoom: 1, panning: false, lastX: 0, lastY: 0 },
+            selectedComponent: null,
+            cellType: 'Gram-negative', // 'Gram-negative', 'Gram-positive', 'Archaean'
+
+            binaryFission: {
+                replicationRate: 1,
+                divisionRate: 1,
+                cellCount: 1,
+                maxCells: 100,
+                dnaReplicationProgress: 0, // 0-1, visual only
+                septumFormationProgress: 0, // 0-1, visual only
+                lastUpdateTime: Date.now(),
+                elapsedTime: 0,
+                growthCurveData: [{ time: 0, count: 1 }] // Separate for binary fission
+            },
+            motility: {
+                attractantConcentration: 50,
+                repellantConcentration: 0,
+                cellX: 0, // Will be centered dynamically
+                cellY: 0,
+                direction: Math.random() * Math.PI * 2, // radians
+                speed: 0.5, // pixels per frame, adjusted by environment
+                tumbleTime: 0, // frames until next run
+                runTime: 0, // frames until next tumble
+                chemicalPlumes: [], // { x, y, type, intensity, radius }
+                plumeRefreshRate: 100, // frames
+                plumeTimer: 0
+            },
+            nutrientTransport: {
+                externalNutrientConcentration: 80,
+                externalWasteConcentration: 20,
+                internalNutrients: 50,
+                internalWaste: 50,
+                nutrientFlow: 0, // Visual indicator - positive for uptake, negative for loss
+                wasteFlow: 0
+            },
+            environment: {
+                temperature: 37,
+                pH: 7,
+                salinity: 0.9,
+                nutrientAvailability: 50,
+                antibioticPresent: false,
+                antibioticType: 'penicillin',
+            },
+            cellHealth: {
+                current: 100,
+                status: 'optimal'
+            },
+            population: {
+                cells: [], // For microscopic view, will be initialized
+                count: 1,
+                growthCurveData: [{ time: 0, count: 1 }], // Separate for environmental lab
+                growthRate: 0.1, // Adjusted based on environment
+                lastGrowthUpdate: Date.now()
+            },
+
+            // For Prokaryote vs Eukaryote Comparison
+            comparisonHighlight: null // 'nucleus', 'mitochondria', etc.
+        };
+
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        const microscopicCanvas = document.getElementById('microscopicCanvas');
+        const microCtx = microscopicCanvas.getContext('2d');
+
+        // Chart.js instances
+        let cellCountChart;
+        let growthCurveChart;
+
+        // UI Elements
+        const infoPanel = document.getElementById('infoPanel');
+        const infoPanelTitle = document.getElementById('infoPanelTitle');
+        const infoPanelDescription = document.getElementById('infoPanelDescription');
+        const infoPanelAnalogy = document.getElementById('infoPanelAnalogy');
+        const infoPanelRelevance = document.getElementById('infoPanelRelevance');
+        const healthIndicator = document.getElementById('healthIndicator');
+        const healthBar = document.getElementById('healthBar');
+        const healthStatus = document.getElementById('healthStatus');
+        const microscopicViewContainer = document.getElementById('microscopicViewContainer');
+
+        // Component data for info panel and drawing
+        const cellComponents = {
+            'Cell Wall': {
+                description: "The outermost protective layer in most prokaryotes, providing structural support and protecting the cell from osmotic lysis. Composed mainly of peptidoglycan in bacteria (murein) or pseudopeptidoglycan/S-layers in archaea.",
+                analogy: "Like a rigid outer skeleton or a protective castle wall.",
+                relevance: "Target for many antibiotics (e.g., penicillin inhibits peptidoglycan synthesis). Its composition varies between Gram-positive and Gram-negative bacteria, crucial for identification and antibiotic susceptibility."
+            },
+            'Plasma Membrane': {
+                description: "A selectively permeable phospholipid bilayer that encloses the cytoplasm, regulating the passage of substances into and out of the cell. It's also the site of many metabolic processes like respiration.",
+                analogy: "The cell's 'bouncer' or 'border control', deciding what goes in and out.",
+                relevance: "Essential for nutrient uptake, waste excretion, and energy generation via electron transport chain. Damage to the membrane is lethal."
+            },
+            'Cytoplasm': {
+                description: "The gel-like substance filling the cell, composed of cytosol (water, ions, molecules) and various suspended components like ribosomes and storage granules. It's where many metabolic reactions occur.",
+                analogy: "The 'factory floor' where all the cell's work happens.",
+                relevance: "Site of glycolysis, protein synthesis, and many other metabolic pathways."
+            },
+            'Nucleoid': {
+                description: "An irregularly shaped region within the prokaryotic cell that contains all or most of the genetic material, typically a single circular chromosome. It's not enclosed by a membrane.",
+                analogy: "The cell's 'blueprint library' or 'master hard drive'.",
+                relevance: "Contains genes essential for cell function, growth, and reproduction. Target for antibiotics that inhibit DNA replication/transcription."
+            },
+            'Ribosomes': {
+                description: "Small, complex molecular machines responsible for protein synthesis (translation) by reading mRNA sequences. Prokaryotic ribosomes are 70S (smaller than eukaryotic 80S).",
+                analogy: "Tiny 'assembly line workers' building proteins.",
+                relevance: "Crucial for all cellular functions. Many antibiotics (e.g., tetracycline) target prokaryotic ribosomes specifically, halting protein synthesis without harming host cells."
+            },
+            'Flagella': {
+                description: "Long, whip-like appendages used for motility, enabling the cell to swim through liquid environments. They rotate like propellers.",
+                analogy: "The cell's 'motor' or 'propeller'.",
+                relevance: "Important for bacterial colonization, spread of infection (e.g., in urinary tract infections), and finding nutrient sources."
+            },
+            'Pili/Fimbriae': {
+                description: "Short, hair-like appendages on the cell surface. Fimbriae are involved in adhesion to surfaces and host cells, while pili (sex pili) are involved in conjugation (DNA transfer).",
+                analogy: "Like 'grappling hooks' for attachment or a 'data cable' for sharing information.",
+                relevance: "Key virulence factors for many pathogens, allowing them to adhere to host tissues and establish infection. Sex pili facilitate the spread of antibiotic resistance genes."
+            },
+            'Capsule/Slime Layer': {
+                description: "An outer, often sticky layer of polysaccharides or protein, offering protection against phagocytosis, desiccation, and facilitating adhesion. A capsule is well-organized, a slime layer is diffuse.",
+                analogy: "A 'cloak of invisibility' or 'slippery coat' for protection and sticking.",
+                relevance: "Major virulence factor for many pathogenic bacteria (e.g., Streptococcus pneumoniae). Makes bacteria harder for immune cells to engulf."
+            },
+            'Plasmids': {
+                description: "Small, circular, extrachromosomal DNA molecules that can replicate independently of the main chromosome. They often carry genes for advantageous traits like antibiotic resistance.",
+                analogy: "Bonus 'USB drives' with extra helpful software.",
+                relevance: "Crucial for bacterial evolution and adaptation, especially in the spread of antibiotic resistance and virulence factors."
+            },
+            'Storage Granules': {
+                description: "Intracellular accumulations of polymers (e.g., poly-β-hydroxybutyrate, glycogen, polyphosphate) that serve as reserves of energy or nutrients.",
+                analogy: "The cell's 'pantry' or 'savings account' for food and resources.",
+                relevance: "Allows cells to survive periods of starvation or accumulate resources when abundant."
+            },
+            'Outer Membrane': { // Specific to Gram-negative
+                description: "An additional lipid bilayer external to the peptidoglycan layer in Gram-negative bacteria. Contains lipopolysaccharide (LPS) and porins.",
+                analogy: "An extra defensive 'outer wall' for Gram-negative cells.",
+                relevance: "LPS acts as an endotoxin, contributing to septic shock. Porins allow passage of small molecules, but the outer membrane provides an additional barrier against antibiotics and detergents."
+            },
+            'Periplasm': { // Specific to Gram-negative
+                description: "The gel-like space between the inner (plasma) and outer membranes in Gram-negative bacteria, containing various proteins involved in nutrient acquisition, transport, and detoxification.",
+                analogy: "A 'vestibule' or 'service corridor' between two walls.",
+                relevance: "Houses enzymes that break down nutrients and detoxify harmful substances, also involved in peptidoglycan synthesis."
+            }
+        };
+
+        const eukaryoticComponents = {
+            'Nucleus': {
+                description: "A membrane-bound organelle containing the cell's main genetic material (DNA) organized into chromosomes. Site of DNA replication and transcription.",
+                analogy: "The 'control center' or 'brain' of the cell.",
+                relevance: "Regulates gene expression, cell division, and cellular activities."
+            },
+            'Mitochondria': {
+                description: "Membrane-bound organelles often called the 'powerhouses' of the cell, responsible for generating most of the cell's supply of ATP through cellular respiration.",
+                analogy: "The cell's 'power plant'.",
+                relevance: "Essential for aerobic energy production. Possess their own circular DNA, suggesting an endosymbiotic origin."
+            },
+            'Endoplasmic Reticulum (ER)': {
+                description: "A network of interconnected membranes that extends from the nuclear envelope throughout the cytoplasm. Involved in protein and lipid synthesis, folding, modification, and transport.",
+                analogy: "The cell's 'manufacturing and transport network'.",
+                relevance: "Rough ER (with ribosomes) synthesizes membrane and secreted proteins; Smooth ER synthesizes lipids, detoxifies drugs, and stores calcium."
+            },
+            'Chloroplasts': {
+                description: "Membrane-bound organelles found in plant cells and other eukaryotic photosynthetic organisms. Site of photosynthesis, converting light energy into chemical energy.",
+                analogy: "The cell's 'solar panel' or 'food factory'.",
+                relevance: "Crucial for photosynthesis, producing oxygen and glucose for ecosystems. Also contain their own circular DNA."
+            },
+            'Golgi Apparatus': {
+                description: "A series of flattened membrane-bound sacs (cisternae) involved in modifying, sorting, and packaging proteins and lipids synthesized in the ER for secretion or delivery to other organelles.",
+                analogy: "The cell's 'post office' or 'packaging and shipping department'.",
+                relevance: "Ensures correct protein targeting and modification, essential for cell communication and function."
+            },
+            'Lysosomes': {
+                description: "Membrane-bound organelles containing digestive enzymes that break down waste materials and cellular debris, as well as foreign invaders like bacteria and viruses.",
+                analogy: "The cell's 'recycling center' or 'waste disposal unit'.",
+                relevance: "Crucial for cellular recycling, pathogen degradation, and maintaining cell health."
+            }
+        };
+
+
+        // --- Helper Functions for Drawing ---
+        function clearCanvas(ctx, canvas) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // Apply camera transformations
+        function applyCameraTransform(ctx) {
+            ctx.save();
+            ctx.translate(canvas.width / 2 + simState.camera.x, canvas.height / 2 + simState.camera.y);
+            ctx.scale(simState.camera.zoom, simState.camera.zoom);
+        }
+
+        function restoreCameraTransform(ctx) {
+            ctx.restore();
+        }
+
+        // Function to draw a Gram-negative cell (reference structure)
+        // Coordinates and sizes are relative to a conceptual center (0,0) and a base size.
+        // The actual rendering will scale/translate these.
+        function drawGramNegativeCell(ctx, highlightComponent = null, forComparison = false) {
+            const baseSize = 100; // Reference size for scaling
+            const scale = forComparison ? 0.8 : 1; // Smaller for comparison view
+
+            ctx.lineWidth = 2 / simState.camera.zoom; // Adjust line width for zoom
+
+            // Layers from inside out
+            // Cytoplasm (fill)
+            ctx.fillStyle = highlightComponent === 'Cytoplasm' ? '#81C784' : '#C8E6C9'; // Light green
+            ctx.beginPath();
+            ctx.ellipse(0, 0, baseSize * 0.7 * scale, baseSize * 0.4 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Plasma Membrane
+            ctx.strokeStyle = highlightComponent === 'Plasma Membrane' ? '#FF8A65' : '#EF5350'; // Reddish-orange
+            ctx.beginPath();
+            ctx.ellipse(0, 0, baseSize * 0.7 * scale, baseSize * 0.4 * scale, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Nucleoid (irregular shape inside cytoplasm)
+            const nucleoidColor = highlightComponent === 'Nucleoid' ? '#6D4C41' : '#A1887F'; // Brownish
+            ctx.fillStyle = nucleoidColor;
+            ctx.beginPath();
+            ctx.ellipse(-baseSize * 0.2 * scale, 0, baseSize * 0.3 * scale, baseSize * 0.2 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Ribosomes (dots in cytoplasm)
+            ctx.fillStyle = highlightComponent === 'Ribosomes' ? '#6A1B9A' : '#9C27B0'; // Purple
+            for (let i = 0; i < 15; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const r = Math.random() * baseSize * 0.6 * scale;
+                ctx.beginPath();
+                ctx.arc(r * Math.cos(angle), r * Math.sin(angle), 2 / simState.camera.zoom, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Plasmids (small circles in cytoplasm)
+            ctx.fillStyle = highlightComponent === 'Plasmids' ? '#FFD54F' : '#FFEB3B'; // Yellowish
+            ctx.beginPath();
+            ctx.arc(baseSize * 0.3 * scale, baseSize * 0.2 * scale, 5 / simState.camera.zoom, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(-baseSize * 0.3 * scale, -baseSize * 0.1 * scale, 4 / simState.camera.zoom, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Storage Granules (ovals in cytoplasm)
+            ctx.fillStyle = highlightComponent === 'Storage Granules' ? '#4CAF50' : '#8BC34A'; // Greenish
+            ctx.beginPath();
+            ctx.ellipse(baseSize * 0.4 * scale, -baseSize * 0.1 * scale, 8 / simState.camera.zoom, 4 / simState.camera.zoom, Math.PI / 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Periplasm (space between inner and outer membrane, drawn as slightly larger fill than plasma membrane)
+            ctx.fillStyle = highlightComponent === 'Periplasm' ? '#FFE0B2' : '#FFECB3'; // Lighter orange
+            ctx.beginPath();
+            ctx.ellipse(0, 0, baseSize * 0.75 * scale, baseSize * 0.45 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Cell Wall (thin layer outside plasma membrane, for Gram-negative, this is peptidoglycan)
+            ctx.strokeStyle = highlightComponent === 'Cell Wall' ? '#FFA000' : '#FFC107'; // Amber
+            ctx.beginPath();
+            ctx.ellipse(0, 0, baseSize * 0.75 * scale, baseSize * 0.45 * scale, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Outer Membrane (Gram-negative specific)
+            ctx.strokeStyle = highlightComponent === 'Outer Membrane' ? '#6200EE' : '#9C27B0'; // Darker purple
+            ctx.beginPath();
+            ctx.ellipse(0, 0, baseSize * 0.8 * scale, baseSize * 0.48 * scale, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Pili/Fimbriae (hair-like structures)
+            ctx.strokeStyle = highlightComponent === 'Pili/Fimbriae' ? '#00B8D4' : '#00BCD4'; // Cyan
+            ctx.lineWidth = 1 / simState.camera.zoom;
+            for (let i = 0; i < 8; i++) {
+                const angle = (i * Math.PI / 4) + Math.PI / 8;
+                const x1 = baseSize * 0.8 * scale * Math.cos(angle);
+                const y1 = baseSize * 0.48 * scale * Math.sin(angle);
+                const x2 = x1 + Math.cos(angle) * (15 + Math.random() * 10) / simState.camera.zoom;
+                const y2 = y1 + Math.sin(angle) * (15 + Math.random() * 10) / simState.camera.zoom;
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.stroke();
+            }
+
+            // Flagella (longer whip-like structure)
+            ctx.strokeStyle = highlightComponent === 'Flagella' ? '#3F51B5' : '#2196F3'; // Blue
+            ctx.lineWidth = 3 / simState.camera.zoom;
+            ctx.beginPath();
+            ctx.moveTo(baseSize * 0.8 * scale * Math.cos(-Math.PI / 6), baseSize * 0.48 * scale * Math.sin(-Math.PI / 6));
+            ctx.bezierCurveTo(
+                baseSize * 0.8 * scale * Math.cos(-Math.PI / 6) + 40 / simState.camera.zoom,
+                baseSize * 0.48 * scale * Math.sin(-Math.PI / 6) - 50 / simState.camera.zoom,
+                baseSize * 0.8 * scale * Math.cos(-Math.PI / 6) + 80 / simState.camera.zoom,
+                baseSize * 0.48 * scale * Math.sin(-Math.PI / 6) + 30 / simState.camera.zoom,
+                baseSize * 0.8 * scale * Math.cos(-Math.PI / 6) + 100 / simState.camera.zoom,
+                baseSize * 0.48 * scale * Math.sin(-Math.PI / 6) - 20 / simState.camera.zoom
+            );
+            ctx.stroke();
+
+             // Capsule/Slime Layer (outermost, translucent)
+            if (highlightComponent === 'Capsule/Slime Layer') {
+                ctx.fillStyle = 'rgba(179, 229, 252, 0.4)'; // Light blue translucent
+            } else {
+                ctx.fillStyle = 'rgba(179, 229, 252, 0.2)'; // Light blue translucent
+            }
+            ctx.beginPath();
+            ctx.ellipse(0, 0, baseSize * 0.85 * scale, baseSize * 0.52 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.lineWidth = 1; // Reset line width
+        }
+
+        function drawGramPositiveCell(ctx, highlightComponent = null, forComparison = false) {
+            const baseSize = 100;
+            const scale = forComparison ? 0.8 : 1;
+
+            ctx.lineWidth = 2 / simState.camera.zoom;
+
+            // Cytoplasm
+            ctx.fillStyle = highlightComponent === 'Cytoplasm' ? '#81C784' : '#C8E6C9';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, baseSize * 0.7 * scale, baseSize * 0.4 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Plasma Membrane
+            ctx.strokeStyle = highlightComponent === 'Plasma Membrane' ? '#FF8A65' : '#EF5350';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, baseSize * 0.7 * scale, baseSize * 0.4 * scale, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Nucleoid
+            const nucleoidColor = highlightComponent === 'Nucleoid' ? '#6D4C41' : '#A1887F';
+            ctx.fillStyle = nucleoidColor;
+            ctx.beginPath();
+            ctx.ellipse(-baseSize * 0.2 * scale, 0, baseSize * 0.3 * scale, baseSize * 0.2 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Ribosomes
+            ctx.fillStyle = highlightComponent === 'Ribosomes' ? '#6A1B9A' : '#9C27B0';
+            for (let i = 0; i < 15; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const r = Math.random() * baseSize * 0.6 * scale;
+                ctx.beginPath();
+                ctx.arc(r * Math.cos(angle), r * Math.sin(angle), 2 / simState.camera.zoom, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Plasmids
+            ctx.fillStyle = highlightComponent === 'Plasmids' ? '#FFD54F' : '#FFEB3B';
+            ctx.beginPath();
+            ctx.arc(baseSize * 0.3 * scale, baseSize * 0.2 * scale, 5 / simState.camera.zoom, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Storage Granules
+            ctx.fillStyle = highlightComponent === 'Storage Granules' ? '#4CAF50' : '#8BC34A';
+            ctx.beginPath();
+            ctx.ellipse(baseSize * 0.4 * scale, -baseSize * 0.1 * scale, 8 / simState.camera.zoom, 4 / simState.camera.zoom, Math.PI / 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Cell Wall (THICK peptidoglycan layer for Gram-positive)
+            ctx.strokeStyle = highlightComponent === 'Cell Wall' ? '#FFA000' : '#FFC107';
+            ctx.lineWidth = 8 / simState.camera.zoom; // Much thicker wall
+            ctx.beginPath();
+            ctx.ellipse(0, 0, baseSize * 0.75 * scale, baseSize * 0.45 * scale, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.lineWidth = 2 / simState.camera.zoom; // Reset for other strokes
+
+             // Pili/Fimbriae (fewer than Gram-negative typically)
+            ctx.strokeStyle = highlightComponent === 'Pili/Fimbriae' ? '#00B8D4' : '#00BCD4';
+            ctx.lineWidth = 1 / simState.camera.zoom;
+            for (let i = 0; i < 4; i++) {
+                const angle = (i * Math.PI / 2) + Math.PI / 8;
+                const x1 = baseSize * 0.75 * scale * Math.cos(angle);
+                const y1 = baseSize * 0.45 * scale * Math.sin(angle);
+                const x2 = x1 + Math.cos(angle) * (10 + Math.random() * 5) / simState.camera.zoom;
+                const y2 = y1 + Math.sin(angle) * (10 + Math.random() * 5) / simState.camera.zoom;
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.stroke();
+            }
+
+            // Flagella (less common or fewer than Gram-negative)
+            ctx.strokeStyle = highlightComponent === 'Flagella' ? '#3F51B5' : '#2196F3';
+            ctx.lineWidth = 3 / simState.camera.zoom;
+            ctx.beginPath();
+            ctx.moveTo(baseSize * 0.75 * scale * Math.cos(-Math.PI / 2), baseSize * 0.45 * scale * Math.sin(-Math.PI / 2));
+            ctx.bezierCurveTo(
+                baseSize * 0.75 * scale * Math.cos(-Math.PI / 2) + 20 / simState.camera.zoom,
+                baseSize * 0.45 * scale * Math.sin(-Math.PI / 2) - 40 / simState.camera.zoom,
+                baseSize * 0.75 * scale * Math.cos(-Math.PI / 2) + 60 / simState.camera.zoom,
+                baseSize * 0.45 * scale * Math.sin(-Math.PI / 2) + 20 / simState.camera.zoom,
+                baseSize * 0.75 * scale * Math.cos(-Math.PI / 2) + 80 / simState.camera.zoom,
+                baseSize * 0.45 * scale * Math.sin(-Math.PI / 2) - 10 / simState.camera.zoom
+            );
+            ctx.stroke();
+
+            // Capsule/Slime Layer
+            if (highlightComponent === 'Capsule/Slime Layer') {
+                ctx.fillStyle = 'rgba(179, 229, 252, 0.4)';
+            } else {
+                ctx.fillStyle = 'rgba(179, 229, 252, 0.2)';
+            }
+            ctx.beginPath();
+            ctx.ellipse(0, 0, baseSize * 0.80 * scale, baseSize * 0.50 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.lineWidth = 1;
+        }
+
+        function drawArchaeanCell(ctx, highlightComponent = null, forComparison = false) {
+             const baseSize = 100;
+            const scale = forComparison ? 0.8 : 1;
+
+            ctx.lineWidth = 2 / simState.camera.zoom;
+
+            // Cytoplasm
+            ctx.fillStyle = highlightComponent === 'Cytoplasm' ? '#81C784' : '#C8E6C9';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, baseSize * 0.7 * scale, baseSize * 0.4 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Plasma Membrane (unique lipid composition, but visually similar)
+            ctx.strokeStyle = highlightComponent === 'Plasma Membrane' ? '#FF8A65' : '#EF5350';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, baseSize * 0.7 * scale, baseSize * 0.4 * scale, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Nucleoid
+            const nucleoidColor = highlightComponent === 'Nucleoid' ? '#6D4C41' : '#A1887F';
+            ctx.fillStyle = nucleoidColor;
+            ctx.beginPath();
+            ctx.ellipse(-baseSize * 0.2 * scale, 0, baseSize * 0.3 * scale, baseSize * 0.2 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Ribosomes (70S, but structurally slightly different)
+            ctx.fillStyle = highlightComponent === 'Ribosomes' ? '#6A1B9A' : '#9C27B0';
+            for (let i = 0; i < 15; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const r = Math.random() * baseSize * 0.6 * scale;
+                ctx.beginPath();
+                ctx.arc(r * Math.cos(angle), r * Math.sin(angle), 2 / simState.camera.zoom, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Plasmids
+            ctx.fillStyle = highlightComponent === 'Plasmids' ? '#FFD54F' : '#FFEB3B';
+            ctx.beginPath();
+            ctx.arc(baseSize * 0.3 * scale, baseSize * 0.2 * scale, 5 / simState.camera.zoom, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Storage Granules
+            ctx.fillStyle = highlightComponent === 'Storage Granules' ? '#4CAF50' : '#8BC34A';
+            ctx.beginPath();
+            ctx.ellipse(baseSize * 0.4 * scale, -baseSize * 0.1 * scale, 8 / simState.camera.zoom, 4 / simState.camera.zoom, Math.PI / 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Cell Wall (S-layer or pseudopeptidoglycan, visually a single thick layer)
+            ctx.strokeStyle = highlightComponent === 'Cell Wall' ? '#4DD0E1' : '#80DEEA'; // Cyan-blue for Archaean wall
+            ctx.lineWidth = 6 / simState.camera.zoom;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, baseSize * 0.75 * scale, baseSize * 0.45 * scale, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.lineWidth = 2 / simState.camera.zoom;
+
+            // Pili/Hami (Archaea have unique surface appendages, 'hami' are grappling hook-like)
+            ctx.strokeStyle = highlightComponent === 'Pili/Fimbriae' ? '#FFAB00' : '#FFC400'; // Orange for archaeal pili/hami
+            ctx.lineWidth = 1.5 / simState.camera.zoom;
+            for (let i = 0; i < 6; i++) {
+                const angle = (i * Math.PI / 3) + Math.PI / 12;
+                const x1 = baseSize * 0.75 * scale * Math.cos(angle);
+                const y1 = baseSize * 0.45 * scale * Math.sin(angle);
+                const x2 = x1 + Math.cos(angle) * (12 + Math.random() * 8) / simState.camera.zoom;
+                const y2 = y1 + Math.sin(angle) * (12 + Math.random() * 8) / simState.camera.zoom;
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                // Simulate a hook for 'hami'
+                if (i % 2 === 0) {
+                     ctx.lineTo(x2 + Math.cos(angle + Math.PI / 4) * 5 / simState.camera.zoom, y2 + Math.sin(angle + Math.PI / 4) * 5 / simState.camera.zoom);
+                }
+                ctx.stroke();
+            }
+
+            // Flagella (Archaella - structurally different from bacterial flagella)
+            ctx.strokeStyle = highlightComponent === 'Flagella' ? '#9CCC65' : '#C5E1A5'; // Lighter green for archaella
+            ctx.lineWidth = 2.5 / simState.camera.zoom;
+            ctx.beginPath();
+            ctx.moveTo(baseSize * 0.75 * scale * Math.cos(Math.PI / 3), baseSize * 0.45 * scale * Math.sin(Math.PI / 3));
+            ctx.bezierCurveTo(
+                baseSize * 0.75 * scale * Math.cos(Math.PI / 3) + 30 / simState.camera.zoom,
+                baseSize * 0.45 * scale * Math.sin(Math.PI / 3) + 40 / simState.camera.zoom,
+                baseSize * 0.75 * scale * Math.cos(Math.PI / 3) + 70 / simState.camera.zoom,
+                baseSize * 0.45 * scale * Math.sin(Math.PI / 3) - 20 / simState.camera.zoom,
+                baseSize * 0.75 * scale * Math.cos(Math.PI / 3) + 90 / simState.camera.zoom,
+                baseSize * 0.45 * scale * Math.sin(Math.PI / 3) + 10 / simState.camera.zoom
+            );
+            ctx.stroke();
+
+            // Capsule/Slime Layer (less common or different composition)
+            if (highlightComponent === 'Capsule/Slime Layer') {
+                ctx.fillStyle = 'rgba(255, 240, 150, 0.4)'; // Yellowish translucent
+            } else {
+                ctx.fillStyle = 'rgba(255, 240, 150, 0.2)'; // Yellowish translucent
+            }
+            ctx.beginPath();
+            ctx.ellipse(0, 0, baseSize * 0.80 * scale, baseSize * 0.50 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.lineWidth = 1;
+        }
+
+
+        // Function to draw eukaryotic cell (simplified for comparison)
+        function drawEukaryoticCell(ctx, highlightComponent = null) {
+            const baseSize = 150; // Larger than prokaryote for visual distinction
+            const scale = simState.camera.zoom * 0.8; // Use camera zoom for eukaryote in comparison
+            ctx.lineWidth = 2 / simState.camera.zoom;
+
+            // Plasma Membrane
+            ctx.strokeStyle = highlightComponent === 'Plasma Membrane' ? '#FF8A65' : '#EF5350';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, baseSize * 0.7 * scale, baseSize * 0.5 * scale, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Cytoplasm (fill)
+            ctx.fillStyle = highlightComponent === 'Cytoplasm' ? '#81C784' : '#C8E6C9';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, baseSize * 0.7 * scale, baseSize * 0.5 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+
+            // Nucleus (prominent, membrane-bound)
+            const nucleusColor = highlightComponent === 'Nucleus' ? '#7CB342' : '#AED581'; // Greenish
+            ctx.fillStyle = nucleusColor;
+            ctx.strokeStyle = highlightComponent === 'Nucleus' ? '#558B2F' : '#8BC34A'; // Darker green
+            ctx.beginPath();
+            ctx.ellipse(0, 0, baseSize * 0.3 * scale, baseSize * 0.25 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Mitochondria
+            const mitoColor = highlightComponent === 'Mitochondria' ? '#FB8C00' : '#FFB74D'; // Orange
+            ctx.fillStyle = mitoColor;
+            ctx.beginPath();
+            ctx.ellipse(baseSize * 0.4 * scale, baseSize * 0.2 * scale, baseSize * 0.1 * scale, baseSize * 0.05 * scale, Math.PI / 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.ellipse(-baseSize * 0.3 * scale, -baseSize * 0.3 * scale, baseSize * 0.08 * scale, baseSize * 0.04 * scale, -Math.PI / 3, 0, Math.PI * 2);
+            ctx.fill();
+
+            // ER (network around nucleus)
+            const erColor = highlightComponent === 'Endoplasmic Reticulum (ER)' ? '#9E9E9E' : '#BDBDBD'; // Gray
+            ctx.strokeStyle = erColor;
+            ctx.lineWidth = 2 / simState.camera.zoom;
+            ctx.beginPath();
+            ctx.moveTo(baseSize * 0.2 * scale, baseSize * 0.1 * scale);
+            ctx.bezierCurveTo(baseSize * 0.3 * scale, -baseSize * 0.1 * scale, baseSize * 0.1 * scale, -baseSize * 0.3 * scale, -baseSize * 0.1 * scale, -baseSize * 0.2 * scale);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(baseSize * 0.2 * scale, -baseSize * 0.1 * scale);
+            ctx.bezierCurveTo(baseSize * 0.1 * scale, -baseSize * 0.3 * scale, -baseSize * 0.2 * scale, -baseSize * 0.1 * scale, -baseSize * 0.1 * scale, baseSize * 0.2 * scale);
+            ctx.stroke();
+
+            // Ribosomes (dots in cytoplasm, some on ER)
+            ctx.fillStyle = highlightComponent === 'Ribosomes' ? '#6A1B9A' : '#9C27B0';
+            for (let i = 0; i < 20; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const r = Math.random() * baseSize * 0.6 * scale;
+                if (r > baseSize * 0.3 * scale) { // Avoid drawing in nucleus
+                    ctx.beginPath();
+                    ctx.arc(r * Math.cos(angle), r * Math.sin(angle), 2 / simState.camera.zoom, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // Golgi (nearby ER)
+            const golgiColor = highlightComponent === 'Golgi Apparatus' ? '#8D6E63' : '#BCAAA4'; // Brownish
+            ctx.strokeStyle = golgiColor;
+            ctx.lineWidth = 2 / simState.camera.zoom;
+            ctx.beginPath();
+            ctx.ellipse(-baseSize * 0.4 * scale, baseSize * 0.1 * scale, baseSize * 0.15 * scale, baseSize * 0.08 * scale, -Math.PI / 6, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.ellipse(-baseSize * 0.42 * scale, baseSize * 0.15 * scale, baseSize * 0.15 * scale, baseSize * 0.08 * scale, -Math.PI / 6, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Lysosomes
+            const lysosomeColor = highlightComponent === 'Lysosomes' ? '#2196F3' : '#64B5F6'; // Light blue
+            ctx.fillStyle = lysosomeColor;
+            ctx.beginPath();
+            ctx.arc(baseSize * 0.1 * scale, baseSize * 0.3 * scale, 8 / simState.camera.zoom, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(-baseSize * 0.2 * scale, baseSize * 0.4 * scale, 6 / simState.camera.zoom, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.lineWidth = 1; // Reset line width
+        }
+
+
+        // Function to draw text labels for components
+        function drawComponentLabel(ctx, text, x, y, alignment = 'center') {
+            if (!simState.showLabels) return;
+            ctx.font = `bold ${12 / simState.camera.zoom}px Arial`;
+            ctx.fillStyle = 'rgba(0,0,0,0.8)';
+            ctx.textAlign = alignment;
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, x, y);
+        }
+
+        // --- Event Handlers ---
+        function setupEventListeners() {
+            // Module tabs
+            document.querySelectorAll('.tab-button').forEach(button => {
+                button.addEventListener('click', () => {
+                    document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('border-blue-600', 'text-blue-600', 'hover:bg-blue-50'));
+                    document.querySelectorAll('.tab-button').forEach(btn => btn.classList.add('text-gray-600', 'hover:bg-gray-50', 'border-b-2', 'border-transparent'));
+                    button.classList.add('border-blue-600', 'text-blue-600', 'hover:bg-blue-50');
+                    button.classList.remove('text-gray-600', 'hover:bg-gray-50', 'border-transparent');
+
+                    const moduleId = button.id.replace('tab-', '');
+                    simState.activeModule = moduleId;
+                    document.querySelectorAll('.module-controls').forEach(controls => controls.classList.add('hidden'));
+                    document.getElementById(`controls-${moduleId}`).classList.remove('hidden');
+
+                    // Show/hide specific UI elements based on module
+                    infoPanel.classList.add('hidden');
+                    healthIndicator.classList.add('hidden');
+                    microscopicViewContainer.classList.add('hidden');
+                    if (moduleId === 'EnvironmentalLab') {
+                        healthIndicator.classList.remove('hidden');
+                        microscopicViewContainer.classList.remove('hidden');
+                        simState.population.lastGrowthUpdate = Date.now(); // Reset time for growth curve
+                    } else if (moduleId === 'DynamicProcesses') {
+                        simState.binaryFission.lastUpdateTime = Date.now(); // Reset time for fission
+                    }
+                    if (moduleId === 'Comparison') {
+                         simState.camera.zoom = 0.8; // Adjust zoom for side-by-side view
+                         document.getElementById('cameraZoom').value = 0.8;
+                         document.getElementById('cameraZoomValue').textContent = '80%';
+                    } else if (simState.camera.zoom !== 1) { // Only reset if not already default
+                         simState.camera.zoom = 1; // Reset zoom
+                         document.getElementById('cameraZoom').value = 1;
+                         document.getElementById('cameraZoomValue').textContent = '100%';
+                    }
+
+                    requestAnimationFrame(draw);
+                });
+            });
+
+            // 3D Model Controls
+            document.getElementById('cellType').addEventListener('change', (e) => {
+                simState.cellType = e.target.value;
+                simState.selectedComponent = null; // Clear selection on type change
+                infoPanel.classList.add('hidden');
+                requestAnimationFrame(draw);
+            });
+            document.getElementById('showLabelsToggle').addEventListener('change', (e) => {
+                simState.showLabels = e.target.checked;
+                requestAnimationFrame(draw);
+            });
+            document.getElementById('cameraZoom').addEventListener('input', (e) => {
+                simState.camera.zoom = parseFloat(e.target.value);
+                document.getElementById('cameraZoomValue').textContent = `${Math.round(simState.camera.zoom * 100)}%`;
+                requestAnimationFrame(draw);
+            });
+            // Canvas Mouse interaction for pan/zoom
+            canvas.addEventListener('mousedown', (e) => {
+                if (simState.activeModule === '3DModel' || simState.activeModule === 'Comparison') {
+                    simState.camera.panning = true;
+                    simState.camera.lastX = e.clientX;
+                    simState.camera.lastY = e.clientY;
+                }
+            });
+            canvas.addEventListener('mousemove', (e) => {
+                if (simState.camera.panning) {
+                    const dx = e.clientX - simState.camera.lastX;
+                    const dy = e.clientY - simState.camera.lastY;
+                    simState.camera.x += dx;
+                    simState.camera.y += dy;
+                    simState.camera.lastX = e.clientX;
+                    simState.camera.lastY = e.clientY;
+                    requestAnimationFrame(draw);
+                }
+            });
+            canvas.addEventListener('mouseup', () => {
+                simState.camera.panning = false;
+            });
+            canvas.addEventListener('mouseout', () => {
+                simState.camera.panning = false;
+            });
+             canvas.addEventListener('wheel', (e) => {
+                if (simState.activeModule === '3DModel' || simState.activeModule === 'Comparison') {
+                    e.preventDefault(); // Prevent page scroll
+                    const zoomFactor = 1.1;
+                    if (e.deltaY < 0) { // Zoom in
+                        simState.camera.zoom = Math.min(simState.camera.zoom * zoomFactor, 2);
+                    } else { // Zoom out
+                        simState.camera.zoom = Math.max(simState.camera.zoom / zoomFactor, 0.5);
+                    }
+                    document.getElementById('cameraZoom').value = simState.camera.zoom;
+                    document.getElementById('cameraZoomValue').textContent = `${Math.round(simState.camera.zoom * 100)}%`;
+                    requestAnimationFrame(draw);
+                }
+            });
+
+            // Component click detection
+            canvas.addEventListener('click', (e) => {
+                if (simState.activeModule === '3DModel' || simState.activeModule === 'Comparison') {
+                    const rect = canvas.getBoundingClientRect();
+                    const mouseX = e.clientX - rect.left;
+                    const mouseY = e.clientY - rect.top;
+
+                    // Convert mouse coordinates to canvas coordinates relative to cell center
+                    const transformedX = (mouseX - canvas.width / 2 - simState.camera.x) / simState.camera.zoom;
+                    const transformedY = (mouseY - canvas.height / 2 - simState.camera.y) / simState.camera.zoom;
+
+                    const baseSize = 100;
+                    const scale = simState.activeModule === 'Comparison' ? 0.8 : 1;
+
+                    // This is a simplified hit detection for elliptical or general areas
+                    const checkHit = (cx, cy, radiusX, radiusY, componentName, currentTransformedX = transformedX, currentTransformedY = transformedY) => {
+                        const dist = ((currentTransformedX - cx) * (currentTransformedX - cx)) / (radiusX * radiusX) + ((currentTransformedY - cy) * (currentTransformedY - cy)) / (radiusY * radiusY);
+                        return dist <= 1;
+                    };
+
+                    let hit = false;
+                    let selectedName = null;
+
+                    if (simState.activeModule === '3DModel') {
+                         // Order matters: check smaller/inner components first
+                        const componentsToCheck = [
+                            {name: 'Plasmids', check: () => (Math.abs(transformedX - (baseSize * 0.3 * scale)) < 10 && Math.abs(transformedY - (baseSize * 0.2 * scale)) < 10) || (Math.abs(transformedX - (-baseSize * 0.3 * scale)) < 10 && Math.abs(transformedY - (-baseSize * 0.1 * scale)) < 10)},
+                            {name: 'Storage Granules', check: () => checkHit(baseSize * 0.4 * scale, -baseSize * 0.1 * scale, 8 * scale, 4 * scale)},
+                            {name: 'Ribosomes', check: () => checkHit(0, 0, baseSize * 0.6 * scale, baseSize * 0.35 * scale)}, // Broad area for ribosomes
+                            {name: 'Nucleoid', check: () => checkHit(-baseSize * 0.2 * scale, 0, baseSize * 0.3 * scale, baseSize * 0.2 * scale)},
+                            {name: 'Plasma Membrane', check: () => checkHit(0, 0, baseSize * 0.7 * scale, baseSize * 0.4 * scale)},
+                            {name: 'Flagella', check: () => Math.abs(transformedX - (baseSize * 0.8 * scale * Math.cos(-Math.PI / 6))) < 20 && Math.abs(transformedY - (baseSize * 0.48 * scale * Math.sin(-Math.PI / 6))) < 20},
+                            {name: 'Pili/Fimbriae', check: () => checkHit(0, 0, baseSize * 0.8 * scale + 15, baseSize * 0.48 * scale + 10)}, // Area around cell for pili
+                            {name: 'Outer Membrane', check: () => simState.cellType === 'Gram-negative' && checkHit(0, 0, baseSize * 0.8 * scale, baseSize * 0.48 * scale)},
+                            {name: 'Periplasm', check: () => simState.cellType === 'Gram-negative' && checkHit(0, 0, baseSize * 0.75 * scale, baseSize * 0.45 * scale)},
+                            {name: 'Cell Wall', check: () => checkHit(0, 0, baseSize * 0.75 * scale, baseSize * 0.45 * scale)},
+                            {name: 'Capsule/Slime Layer', check: () => checkHit(0, 0, baseSize * 0.85 * scale, baseSize * 0.52 * scale)},
+                            {name: 'Cytoplasm', check: () => checkHit(0, 0, baseSize * 0.6 * scale, baseSize * 0.3 * scale)} // General cytoplasm last
+                        ];
+                        for (const comp of componentsToCheck) {
+                            if (comp.check()) {
+                                selectedName = comp.name;
+                                hit = true;
+                                break;
+                            }
+                        }
+                    } else if (simState.activeModule === 'Comparison') {
+                         // Prokaryote (left side, relative center at -canvas.width/4)
+                         const proOffsetX = -canvas.width / 4 / simState.camera.zoom;
+                         const proTransX = transformedX - proOffsetX;
+
+                         const proComponentsToCheck = [
+                            {name: 'Ribosomes', check: () => checkHit(0, 0, baseSize * 0.6 * scale, baseSize * 0.35 * scale, proTransX, transformedY)},
+                            {name: 'Nucleoid', check: () => checkHit(-baseSize * 0.2 * scale, 0, baseSize * 0.3 * scale, baseSize * 0.2 * scale, proTransX, transformedY)},
+                            {name: 'Plasma Membrane', check: () => checkHit(0, 0, baseSize * 0.7 * scale, baseSize * 0.4 * scale, proTransX, transformedY)},
+                            {name: 'Cell Wall', check: () => checkHit(0, 0, baseSize * 0.75 * scale, baseSize * 0.45 * scale, proTransX, transformedY)},
+                            {name: 'Cytoplasm', check: () => checkHit(0, 0, baseSize * 0.6 * scale, baseSize * 0.3 * scale, proTransX, transformedY)}
+                         ];
+                         for (const comp of proComponentsToCheck) {
+                            if (comp.check()) {
+                                selectedName = comp.name;
+                                hit = true;
+                                break;
+                            }
+                         }
+
+                         // Eukaryote (right side, relative center at +canvas.width/4)
+                         const euOffsetX = canvas.width / 4 / simState.camera.zoom;
+                         const euTransX = transformedX - euOffsetX;
+
+                         const euComponentsToCheck = [
+                            {name: 'Lysosomes', check: () => checkHit(baseSize * 0.1 * scale, baseSize * 0.3 * scale, 8 * scale, 8 * scale, euTransX, transformedY)},
+                            {name: 'Golgi Apparatus', check: () => checkHit(-baseSize * 0.4 * scale, baseSize * 0.1 * scale, baseSize * 0.15 * scale, baseSize * 0.08 * scale, euTransX, transformedY)},
+                            {name: 'Mitochondria', check: () => checkHit(baseSize * 0.4 * scale, baseSize * 0.2 * scale, baseSize * 0.1 * scale, baseSize * 0.05 * scale, euTransX, transformedY)},
+                            {name: 'Endoplasmic Reticulum (ER)', check: () => checkHit(0, 0, baseSize * 0.5 * scale, baseSize * 0.4 * scale, euTransX, transformedY)}, // Broad area
+                            {name: 'Ribosomes', check: () => checkHit(0, 0, baseSize * 0.6 * scale, baseSize * 0.45 * scale, euTransX, transformedY)},
+                            {name: 'Nucleus', check: () => checkHit(0, 0, baseSize * 0.3 * scale, baseSize * 0.25 * scale, euTransX, transformedY)},
+                            {name: 'Plasma Membrane', check: () => checkHit(0, 0, baseSize * 0.7 * scale, baseSize * 0.5 * scale, euTransX, transformedY)},
+                            {name: 'Cytoplasm', check: () => checkHit(0, 0, baseSize * 0.6 * scale, baseSize * 0.4 * scale, euTransX, transformedY)}
+                         ];
+                         for (const comp of euComponentsToCheck) {
+                            if (comp.check()) {
+                                selectedName = comp.name;
+                                hit = true;
+                                break;
+                            }
+                         }
+                    }
+
+
+                    if (hit) {
+                        simState.selectedComponent = selectedName;
+                        simState.comparisonHighlight = selectedName;
+                        showInfoPanel(selectedName);
+                        requestAnimationFrame(draw);
+                    } else {
+                        simState.selectedComponent = null;
+                        simState.comparisonHighlight = null;
+                        infoPanel.classList.add('hidden');
+                        requestAnimationFrame(draw);
+                    }
+                }
+            });
+
+
+            // Dynamic Processes Controls
+            document.getElementById('replicationRate').addEventListener('input', (e) => {
+                simState.binaryFission.replicationRate = parseFloat(e.target.value);
+                document.getElementById('replicationRateValue').textContent = `${e.target.value}x`;
+            });
+            document.getElementById('divisionRate').addEventListener('input', (e) => {
+                simState.binaryFission.divisionRate = parseFloat(e.target.value);
+                document.getElementById('divisionRateValue').textContent = `${e.target.value}x`;
+            });
+            document.getElementById('maxCells').addEventListener('input', (e) => {
+                simState.binaryFission.maxCells = parseInt(e.target.value);
+                document.getElementById('maxCellsValue').textContent = e.target.value;
+                if (cellCountChart) cellCountChart.options.scales.y.max = simState.binaryFission.maxCells;
+                updateCellCountChart(); // Update chart scale
+            });
+
+            document.getElementById('attractantConcentration').addEventListener('input', (e) => {
+                simState.motility.attractantConcentration = parseFloat(e.target.value);
+                document.getElementById('attractantConcentrationValue').textContent = `${e.target.value}%`;
+            });
+            document.getElementById('repellantConcentration').addEventListener('input', (e) => {
+                simState.motility.repellantConcentration = parseFloat(e.target.value);
+                document.getElementById('repellantConcentrationValue').textContent = `${e.target.value}%`;
+            });
+
+            document.getElementById('externalNutrientConcentration').addEventListener('input', (e) => {
+                simState.nutrientTransport.externalNutrientConcentration = parseFloat(e.target.value);
+                document.getElementById('externalNutrientConcentrationValue').textContent = `${e.target.value}%`;
+            });
+            document.getElementById('externalWasteConcentration').addEventListener('input', (e) => {
+                simState.nutrientTransport.externalWasteConcentration = parseFloat(e.target.value);
+                document.getElementById('externalWasteConcentrationValue').textContent = `${e.target.value}%`;
+            });
+
+
+            // Environmental Lab Controls
+            document.getElementById('temperature').addEventListener('input', (e) => {
+                simState.environment.temperature = parseFloat(e.target.value);
+                document.getElementById('temperatureValue').textContent = `${e.target.value}°C`;
+                updateCellHealth();
+            });
+            document.getElementById('pH').addEventListener('input', (e) => {
+                simState.environment.pH = parseFloat(e.target.value);
+                document.getElementById('pHValue').textContent = e.target.value;
+                updateCellHealth();
+            });
+            document.getElementById('salinity').addEventListener('input', (e) => {
+                simState.environment.salinity = parseFloat(e.target.value);
+                document.getElementById('salinityValue').textContent = `${e.target.value}%`;
+                updateCellHealth();
+            });
+            document.getElementById('nutrientAvailability').addEventListener('input', (e) => {
+                simState.environment.nutrientAvailability = parseFloat(e.target.value);
+                document.getElementById('nutrientAvailabilityValue').textContent = `${e.target.value}%`;
+                updateCellHealth();
+            });
+            document.getElementById('antibioticPresent').addEventListener('change', (e) => {
+                simState.environment.antibioticPresent = e.target.checked;
+                document.getElementById('antibioticTypeContainer').classList.toggle('hidden', !e.target.checked);
+                updateCellHealth();
+            });
+            document.getElementById('antibioticType').addEventListener('change', (e) => {
+                simState.environment.antibioticType = e.target.value;
+                updateCellHealth();
+            });
+
+            // Reset Button
+            document.getElementById('resetButton').addEventListener('click', resetSimulation);
+
+            // Initial tab setup
+            document.getElementById('tab-3DModel').click();
+        }
+
+        // --- Info Panel Logic ---
+        function showInfoPanel(componentName) {
+            let data = cellComponents[componentName] || eukaryoticComponents[componentName];
+            if (!data) {
+                console.warn(`No info data for component: ${componentName}`);
+                infoPanel.classList.add('hidden');
+                return;
+            }
+            infoPanelTitle.textContent = componentName;
+            infoPanelDescription.textContent = data.description;
+            infoPanelAnalogy.textContent = data.analogy ? `Analogy: ${data.analogy}` : '';
+            infoPanelRelevance.textContent = data.relevance ? `Relevance: ${data.relevance}` : '';
+            infoPanel.classList.remove('hidden');
+        }
+
+        // --- Binary Fission Logic & Drawing ---
+        function updateBinaryFission(deltaTime) {
+            if (simState.activeModule !== 'DynamicProcesses') return;
+
+            const replicationSpeed = simState.binaryFission.replicationRate * 0.005; // Scale rate for deltaTime in ms
+            const divisionSpeed = simState.binaryFission.divisionRate * 0.002; // Scale rate
+
+            simState.binaryFission.dnaReplicationProgress += replicationSpeed * deltaTime;
+            simState.binaryFission.dnaReplicationProgress = Math.min(simState.binaryFission.dnaReplicationProgress, 1);
+
+            if (simState.binaryFission.dnaReplicationProgress >= 1) {
+                simState.binaryFission.septumFormationProgress += divisionSpeed * deltaTime;
+                simState.binaryFission.septumFormationProgress = Math.min(simState.binaryFission.septumFormationProgress, 1);
+            }
+
+            if (simState.binaryFission.septumFormationProgress >= 1) {
+                simState.binaryFission.cellCount = Math.min(simState.binaryFission.cellCount * 2, simState.binaryFission.maxCells);
+                simState.binaryFission.dnaReplicationProgress = 0;
+                simState.binaryFission.septumFormationProgress = 0;
+                // Add a small delay for next cycle
+                simState.binaryFission.lastUpdateTime = Date.now() + 500;
+            }
+
+            // Update chart every second
+            simState.binaryFission.elapsedTime += deltaTime;
+            if (simState.binaryFission.elapsedTime >= 1000) {
+                const timeInSeconds = Math.floor(simState.binaryFission.elapsedTime / 1000);
+                const lastData = simState.binaryFission.growthCurveData[simState.binaryFission.growthCurveData.length - 1];
+                if (lastData && lastData.time < timeInSeconds) { // Only add new point if time has advanced
+                    simState.binaryFission.growthCurveData.push({ time: timeInSeconds, count: simState.binaryFission.cellCount });
+                    if (simState.binaryFission.growthCurveData.length > 50) { // Keep last 50 data points
+                        simState.binaryFission.growthCurveData.shift();
+                    }
+                    updateCellCountChart();
+                } else if (!lastData) { // Initial data point
+                    simState.binaryFission.growthCurveData.push({ time: 0, count: 1 });
+                    updateCellCountChart();
+                }
+                simState.binaryFission.elapsedTime %= 1000;
+            }
+        }
+
+        function drawBinaryFission(ctx) {
+            const baseSize = 80; // Smaller size for multiple processes
+            const currentScale = 1 + simState.binaryFission.dnaReplicationProgress * 0.2; // Cell grows before dividing
+            const cellRadiusX = baseSize * 0.7 * currentScale;
+            const cellRadiusY = baseSize * 0.4 * currentScale;
+
+            // Draw cell outline
+            ctx.strokeStyle = '#EF5350';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, cellRadiusX, cellRadiusY, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Draw cytoplasm
+            ctx.fillStyle = '#C8E6C9';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, cellRadiusX, cellRadiusY, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Draw Nucleoid and replication
+            const nucleoidColor = '#A1887F';
+            ctx.fillStyle = nucleoidColor;
+            ctx.strokeStyle = '#6D4C41';
+            ctx.lineWidth = 1;
+
+            if (simState.binaryFission.dnaReplicationProgress < 1) {
+                // Single nucleoid, expanding
+                ctx.beginPath();
+                ctx.ellipse(0, 0, baseSize * 0.3 * (1 + simState.binaryFission.dnaReplicationProgress * 0.5), baseSize * 0.2 * (1 + simState.binaryFission.dnaReplicationProgress * 0.5), 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                drawComponentLabel(ctx, 'DNA Replication', 0, -baseSize * 0.3 * currentScale, 'center');
+            } else {
+                // Two nucleoids separating
+                const offset = cellRadiusX * 0.3 * simState.binaryFission.septumFormationProgress;
+                ctx.beginPath();
+                ctx.ellipse(-offset, 0, baseSize * 0.3 * 1.5, baseSize * 0.2 * 1.5, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.ellipse(offset, 0, baseSize * 0.3 * 1.5, baseSize * 0.2 * 1.5, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                drawComponentLabel(ctx, 'DNA Segregation', 0, -baseSize * 0.3 * currentScale, 'center');
+            }
+
+            // Draw septum formation
+            if (simState.binaryFission.septumFormationProgress > 0) {
+                ctx.strokeStyle = '#EF5350';
+                ctx.lineWidth = 5;
+                ctx.beginPath();
+                ctx.moveTo(0, -cellRadiusY);
+                ctx.lineTo(0, cellRadiusY);
+                ctx.stroke();
+                // Gradually "pinch"
+                ctx.beginPath();
+                const pinchFactor = 1 - simState.binaryFission.septumFormationProgress;
+                ctx.ellipse(0, 0, cellRadiusX * pinchFactor, cellRadiusY, 0, Math.PI / 2, Math.PI * 3 / 2, true);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.ellipse(0, 0, cellRadiusX * pinchFactor, cellRadiusY, 0, -Math.PI / 2, Math.PI / 2);
+                ctx.stroke();
+
+                 drawComponentLabel(ctx, 'Septum Formation', 0, baseSize * 0.3 * currentScale, 'center');
+            }
+
+            ctx.fillStyle = '#9C27B0';
+            for (let i = 0; i < 20; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const r = Math.random() * baseSize * 0.6 * currentScale;
+                ctx.beginPath();
+                ctx.arc(r * Math.cos(angle), r * Math.sin(angle), 2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            drawComponentLabel(ctx, `Cells: ${Math.round(simState.binaryFission.cellCount)}`, 0, -baseSize * 0.8, 'center');
+        }
+
+        // --- Motility (Chemotaxis) Logic & Drawing ---
+        function updateMotility(deltaTime) {
+            if (simState.activeModule !== 'DynamicProcesses') return;
+
+            let { cellX, cellY, direction, speed, tumbleTime, runTime, attractantConcentration, repellantConcentration } = simState.motility;
+            const { width, height } = canvas;
+
+            // Initialize cell position if not set
+            if (cellX === 0 && cellY === 0) {
+                simState.motility.cellX = 0; // Relative to current transformation origin
+                simState.motility.cellY = 0;
+            }
+
+            // Chemical Plumes (simple gradient simulation)
+            simState.motility.plumeTimer += deltaTime;
+            if (simState.motility.plumeTimer > simState.motility.plumeRefreshRate) {
+                simState.motility.chemicalPlumes = [];
+                if (attractantConcentration > 0) {
+                    simState.motility.chemicalPlumes.push({
+                        x: 100, y: -70, type: 'attractant', intensity: attractantConcentration / 100
+                    });
+                }
+                if (repellantConcentration > 0) {
+                    simState.motility.chemicalPlumes.push({
+                        x: -100, y: 70, type: 'repellant', intensity: repellantConcentration / 100
+                    });
+                }
+                simState.motility.plumeTimer = 0;
+            }
+
+            // Chemotaxis logic
+            let currentAttractant = getChemicalConcentration(cellX, cellY, 'attractant');
+            let currentRepellant = getChemicalConcentration(cellX, cellY, 'repellant');
+
+            const dtFrames = deltaTime / (1000/60); // Delta time in terms of frames (assuming 60fps)
+
+            if (simState.motility.tumbleTime > 0) {
+                simState.motility.tumbleTime -= dtFrames; // Decrease tumble time
+                simState.motility.direction += (Math.random() - 0.5) * Math.PI / 4; // Random new direction change
+                simState.motility.runTime = 0;
+            } else {
+                simState.motility.runTime += dtFrames;
+                // If it's a run, evaluate environment and adjust direction/tumble
+                const lookAheadDist = 10;
+                const aheadX = cellX + Math.cos(direction) * lookAheadDist;
+                const aheadY = cellY + Math.sin(direction) * lookAheadDist;
+                const oldAttractant = getChemicalConcentration(cellX, cellY, 'attractant');
+                const oldRepellant = getChemicalConcentration(cellX, cellY, 'repellant');
+                const newAttractant = getChemicalConcentration(aheadX, aheadY, 'attractant');
+                const newRepellant = getChemicalConcentration(aheadX, aheadY, 'repellant');
+
+                const attractantGradient = newAttractant - oldAttractant;
+                const repellantGradient = newRepellant - oldRepellant;
+
+                let tumbleProbability = 0.005; // Base tumble probability
+                if (attractantConcentration > 0) {
+                    if (attractantGradient > 0.001) tumbleProbability *= 0.5; // Moving towards attractant, reduce tumble
+                    else if (attractantGradient < -0.001) tumbleProbability *= 2; // Moving away, increase tumble
+                }
+                if (repellantConcentration > 0) {
+                    if (repellantGradient > 0.001) tumbleProbability *= 2; // Moving towards repellant, increase tumble
+                    else if (repellantGradient < -0.001) tumbleProbability *= 0.5; // Moving away, reduce tumble
+                }
+
+                if (Math.random() < tumbleProbability * dtFrames) {
+                    simState.motility.tumbleTime = 30; // Tumble for 30 frames (approx 0.5s)
+                }
+            }
+
+            // Move cell
+            simState.motility.cellX += Math.cos(simState.motility.direction) * simState.motility.speed * dtFrames;
+            simState.motility.cellY += Math.sin(simState.motility.direction) * simState.motility.speed * dtFrames;
+
+            // Boundary checks (relative to the drawing area, not full canvas)
+            const bounds = {
+                left: -canvas.width/4 - 150, right: -canvas.width/4 + 150,
+                top: -canvas.height/4 - 150, bottom: -canvas.height/4 + 150
+            };
+            if (simState.motility.cellX < bounds.left || simState.motility.cellX > bounds.right || simState.motility.cellY < bounds.top || simState.motility.cellY > bounds.bottom) {
+                simState.motility.cellX = Math.max(bounds.left, Math.min(bounds.right, simState.motility.cellX));
+                simState.motility.cellY = Math.max(bounds.top, Math.min(bounds.bottom, simState.motility.cellY));
+                simState.motility.direction += Math.PI; // Reverse direction
+                simState.motility.tumbleTime = 30; // Tumble on hitting wall
+            }
+        }
+
+        function getChemicalConcentration(x, y, type) {
+            let totalConcentration = 0;
+            simState.motility.chemicalPlumes.forEach(plume => {
+                if (plume.type === type) {
+                    const dx = x - plume.x;
+                    const dy = y - plume.y;
+                    const distSq = dx * dx + dy * dy;
+                    const maxDist = 200; // Arbitrary max influence distance for this mini-sim
+                    if (distSq < maxDist * maxDist) {
+                        const concentration = plume.intensity * (1 - Math.sqrt(distSq) / maxDist);
+                        totalConcentration += Math.max(0, concentration);
+                    }
+                }
+            });
+            return totalConcentration;
+        }
+
+        function drawMotility(ctx) {
+            const { cellX, cellY, direction, chemicalPlumes, tumbleTime } = simState.motility;
+            const baseSize = 20; // Smaller cell for motility view
+
+            // Draw boundaries for this mini-sim area
+            ctx.strokeStyle = '#ccc';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(-150, -150, 300, 300); // 300x300 area
+
+            // Draw chemical plumes
+            chemicalPlumes.forEach(plume => {
+                const gradient = ctx.createRadialGradient(plume.x, plume.y, 0, plume.x, plume.y, 150);
+                const color = plume.type === 'attractant' ? 'rgba(0, 255, 0, 0.3)' : 'rgba(255, 0, 0, 0.3)';
+                gradient.addColorStop(0, color);
+                gradient.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(plume.x, plume.y, 150, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = plume.type === 'attractant' ? 'green' : 'red';
+                ctx.font = '14px Arial';
+                ctx.fillText(plume.type.charAt(0).toUpperCase() + plume.type.slice(1), plume.x + 10, plume.y - 10);
+            });
+
+            // Draw cell
+            ctx.save();
+            ctx.translate(cellX, cellY);
+            ctx.rotate(direction);
+
+            // Cell Body
+            ctx.fillStyle = '#C8E6C9';
+            ctx.strokeStyle = '#EF5350';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, baseSize * 1.5, baseSize, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Flagellum (animated)
+            ctx.strokeStyle = '#2196F3';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(-baseSize * 1.5, 0);
+            if (tumbleTime > 0) {
+                // Tumble state: flagellum is splayed/disordered
+                ctx.bezierCurveTo(-baseSize * 1.5 - 20, 20, -baseSize * 1.5 - 20, -20, -baseSize * 1.5 - 50, 0);
+                ctx.moveTo(-baseSize * 1.5, 0);
+                 ctx.bezierCurveTo(-baseSize * 1.5 - 10, 30, -baseSize * 1.5 - 40, -10, -baseSize * 1.5 - 70, 10);
+            } else {
+                // Run state: flagellum propels
+                ctx.bezierCurveTo(-baseSize * 1.5 - 20, 10, -baseSize * 1.5 - 40, -10, -baseSize * 1.5 - 60, 0);
+            }
+            ctx.stroke();
+
+            // Nucleoid
+            ctx.fillStyle = '#A1887F';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, baseSize * 0.8, baseSize * 0.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+
+            drawComponentLabel(ctx, tumbleTime > 0 ? 'Tumbling!' : 'Running!', 0, -150 - 15); // Label above box
+            drawComponentLabel(ctx, `Chemotaxis`, 0, 150 + 15); // Label below box
+        }
+
+        // --- Nutrient Transport & Waste Excretion Logic & Drawing ---
+        function updateNutrientTransport(deltaTime) {
+            if (simState.activeModule !== 'DynamicProcesses') return;
+
+            const { externalNutrientConcentration, externalWasteConcentration } = simState.nutrientTransport;
+            let { internalNutrients, internalWaste } = simState.nutrientTransport;
+
+            const dtSeconds = deltaTime / 1000;
+
+            // Nutrient uptake
+            const nutrientGradient = externalNutrientConcentration - internalNutrients;
+            const nutrientUptakeRate = 0.005 * nutrientGradient * dtSeconds;
+            internalNutrients = Math.min(100, Math.max(0, internalNutrients + nutrientUptakeRate));
+            simState.nutrientTransport.nutrientFlow = nutrientUptakeRate; // For visual feedback
+
+            // Waste excretion
+            const wasteGradient = internalWaste - externalWasteConcentration;
+            const wasteExcretionRate = 0.005 * wasteGradient * dtSeconds;
+            internalWaste = Math.min(100, Math.max(0, internalWaste - wasteExcretionRate));
+            simState.nutrientTransport.wasteFlow = wasteExcretionRate; // For visual feedback
+
+            simState.nutrientTransport.internalNutrients = internalNutrients;
+            simState.nutrientTransport.internalWaste = internalWaste;
+        }
+
+        function drawNutrientTransport(ctx) {
+            const baseSize = 80;
+
+            // Draw cell
+            ctx.strokeStyle = '#EF5350';
+            ctx.lineWidth = 3;
+            ctx.fillStyle = '#C8E6C9';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, baseSize * 0.7, baseSize * 0.4, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Draw Nucleoid and Ribosomes
+            ctx.fillStyle = '#A1887F';
+            ctx.beginPath();
+            ctx.ellipse(-baseSize * 0.2, 0, baseSize * 0.3, baseSize * 0.2, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#9C27B0';
+            for (let i = 0; i < 15; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const r = Math.random() * baseSize * 0.6;
+                ctx.beginPath();
+                ctx.arc(r * Math.cos(angle), r * Math.sin(angle), 2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // External environment (simplified for distinct visual box)
+            ctx.fillStyle = 'rgba(100, 181, 246, 0.2)'; // Light blue for external
+            ctx.fillRect(-150, -150, 300, 300); // Same 300x300 box
+
+            // Draw nutrient/waste flow indicators
+            const flowMagNutrient = Math.min(1, Math.abs(simState.nutrientTransport.nutrientFlow) * 2000); // Scale for visual
+            const flowMagWaste = Math.min(1, Math.abs(simState.nutrientTransport.wasteFlow) * 2000);
+
+            // Nutrients (entering)
+            if (simState.nutrientTransport.nutrientFlow > 0.0001) {
+                drawArrow(ctx, -baseSize * 0.9, -baseSize * 0.2, -baseSize * 0.7, -baseSize * 0.1, 8, '#4CAF50', flowMagNutrient);
+                drawComponentLabel(ctx, 'Nutrient Uptake', -baseSize * 1.1, -baseSize * 0.2, 'left');
+            } else if (simState.nutrientTransport.nutrientFlow < -0.0001) {
+                drawArrow(ctx, -baseSize * 0.7, -baseSize * 0.1, -baseSize * 0.9, -baseSize * 0.2, 8, '#FF9800', flowMagNutrient);
+                drawComponentLabel(ctx, 'Nutrient Loss', -baseSize * 1.1, -baseSize * 0.2, 'left');
+            }
+
+            // Waste (exiting)
+            if (simState.nutrientTransport.wasteFlow > 0.0001) { // Positive wasteFlow means waste is exiting (internal waste decreases)
+                drawArrow(ctx, baseSize * 0.7, baseSize * 0.1, baseSize * 0.9, baseSize * 0.2, 8, '#F44336', flowMagWaste);
+                drawComponentLabel(ctx, 'Waste Excretion', baseSize * 1.1, baseSize * 0.2, 'right');
+            } else if (simState.nutrientTransport.wasteFlow < -0.0001) { // Negative wasteFlow means waste accumulating (internal waste increases)
+                drawArrow(ctx, baseSize * 0.9, baseSize * 0.2, baseSize * 0.7, baseSize * 0.1, 8, '#607D8B', flowMagWaste);
+                drawComponentLabel(ctx, 'Waste Buildup', baseSize * 1.1, baseSize * 0.2, 'right');
+            }
+
+
+            // Display internal concentrations
+            drawComponentLabel(ctx, `Int. Nut: ${simState.nutrientTransport.internalNutrients.toFixed(1)}%`, -baseSize * 0.8, baseSize * 0.3, 'left');
+            drawComponentLabel(ctx, `Int. Waste: ${simState.nutrientTransport.internalWaste.toFixed(1)}%`, -baseSize * 0.8, baseSize * 0.4, 'left');
+            drawComponentLabel(ctx, `Transport`, 0, -150 - 15); // Label above box
+        }
+
+        // Helper to draw an arrow
+        function drawArrow(ctx, fromX, fromY, toX, toY, headLength, color, thicknessScale = 1) {
+            const dx = toX - fromX;
+            const dy = toY - fromY;
+            const angle = Math.atan2(dy, dx);
+            const lineThickness = 3 * thicknessScale;
+            const headSize = headLength * thicknessScale;
+
+            ctx.strokeStyle = color;
+            ctx.lineWidth = lineThickness;
+            ctx.beginPath();
+            ctx.moveTo(fromX, fromY);
+            ctx.lineTo(toX, toY);
+            ctx.stroke();
+
+            // Arrowhead
+            ctx.beginPath();
+            ctx.moveTo(toX, toY);
+            ctx.lineTo(toX - headSize * Math.cos(angle - Math.PI / 6), toY - headSize * Math.sin(angle - Math.PI / 6));
+            ctx.moveTo(toX, toY);
+            ctx.lineTo(toX - headSize * Math.cos(angle + Math.PI / 6), toY - headSize * Math.sin(angle + Math.PI / 6));
+            ctx.stroke();
+        }
+
+
+        // --- Environmental Impact Lab Logic & Drawing ---
+        function updateCellHealth() {
+            if (simState.activeModule !== 'EnvironmentalLab') return;
+
+            const { temperature, pH, salinity, nutrientAvailability, antibioticPresent, antibioticType } = simState.environment;
+            let health = 100;
+            let status = 'optimal';
+            let growthModifier = 1.0; // Affects population growth
+
+            // Temperature effects (optimal around 20-45°C)
+            if (temperature < 15) {
+                health -= (15 - temperature) * 2; // Stressed at low temp
+                growthModifier *= 0.5 - (15 - temperature) * 0.05;
+                status = 'stressed';
+            } else if (temperature > 50) {
+                health -= (temperature - 50) * 3; // Denaturation at high temp
+                growthModifier *= 0.5 - (temperature - 50) * 0.08;
+                status = 'stressed';
+            }
+            if (temperature < 5 || temperature > 80) { // Extreme temps
+                health -= 50;
+                growthModifier = 0.01;
+                status = 'lysed/dead';
+            }
+
+            // pH effects (optimal around 6-8)
+            if (pH < 5 || pH > 9) {
+                health -= Math.abs(7 - pH) * 5;
+                growthModifier *= 0.7 - Math.abs(7 - pH) * 0.1;
+                status = 'stressed';
+            }
+            if (pH < 3 || pH > 11) { // Extreme pH
+                health -= 50;
+                growthModifier = 0.01;
+                status = 'lysed/dead';
+            }
+
+            // Salinity effects (optimal around 0.5-2%)
+            if (salinity < 0.2 || salinity > 5) { // Hypo/hypertonic stress
+                health -= Math.abs(1 - salinity) * 10;
+                growthModifier *= 0.8 - Math.abs(1 - salinity) * 0.05;
+                status = 'stressed';
+            }
+            if (salinity < 0.1 || salinity > 15) { // Extreme plasmolysis/lysis
+                health -= 50;
+                growthModifier = 0.01;
+                status = 'lysed/dead';
+            }
+
+            // Nutrient availability
+            if (nutrientAvailability < 20) {
+                health -= (20 - nutrientAvailability) * 1;
+                growthModifier *= 0.2 + nutrientAvailability * 0.01;
+                if (nutrientAvailability === 0) {
+                    status = 'dormant';
+                    growthModifier = -0.01; // Slow decline
+                }
+            } else {
+                growthModifier *= 0.8 + nutrientAvailability * 0.002;
+            }
+
+            // Antibiotic presence
+            if (antibioticPresent) {
+                health -= 30; // Base stress from antibiotic
+                growthModifier *= 0.2;
+                if (antibioticType === 'penicillin') {
+                    // Cell wall inhibitor
+                    health -= 20; // More severe for Gram-positive (thicker wall)
+                    if (simState.cellType === 'Gram-positive') health -= 20;
+                    growthModifier *= 0.1; // Strong inhibition
+                } else if (antibioticType === 'tetracycline') {
+                    // Protein synthesis inhibitor
+                    health -= 15;
+                    growthModifier *= 0.15;
+                }
+                status = 'stressed';
+            }
+
+            health = Math.max(0, Math.min(100, health));
+
+            if (health < 10 && status !== 'dormant') status = 'lysed/dead';
+            if (health < 40 && status === 'optimal') status = 'stressed';
+
+
+            simState.cellHealth.current = health;
+            simState.cellHealth.status = status;
+            simState.population.growthRate = growthModifier * 0.1; // Base growth rate of 0.1
+
+            updateHealthDisplay();
+        }
+
+        function updateHealthDisplay() {
+            healthBar.style.width = `${simState.cellHealth.current}%`;
+            healthStatus.textContent = simState.cellHealth.status.charAt(0).toUpperCase() + simState.cellHealth.status.slice(1);
+
+            let barColor = 'bg-green-500';
+            let textColor = 'text-green-700';
+            if (simState.cellHealth.status === 'stressed') {
+                barColor = 'bg-yellow-500';
+                textColor = 'text-yellow-700';
+            } else if (simState.cellHealth.status === 'dormant') {
+                 barColor = 'bg-blue-400';
+                 textColor = 'text-blue-600';
+            } else if (simState.cellHealth.status === 'lysed/dead') {
+                barColor = 'bg-red-500';
+                textColor = 'text-red-700';
+            }
+            healthBar.className = `h-3 rounded-full transition-all duration-300 ${barColor}`;
+            healthStatus.className = `text-xs text-center mt-1 ${textColor}`;
+        }
+
+        function updatePopulationGrowth(deltaTime) {
+            if (simState.activeModule !== 'EnvironmentalLab') return;
+
+            const now = Date.now();
+            const timeElapsed = (now - simState.population.lastGrowthUpdate) / 1000; // in seconds
+            simState.population.lastGrowthUpdate = now;
+
+            if (timeElapsed > 0) {
+                let currentCount = simState.population.count;
+                let newCount;
+
+                if (simState.cellHealth.status === 'lysed/dead') {
+                    newCount = currentCount * Math.pow(0.5, timeElapsed / 5); // Rapid decline
+                } else if (simState.cellHealth.status === 'dormant') {
+                    newCount = currentCount * Math.pow(0.99, timeElapsed); // Slow decline or static
+                } else {
+                    // Exponential growth
+                    newCount = currentCount * Math.exp(simState.population.growthRate * timeElapsed);
+                }
+
+                simState.population.count = Math.max(0, newCount); // Clamp to 0
+                simState.population.count = Math.min(1000, simState.population.count); // Prevent excessive numbers
+
+                // Update microscopic view
+                simState.population.cells = [];
+                for (let i = 0; i < Math.min(50, Math.round(simState.population.count)); i++) { // Max 50 cells visually
+                    simState.population.cells.push({
+                        x: Math.random() * microscopicCanvas.width,
+                        y: Math.random() * microscopicCanvas.height,
+                        health: simState.cellHealth.current,
+                        size: 5 // Fixed size for microscopic view
+                    });
+                }
+            }
+
+            // Update growth curve chart data (e.g., every 5 seconds)
+            if (simState.population.growthCurveData.length === 0 || now - (simState.population.growthCurveData[simState.population.growthCurveData.length - 1].time * 1000) > 5000) {
+                const lastTime = simState.population.growthCurveData.length > 0 ? simState.population.growthCurveData[simState.population.growthCurveData.length - 1].time : 0;
+                simState.population.growthCurveData.push({ time: lastTime + 5, count: simState.population.count });
+                 if (simState.population.growthCurveData.length > 50) { // Keep last 50 data points
+                    simState.population.growthCurveData.shift();
+                }
+                updateGrowthCurveChart();
+            }
+        }
+
+        function drawEnvironmentalLab(ctx) {
+            ctx.save();
+            ctx.translate(0, 0); // This module uses the full canvas
+
+            const baseSize = 100;
+            const currentCellHealth = simState.cellHealth.current / 100; // 0-1
+            const cellColor = getColorBasedOnHealth(currentCellHealth);
+            const outlineColor = getOutlineColorBasedOnHealth(currentCellHealth);
+
+            // Animated effects based on stress
+            if (simState.cellHealth.status === 'lysed/dead') {
+                ctx.fillStyle = `rgba(255, 0, 0, ${0.3 + Math.sin(Date.now() / 100) * 0.1})`; // Flashing red
+                ctx.beginPath();
+                ctx.ellipse(0, 0, baseSize * 0.8, baseSize * 0.5, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = outlineColor;
+                ctx.lineWidth = 5 + Math.sin(Date.now() / 50) * 2; // Pulsating outline
+            } else if (simState.cellHealth.status === 'stressed') {
+                 ctx.fillStyle = `rgba(255, 255, 0, ${0.1 + Math.sin(Date.now() / 200) * 0.05})`; // Faint yellow glow
+                 ctx.beginPath();
+                 ctx.ellipse(0, 0, baseSize * 0.8, baseSize * 0.5, 0, 0, Math.PI * 2);
+                 ctx.fill();
+                 ctx.strokeStyle = outlineColor;
+                 ctx.lineWidth = 3;
+            } else {
+                 ctx.strokeStyle = outlineColor;
+                 ctx.lineWidth = 3;
+            }
+
+            // Draw cell (simplified for environmental view)
+            ctx.fillStyle = cellColor;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, baseSize * 0.7, baseSize * 0.4, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Draw Nucleoid and Ribosomes
+            ctx.fillStyle = '#A1887F';
+            ctx.beginPath();
+            ctx.ellipse(-baseSize * 0.2, 0, baseSize * 0.3, baseSize * 0.2, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#9C27B0';
+            for (let i = 0; i < 15; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const r = Math.random() * baseSize * 0.6;
+                ctx.beginPath();
+                ctx.arc(r * Math.cos(angle), r * Math.sin(angle), 2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Specific antibiotic effects visualization
+            if (simState.environment.antibioticPresent) {
+                if (simState.environment.antibioticType === 'penicillin') {
+                    // Show cell wall damage
+                    ctx.strokeStyle = 'rgba(255,0,0,0.5)';
+                    ctx.lineWidth = 4;
+                    ctx.setLineDash([5, 5]); // Dashed line for broken wall
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, baseSize * 0.75, baseSize * 0.45, 0, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.setLineDash([]); // Reset line dash
+                    drawComponentLabel(ctx, 'Cell Wall Weakened!', 0, -baseSize * 0.6);
+                } else if (simState.environment.antibioticType === 'tetracycline') {
+                    // Show ribosome interference (fewer/malfunctioning ribosomes)
+                    ctx.fillStyle = 'rgba(255,0,255,0.5)'; // Magenta highlight for affected ribosomes
+                    for (let i = 0; i < 5; i++) { // Draw fewer, some highlighted
+                        const angle = Math.random() * Math.PI * 2;
+                        const r = Math.random() * baseSize * 0.6;
+                        ctx.beginPath();
+                        ctx.arc(r * Math.cos(angle), r * Math.sin(angle), 3, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    drawComponentLabel(ctx, 'Protein Synthesis Inhibited!', 0, baseSize * 0.5);
+                }
+            }
+
+            // Extreme environment effects
+            if (simState.cellHealth.status === 'lysed/dead' && simState.environment.salinity > 5) {
+                // Plasmolysis (cell shrinking) or Lysis (bursting)
+                ctx.strokeStyle = 'rgba(0, 0, 0, 0.5)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, baseSize * 0.5, baseSize * 0.3, 0, 0, Math.PI * 2); // Inner shrunken membrane
+                ctx.stroke();
+                drawComponentLabel(ctx, 'Plasmolysis!', 0, baseSize * 0.7);
+            } else if (simState.cellHealth.status === 'lysed/dead' && simState.environment.salinity < 0.2) {
+                // Lysis (bursting due to swelling)
+                ctx.strokeStyle = 'rgba(0, 0, 0, 0.5)';
+                ctx.lineWidth = 5;
+                ctx.setLineDash([10, 5]);
+                ctx.beginPath();
+                ctx.ellipse(0, 0, baseSize * 0.8, baseSize * 0.5, 0, 0, Math.PI * 2); // Distorted outer membrane
+                ctx.stroke();
+                ctx.setLineDash([]);
+                drawComponentLabel(ctx, 'Lysis!', 0, baseSize * 0.7);
+            }
+
+            ctx.restore();
+
+            drawMicroscopicView();
+        }
+
+        function getColorBasedOnHealth(health) {
+            if (health > 0.75) return '#C8E6C9'; // Optimal, light green
+            if (health > 0.4) return '#FFF9C4'; // Stressed, light yellow
+            if (health > 0.1) return '#FFCCBC'; // Highly stressed, light orange
+            return '#FFEBEE'; // Lysed/Dead, very light red
+        }
+         function getOutlineColorBasedOnHealth(health) {
+            if (health > 0.75) return '#81C784'; // Optimal, green
+            if (health > 0.4) return '#FFEB3B'; // Stressed, yellow
+            if (health > 0.1) return '#FF8A65'; // Highly stressed, orange
+            return '#EF5350'; // Lysed/Dead, red
+        }
+
+
+        function drawMicroscopicView() {
+            clearCanvas(microCtx, microscopicCanvas);
+            microCtx.fillStyle = '#E0F2F7'; // Light blue petri dish background
+
+            // Petri dish base
+            microCtx.beginPath();
+            microCtx.arc(microscopicCanvas.width / 2, microscopicCanvas.height / 2, microscopicCanvas.width / 2 - 5, 0, Math.PI * 2);
+            microCtx.fillStyle = 'rgba(255,255,255,0.9)';
+            microCtx.fill();
+            microCtx.strokeStyle = '#ccc';
+            microCtx.lineWidth = 2;
+            microCtx.stroke();
+
+            // Draw cells as dots
+            simState.population.cells.forEach(cell => {
+                microCtx.beginPath();
+                microCtx.arc(cell.x, cell.y, cell.size / 2, 0, Math.PI * 2);
+                microCtx.fillStyle = getColorBasedOnHealth(cell.health / 100); // Color by health
+                microCtx.fill();
+                microCtx.strokeStyle = getOutlineColorBasedOnHealth(cell.health / 100);
+                microCtx.lineWidth = 1;
+                microCtx.stroke();
+            });
+
+            // Display current population count
+            microCtx.fillStyle = '#333';
+            microCtx.font = 'bold 12px Arial';
+            microCtx.textAlign = 'center';
+            microCtx.fillText(`Count: ${Math.round(simState.population.count)}`, microscopicCanvas.width / 2, microscopicCanvas.height - 10);
+        }
+
+        // --- Prokaryote vs. Eukaryote Comparison Drawing ---
+        function drawComparison(ctx) {
+            const baseSize = 100; // Base size for prokaryote
+            const euBaseSize = 150; // Base size for eukaryote
+            const scale = simState.camera.zoom * 0.8; // Adjust overall scale for comparison
+
+            // Draw Prokaryote on the left
+            ctx.save();
+            ctx.translate(-canvas.width / 4, 0); // Center at -canvas.width/4
+            drawGramNegativeCell(ctx, simState.comparisonHighlight, true);
+            drawComponentLabel(ctx, 'Prokaryote', 0, baseSize * 0.7 * scale + 20, 'center');
+            ctx.restore();
+
+            // Draw Eukaryote on the right
+            ctx.save();
+            ctx.translate(canvas.width / 4, 0); // Center at +canvas.width/4
+            drawEukaryoticCell(ctx, simState.comparisonHighlight);
+            drawComponentLabel(ctx, 'Eukaryote', 0, euBaseSize * 0.5 * scale + 20, 'center');
+            ctx.restore();
+
+             // Highlight key differences
+            if (simState.comparisonHighlight === 'Nucleus') {
+                ctx.fillStyle = 'rgba(255, 100, 100, 0.2)'; // Red overlay
+                ctx.beginPath(); // Prokaryote nucleoid area
+                ctx.ellipse(-canvas.width / 4 - baseSize * 0.2 * scale, 0, baseSize * 0.3 * scale, baseSize * 0.2 * scale, 0, 0, Math.PI * 2);
+                ctx.fill();
+                drawComponentLabel(ctx, 'No membrane-bound nucleus', -canvas.width / 4, -50);
+            } else if (simState.comparisonHighlight === 'Mitochondria' || simState.comparisonHighlight === 'Endoplasmic Reticulum (ER)' || simState.comparisonHighlight === 'Golgi Apparatus' || simState.comparisonHighlight === 'Lysosomes') {
+                ctx.fillStyle = 'rgba(255, 100, 100, 0.2)'; // Red overlay
+                ctx.beginPath(); // Prokaryote whole cell (absence of organelles)
+                ctx.ellipse(-canvas.width / 4, 0, baseSize * 0.7 * scale, baseSize * 0.4 * scale, 0, 0, Math.PI * 2);
+                ctx.fill();
+                drawComponentLabel(ctx, 'No membrane-bound organelles', -canvas.width / 4, -50);
+            } else if (simState.comparisonHighlight === 'Cell Wall') {
+                ctx.fillStyle = 'rgba(100, 100, 255, 0.2)'; // Blue overlay
+                ctx.beginPath(); // Eukaryote cell (absence of cell wall in animal cells)
+                ctx.ellipse(canvas.width / 4, 0, euBaseSize * 0.7 * scale, euBaseSize * 0.5 * scale, 0, 0, Math.PI * 2);
+                ctx.fill();
+                drawComponentLabel(ctx, 'Animal cells lack cell wall', canvas.width / 4, -50);
+            }
+             // For shared features
+            else if (simState.comparisonHighlight === 'Plasma Membrane' || simState.comparisonHighlight === 'Ribosomes' || simState.comparisonHighlight === 'Cytoplasm') {
+                 ctx.fillStyle = 'rgba(0, 255, 0, 0.2)'; // Green overlay
+                 ctx.beginPath();
+                 ctx.ellipse(-canvas.width / 4, 0, baseSize * 0.7 * scale, baseSize * 0.4 * scale, 0, 0, Math.PI * 2);
+                 ctx.fill();
+                 ctx.beginPath();
+                 ctx.ellipse(canvas.width / 4, 0, euBaseSize * 0.7 * scale, euBaseSize * 0.5 * scale, 0, 0, Math.PI * 2);
+                 ctx.fill();
+                 drawComponentLabel(ctx, 'Shared Feature', 0, -50);
+            }
+        }
+
+
+        // --- Chart.js Setup and Update Functions ---
+        function initCharts() {
+            // Cell Count Chart (for Binary Fission)
+            const cellCountCtx = document.getElementById('cellCountChart').getContext('2d');
+            cellCountChart = new Chart(cellCountCtx, {
+                type: 'line',
+                data: {
+                    labels: [], // Time points
+                    datasets: [{
+                        label: 'Cell Count',
+                        data: [],
+                        borderColor: 'rgb(59, 130, 246)', // Tailwind blue-500
+                        backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                        fill: true,
+                        tension: 0.1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Time (s)'
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'Number of Cells'
+                            },
+                            beginAtZero: true,
+                            max: simState.binaryFission.maxCells // Dynamic max
+                        }
+                    },
+                     plugins: {
+                        legend: { display: false },
+                        title: {
+                            display: true,
+                            text: 'Binary Fission: Cell Count Over Time'
+                        }
+                    }
+                }
+            });
+
+            // Growth Curve Chart (for Environmental Lab)
+            const growthCurveCtx = document.getElementById('growthCurveChart').getContext('2d');
+            growthCurveChart = new Chart(growthCurveCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Population Growth',
+                        data: [],
+                        borderColor: 'rgb(22, 163, 74)', // Tailwind green-600
+                        backgroundColor: 'rgba(22, 163, 74, 0.2)',
+                        fill: true,
+                        tension: 0.1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Time (s)'
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'Population Size'
+                            },
+                            beginAtZero: true,
+                            max: 1000 // Fixed max for population
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        title: {
+                            display: true,
+                            text: 'Environmental Impact: Population Growth Curve'
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateCellCountChart() {
+            if (!cellCountChart) return;
+            const labels = simState.binaryFission.growthCurveData.map(d => d.time);
+            const data = simState.binaryFission.growthCurveData.map(d => d.count);
+
+            cellCountChart.data.labels = labels;
+            cellCountChart.data.datasets[0].data = data;
+            cellCountChart.options.scales.y.max = simState.binaryFission.maxCells;
+            cellCountChart.update();
+        }
+
+        function updateGrowthCurveChart() {
+            if (!growthCurveChart) return;
+            const labels = simState.population.growthCurveData.map(d => d.time);
+            const data = simState.population.growthCurveData.map(d => d.count);
+
+            growthCurveChart.data.labels = labels;
+            growthCurveChart.data.datasets[0].data = data;
+            growthCurveChart.update();
+        }
+
+        // --- Main Animation Loop ---
+        let lastTime = 0;
+        function animate(currentTime) {
+            if (lastTime === 0) lastTime = currentTime; // Initialize lastTime on first call
+            const deltaTime = currentTime - lastTime;
+            lastTime = currentTime;
+
+            // Resize canvas if needed
+            if (canvas.width !== canvas.offsetWidth || canvas.height !== canvas.offsetHeight) {
+                canvas.width = canvas.offsetWidth;
+                canvas.height = canvas

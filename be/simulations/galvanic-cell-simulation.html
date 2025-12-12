@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Galvanic Cell Simulation</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Math.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.2/math.min.js"></script>
+    <style>
+        /* Custom styles for appearance, overrides tailwind where necessary */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f4f8; /* Light blue-gray */
+            color: #333;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background-color: #fff;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        .control-panel {
+            background-color: #e0f2fe; /* Light blue */
+            border-left: 1px solid #cceeff;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+        .main-stage {
+            background-color: #ffffff;
+            position: relative;
+        }
+        canvas {
+            display: block;
+        }
+        .slider-label {
+            font-weight: 600;
+            color: #2a6f9f;
+        }
+        .slider-value {
+            font-weight: 500;
+            color: #1a4e6c;
+        }
+        .btn-primary {
+            background-color: #3b82f6; /* Blue-600 */
+            color: white;
+            padding: 0.75rem 1.25rem;
+            border-radius: 0.5rem;
+            font-weight: 600;
+            transition: background-color 0.2s ease;
+        }
+        .btn-primary:hover {
+            background-color: #2563eb; /* Blue-700 */
+        }
+        .btn-secondary {
+            background-color: #60a5fa; /* Blue-400 */
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 0.375rem;
+            font-weight: 500;
+        }
+        .btn-secondary:hover {
+            background-color: #3b82f6; /* Blue-600 */
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.3);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.3);
+        }
+    </style>
+</head>
+<body class="p-4">
+    <div class="container grid grid-cols-1 lg:grid-cols-4 gap-0 min-h-[90vh]">
+        <!-- Main Simulation Stage -->
+        <div class="main-stage lg:col-span-3 flex flex-col p-4 relative">
+            <h1 class="text-3xl font-bold text-center text-indigo-700 mb-4">Galvanic Cell Simulation</h1>
+            <div class="flex-grow flex items-center justify-center relative">
+                <canvas id="simulationCanvas" class="border border-gray-300 rounded-lg shadow-inner bg-gray-50"></canvas>
+                <!-- Voltmeter Display -->
+                <div id="voltmeter" class="absolute top-4 right-4 bg-yellow-100 border border-yellow-300 rounded-lg p-3 shadow-md flex flex-col items-center">
+                    <span class="text-sm font-semibold text-gray-700">Cell Potential:</span>
+                    <span id="eCellDisplay" class="text-3xl font-extrabold text-red-600">0.00 V</span>
+                </div>
+            </div>
+            <!-- Reaction Equations & Info -->
+            <div class="bg-indigo-50 border border-indigo-200 rounded-lg p-3 mt-4 text-sm font-mono flex flex-col md:flex-row justify-around items-center gap-2">
+                <div class="text-indigo-800"><span class="font-bold">Anode:</span> <span id="anodeReaction"></span></div>
+                <div class="text-indigo-800"><span class="font-bold">Cathode:</span> <span id="cathodeReaction"></span></div>
+                <div class="text-indigo-900"><span class="font-bold">Overall:</span> <span id="overallReaction"></span></div>
+            </div>
+            <!-- Standard Potentials Table -->
+            <div class="bg-gray-100 border border-gray-200 rounded-lg p-3 mt-4 text-xs font-mono">
+                <h3 class="text-sm font-semibold text-gray-700 mb-2">Standard Reduction Potentials (E° vs SHE at 298K)</h3>
+                <div id="potentialTable" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2">
+                    <!-- Table content will be populated by JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Control Panel -->
+        <div class="control-panel lg:col-span-1 p-4 rounded-l-lg lg:rounded-l-none">
+            <h2 class="text-2xl font-bold text-indigo-800 mb-4 text-center">Controls</h2>
+
+            <!-- Anode Material -->
+            <div>
+                <label for="anodeMaterial" class="slider-label">Left Beaker Material:</label>
+                <select id="anodeMaterial" class="w-full p-2 border border-blue-300 rounded-md focus:ring-blue-500 focus:border-blue-500 mt-1">
+                    <option value="Zn">Zinc (Zn)</option>
+                    <option value="Cu">Copper (Cu)</option>
+                    <option value="Ag">Silver (Ag)</option>
+                    <option value="Fe">Iron (Fe)</option>
+                    <option value="Pb">Lead (Pb)</option>
+                    <option value="Mg">Magnesium (Mg)</option>
+                </select>
+            </div>
+
+            <!-- Cathode Material -->
+            <div>
+                <label for="cathodeMaterial" class="slider-label">Right Beaker Material:</label>
+                <select id="cathodeMaterial" class="w-full p-2 border border-blue-300 rounded-md focus:ring-blue-500 focus:border-blue-500 mt-1">
+                    <option value="Cu">Copper (Cu)</option>
+                    <option value="Zn">Zinc (Zn)</option>
+                    <option value="Ag">Silver (Ag)</option>
+                    <option value="Fe">Iron (Fe)</option>
+                    <option value="Pb">Lead (Pb)</option>
+                    <option value="Mg">Magnesium (Mg)</option>
+                </select>
+            </div>
+
+            <!-- Anode Electrolyte Concentration -->
+            <div>
+                <label for="anodeConc" class="slider-label">Left Electrolyte Conc. (M): <span id="anodeConcValue" class="slider-value">1.00</span></label>
+                <input type="range" id="anodeConc" min="0.01" max="2.0" value="1.0" step="0.01" class="w-full h-2 bg-blue-200 rounded-lg appearance-none cursor-pointer mt-1">
+            </div>
+
+            <!-- Cathode Electrolyte Concentration -->
+            <div>
+                <label for="cathodeConc" class="slider-label">Right Electrolyte Conc. (M): <span id="cathodeConcValue" class="slider-value">1.00</span></label>
+                <input type="range" id="cathodeConc" min="0.01" max="2.0" value="1.0" step="0.01" class="w-full h-2 bg-blue-200 rounded-lg appearance-none cursor-pointer mt-1">
+            </div>
+
+            <!-- Temperature -->
+            <div>
+                <label for="temperature" class="slider-label">Temperature (K): <span id="temperatureValue" class="slider-value">298.15</span></label>
+                <input type="range" id="temperature" min="273.15" max="373.15" value="298.15" step="0.1" class="w-full h-2 bg-blue-200 rounded-lg appearance-none cursor-pointer mt-1">
+            </div>
+
+            <!-- External Load/Resistance -->
+            <div>
+                <label for="externalResistance" class="slider-label">External Resistance (Ω): <span id="externalResistanceValue" class="slider-value">1000</span></label>
+                <input type="range" id="externalResistance" min="10" max="10000" value="1000" step="10" class="w-full h-2 bg-blue-200 rounded-lg appearance-none cursor-pointer mt-1">
+            </div>
+
+            <!-- Salt Bridge Status Toggle -->
+            <div class="flex items-center space-x-2 mt-2">
+                <input type="checkbox" id="saltBridgeStatus" checked class="h-5 w-5 text-blue-600 rounded focus:ring-blue-500">
+                <label for="saltBridgeStatus" class="slider-label">Salt Bridge Present</label>
+            </div>
+
+            <!-- Reset Button -->
+            <button id="resetButton" class="btn-primary mt-4">Reset Simulation</button>
+
+            <!-- Concentration Graphs -->
+            <div class="mt-6">
+                <h3 class="text-lg font-semibold text-indigo-800 mb-2">Concentration Trends</h3>
+                <div class="bg-white p-2 rounded-lg shadow-sm border border-gray-200">
+                    <canvas id="concentrationChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global Constants
+        const R_GAS = 8.314; // J/(mol·K) - Ideal gas constant
+        const F_FARADAY = 96485; // C/mol e- - Faraday constant
+        const SOLUTION_VOLUME_L = 0.5; // Liters, assumed constant volume for each half-cell
+
+        // Metal Data: Standard reduction potentials and charges
+        const metalData = {
+            'Zn': { charge: 2, E_red: -0.76, molarMass: 65.38, symbol: 'Zn', ionSymbol: 'Zn²⁺' },
+            'Cu': { charge: 2, E_red: 0.34, molarMass: 63.55, symbol: 'Cu', ionSymbol: 'Cu²⁺' },
+            'Ag': { charge: 1, E_red: 0.80, molarMass: 107.87, symbol: 'Ag', ionSymbol: 'Ag⁺' },
+            'Fe': { charge: 2, E_red: -0.44, molarMass: 55.845, symbol: 'Fe', ionSymbol: 'Fe²⁺' },
+            'Pb': { charge: 2, E_red: -0.13, molarMass: 207.2, symbol: 'Pb', ionSymbol: 'Pb²⁺' },
+            'Mg': { charge: 2, E_red: -2.37, molarMass: 24.305, symbol: 'Mg', ionSymbol: 'Mg²⁺' }
+        };
+
+        // Simulation State Object
+        let simState = {
+            // Initial user selections for left/right beakers
+            leftBeakerMaterial: 'Zn',
+            rightBeakerMaterial: 'Cu',
+            leftBeakerConc: 1.0,
+            rightBeakerConc: 1.0,
+            temperature: 298.15, // Kelvin
+            externalResistance: 1000, // Ohms
+            saltBridgeStatus: true,
+
+            // Dynamically determined actual anode/cathode properties
+            actualAnodeMaterial: null,
+            actualCathodeMaterial: null,
+            actualAnodeConc: null,
+            actualCathodeConc: null,
+            anodeCharge: null,
+            cathodeCharge: null,
+            n_electrons: null, // number of electrons transferred in balanced reaction
+            anodeStoichCoeff: null, // Stoichiometric coefficient for anode product ion
+            cathodeStoichCoeff: null, // Stoichiometric coefficient for cathode reactant ion
+
+            E_cell: 0.0, // Calculated cell potential (Volts)
+            current: 0.0, // Current flowing (Amps)
+
+            // Visual properties (mass in arbitrary units for scaling)
+            leftElectrodeMass: 100, // Initial mass, will change
+            rightElectrodeMass: 100,
+            leftElectrodeInitialMass: 100,
+            rightElectrodeInitialMass: 100,
+
+            // Animation properties
+            electronFlowDirection: 'none', // 'left_to_right', 'right_to_left', 'none'
+            leftBeakerIsAnode: true, // true if left beaker is anode, false if cathode
+
+            // Chart data
+            concentrationChartLabels: [],
+            anodeConcData: [], // Stores concentration of ions in the ACTUAL anode compartment
+            cathodeConcData: [], // Stores concentration of ions in the ACTUAL cathode compartment
+            timeElapsed: 0,
+            chartUpdateInterval: 5, // Update chart every 5 seconds of simulation time
+            lastChartUpdateTime: 0,
+        };
+
+        // Canvas setup
+        const canvas = document.getElementById('simulationCanvas');
+        const ctx = canvas.getContext('2d');
+        let animationFrameId;
+
+        // UI Element References
+        const anodeMaterialSelect = document.getElementById('anodeMaterial');
+        const cathodeMaterialSelect = document.getElementById('cathodeMaterial');
+        const anodeConcSlider = document.getElementById('anodeConc');
+        const cathodeConcSlider = document.getElementById('cathodeConc');
+        const temperatureSlider = document.getElementById('temperature');
+        const externalResistanceSlider = document.getElementById('externalResistance');
+        const saltBridgeStatusToggle = document.getElementById('saltBridgeStatus');
+        const resetButton = document.getElementById('resetButton');
+
+        const anodeConcValueDisplay = document.getElementById('anodeConcValue');
+        const cathodeConcValueDisplay = document.getElementById('cathodeConcValue');
+        const temperatureValueDisplay = document.getElementById('temperatureValue');
+        const externalResistanceValueDisplay = document.getElementById('externalResistanceValue');
+        const eCellDisplay = document.getElementById('eCellDisplay');
+        const anodeReactionDisplay = document.getElementById('anodeReaction');
+        const cathodeReactionDisplay = document.getElementById('cathodeReaction');
+        const overallReactionDisplay = document.getElementById('overallReaction');
+        const potentialTableDiv = document.getElementById('potentialTable');
+
+        // Chart.js instance
+        let concentrationChart;
+
+        // --- Helper Functions ---
+
+        // Populates the standard electrode potentials table
+        function populatePotentialTable() {
+            potentialTableDiv.innerHTML = ''; // Clear previous table
+            for (const metal in metalData) {
+                const info = metalData[metal];
+                const item = document.createElement('div');
+                item.className = 'p-1 bg-white border border-gray-100 rounded-md shadow-sm';
+                item.innerHTML = `<span class="font-bold text-gray-800">${info.ionSymbol} / ${info.symbol}</span>: <span class="text-blue-700 font-semibold">${info.E_red.toFixed(2)} V</span>`;
+                potentialTableDiv.appendChild(item);
+            }
+        }
+
+        // Calculates 'n' (number of electrons) and stoichiometric coefficients for the balanced reaction
+        function getReactionStoichiometry(anodeMetal, cathodeMetal) {
+            const anodeInfo = metalData[anodeMetal];
+            const cathodeInfo = metalData[cathodeMetal];
+
+            if (!anodeInfo || !cathodeInfo) {
+                return { n: 2, anodeCoeff: 1, cathodeCoeff: 1 }; // Default for safety
+            }
+
+            const n = math.lcm(anodeInfo.charge, cathodeInfo.charge);
+            const anodeCoeff = n / anodeInfo.charge; // Stoichiometric coefficient for anode product ion
+            const cathodeCoeff = n / cathodeInfo.charge; // Stoichiometric coefficient for cathode reactant ion
+
+            return { n, anodeCoeff, cathodeCoeff };
+        }
+
+        // Sets up the cell based on user selections, determining actual anode/cathode roles
+        function setupCellConfiguration() {
+            let leftMetal = simState.leftBeakerMaterial;
+            let rightMetal = simState.rightBeakerMaterial;
+            let leftConc = simState.leftBeakerConc;
+            let rightConc = simState.rightBeakerConc;
+
+            const leftInfo = metalData[leftMetal];
+            const rightInfo = metalData[rightMetal];
+
+            let E_red_left_std = leftInfo.E_red;
+            let E_red_right_std = rightInfo.E_red;
+
+            let isConcentrationCell = (leftMetal === rightMetal);
+            let swapRoles = false; // Flag to indicate if left beaker becomes cathode and right becomes anode
+
+            if (isConcentrationCell) {
+                // For concentration cells, the side with lower ion concentration is the anode
+                if (leftConc > rightConc) { // Left beaker has higher concentration, so it will be the cathode. Right beaker is anode.
+                    swapRoles = true;
+                }
+            } else {
+                // For standard cells, the material with lower (more negative) E_red is the anode
+                if (E_red_right_std < E_red_left_std) { // Right material has lower E_red, so it wants to be anode.
+                    swapRoles = true;
+                }
+            }
+
+            if (swapRoles) {
+                // Left beaker acts as Cathode, Right beaker acts as Anode
+                simState.actualAnodeMaterial = rightMetal;
+                simState.actualCathodeMaterial = leftMetal;
+                simState.actualAnodeConc = rightConc; // Anode concentration is initially from right beaker
+                simState.actualCathodeConc = leftConc; // Cathode concentration is initially from left beaker
+                simState.leftBeakerIsAnode = false;
+                simState.electronFlowDirection = 'right_to_left'; // Electrons from right (anode) to left (cathode)
+            } else {
+                // Left beaker acts as Anode, Right beaker acts as Cathode
+                simState.actualAnodeMaterial = leftMetal;
+                simState.actualCathodeMaterial = rightMetal;
+                simState.actualAnodeConc = leftConc; // Anode concentration is initially from left beaker
+                simState.actualCathodeConc = rightConc; // Cathode concentration is initially from right beaker
+                simState.leftBeakerIsAnode = true;
+                simState.electronFlowDirection = 'left_to_right'; // Electrons from left (anode) to right (cathode)
+            }
+
+            const { n, anodeCoeff, cathodeCoeff } = getReactionStoichiometry(simState.actualAnodeMaterial, simState.actualCathodeMaterial);
+            simState.n_electrons = n;
+            simState.anodeStoichCoeff = anodeCoeff;
+            simState.cathodeStoichCoeff = cathodeCoeff;
+            simState.anodeCharge = metalData[simState.actualAnodeMaterial].charge;
+            simState.cathodeCharge = metalData[simState.actualCathodeMaterial].charge;
+        }
+
+        // Calculates the Nernst potential
+        function calculateNernstPotential() {
+            if (!simState.actualAnodeMaterial || !simState.actualCathodeMaterial || !simState.saltBridgeStatus) {
+                return 0; // No cell, no potential or salt bridge removed
+            }
+
+            const E_cathode_std = metalData[simState.actualCathodeMaterial].E_red;
+            const E_anode_std = metalData[simState.actualAnodeMaterial].E_red;
+            const E_cell_standard = E_cathode_std - E_anode_std;
+
+            // Clamp concentrations to prevent log(0) or division by zero
+            let actualAnodeConc = Math.max(simState.actualAnodeConc, 1e-9);
+            let actualCathodeConc = Math.max(simState.actualCathodeConc, 1e-9);
+
+            const Q_numerator = math.pow(actualAnodeConc, simState.anodeStoichCoeff);
+            const Q_denominator = math.pow(actualCathodeConc, simState.cathodeStoichCoeff);
+            let Q = Q_numerator / Q_denominator;
+
+            // Prevent Q from being zero or infinite for log calculation
+            if (Q <= 0 || !Number.isFinite(Q)) {
+                Q = (Q <= 0) ? 1e-10 : 1e10; // Clamp Q to reasonable small/large values
+            }
+
+            // Nernst Equation: E = E° - (RT/nF)ln(Q)
+            const nernstTerm = (R_GAS * simState.temperature / (simState.n_electrons * F_FARADAY)) * math.log(Q);
+            let E_cell = E_cell_standard - nernstTerm;
+
+            // Ensure E_cell is non-negative and clamp near zero to stop reaction
+            if (E_cell < 0 || E_cell < 0.001) { // If cell potential drops below a threshold, consider it 0
+                return 0;
+            }
+            return E_cell;
+        }
+
+        // Displays the half-reactions and overall reaction
+        function updateReactionDisplays() {
+            if (!simState.actualAnodeMaterial || !simState.actualCathodeMaterial) {
+                anodeReactionDisplay.textContent = 'Select materials to see reactions.';
+                cathodeReactionDisplay.textContent = '';
+                overallReactionDisplay.textContent = '';
+                return;
+            }
+
+            const anodeInfo = metalData[simState.actualAnodeMaterial];
+            const cathodeInfo = metalData[simState.actualCathodeMaterial];
+
+            // Anode reaction (oxidation): Metal -> MetalIon + n e-
+            const anodeHalf = `${simState.anodeStoichCoeff}${anodeInfo.symbol}(s) → ${simState.anodeStoichCoeff}${anodeInfo.ionSymbol}(aq) + ${simState.n_electrons}e⁻`;
+            anodeReactionDisplay.textContent = anodeHalf;
+
+            // Cathode reaction (reduction): MetalIon + n e- -> Metal
+            const cathodeHalf = `${simState.cathodeStoichCoeff}${cathodeInfo.ionSymbol}(aq) + ${simState.n_electrons}e⁻ → ${simState.cathodeStoichCoeff}${cathodeInfo.symbol}(s)`;
+            cathodeReactionDisplay.textContent = cathodeHalf;
+
+            // Overall reaction
+            const overall = `${simState.anodeStoichCoeff}${anodeInfo.symbol}(s) + ${simState.cathodeStoichCoeff}${cathodeInfo.ionSymbol}(aq) → ${simState.anodeStoichCoeff}${anodeInfo.ionSymbol}(aq) + ${simState.cathodeStoichCoeff}${cathodeInfo.symbol}(s)`;
+            overallReactionDisplay.textContent = overall;
+        }
+
+        // --- Simulation Loop Functions ---
+
+        let lastTimestamp = 0;
+        function animate(timestamp) {
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const deltaTime = (timestamp - lastTimestamp) / 1000; // Convert ms to seconds
+            lastTimestamp = timestamp;
+
+            updateSimulation(deltaTime);
+            drawSimulation();
+
+            animationFrameId = requestAnimationFrame(animate);
+        }
+
+        function updateSimulation(deltaTime) {
+            simState.E_cell = calculateNernstPotential();
+            eCellDisplay.textContent = `${simState.E_cell.toFixed(2)} V`;
+
+            let internalResistance = 5; // A small arbitrary internal resistance for cell
+            simState.current = simState.E_cell / (simState.externalResistance + internalResistance);
+
+            if (simState.current > 0) {
+                // Moles of electrons transferred per second
+                const moles_e_per_sec = simState.current / F_FARADAY;
+
+                // Moles of anode/cathode species reacting per second
+                const anode_moles_produced_per_sec = (moles_e_per_sec / simState.n_electrons) * simState.anodeStoichCoeff;
+                const cathode_moles_consumed_per_sec = (moles_e_per_sec / simState.n_electrons) * simState.cathodeStoichCoeff;
+
+                // Actual change in concentration over deltaTime
+                let delta_anode_conc = anode_moles_produced_per_sec * deltaTime / SOLUTION_VOLUME_L;
+                let delta_cathode_conc = cathode_moles_consumed_per_sec * deltaTime / SOLUTION_VOLUME_L;
+
+                simState.actualAnodeConc += delta_anode_conc;
+                simState.actualCathodeConc -= delta_cathode_conc;
+
+                // Clamp concentrations to sensible limits (e.g., min 0.001M, max 5.0M)
+                simState.actualAnodeConc = Math.max(0.001, Math.min(simState.actualAnodeConc, 5.0));
+                simState.actualCathodeConc = Math.max(0.001, Math.min(simState.actualCathodeConc, 5.0));
+
+                // Update electrode masses for visual effect
+                const anodeInfo = metalData[simState.actualAnodeMaterial];
+                const cathodeInfo = metalData[simState.actualCathodeMaterial];
+
+                const delta_anode_mass = anode_moles_produced_per_sec * anodeInfo.molarMass * deltaTime; // Mass loss at anode
+                const delta_cathode_mass = cathode_moles_consumed_per_sec * cathodeInfo.molarMass * deltaTime; // Mass gain at cathode
+
+                if (simState.leftBeakerIsAnode) {
+                    simState.leftElectrodeMass -= delta_anode_mass;
+                    simState.rightElectrodeMass += delta_cathode_mass;
+                } else {
+                    simState.leftElectrodeMass += delta_cathode_mass;
+                    simState.rightElectrodeMass -= delta_anode_mass;
+                }
+
+                // Ensure mass doesn't go negative or grow indefinitely
+                simState.leftElectrodeMass = Math.max(simState.leftElectrodeMass, 10); // Min mass for visibility
+                simState.rightElectrodeMass = Math.max(simState.rightElectrodeMass, 10);
+                simState.leftElectrodeMass = Math.min(simState.leftElectrodeMass, simState.leftElectrodeInitialMass * 2); // Max mass
+                simState.rightElectrodeMass = Math.min(simState.rightElectrodeMass, simState.rightElectrodeInitialMass * 2);
+
+            } else {
+                simState.current = 0;
+            }
+
+            // Update concentration chart data
+            simState.timeElapsed += deltaTime;
+            if (simState.timeElapsed - simState.lastChartUpdateTime > simState.chartUpdateInterval) {
+                simState.concentrationChartLabels.push(simState.timeElapsed.toFixed(0) + 's');
+                // Store the actual concentrations of the ions in the respective beakers
+                simState.anodeConcData.push(simState.leftBeakerIsAnode ? simState.actualAnodeConc : simState.actualCathodeConc);
+                simState.cathodeConcData.push(simState.leftBeakerIsAnode ? simState.actualCathodeConc : simState.actualAnodeConc);
+
+                if (simState.concentrationChartLabels.length > 50) { // Keep chart from getting too long
+                    simState.concentrationChartLabels.shift();
+                    simState.anodeConcData.shift();
+                    simState.cathodeConcData.shift();
+                }
+                concentrationChart.update();
+                simState.lastChartUpdateTime = simState.timeElapsed;
+            }
+        }
+
+        // --- Canvas Drawing Functions ---
+
+        // Dimensions for drawing
+        const beakerWidth = 150;
+        const beakerHeight = 200;
+        const solutionHeight = beakerHeight * 0.7;
+        const electrodeWidth = 20;
+        const electrodeHeight = solutionHeight * 0.8;
+        const saltBridgeHeight = 100;
+        const saltBridgeWidth = 30;
+        const wireHeight = 50;
+
+        function drawBeaker(x, y, materialName, currentConc, isActualAnode, isLeftBeaker, currentMass, initialMass) {
+            // Beaker
+            ctx.beginPath();
+            ctx.rect(x, y, beakerWidth, beakerHeight);
+            ctx.strokeStyle = '#607D8B'; // Grey-blue
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Solution
+            ctx.fillStyle = isLeftBeaker ? 'rgba(100, 150, 255, 0.4)' : 'rgba(255, 100, 100, 0.4)'; // Light blue/red
+            ctx.fillRect(x + 1, y + beakerHeight - solutionHeight, beakerWidth - 2, solutionHeight);
+
+            // Electrode
+            const materialInfo = metalData[materialName];
+            const scaleFactor = Math.max(0.2, Math.min(currentMass / initialMass, 2.0)); // Scale mass visually
+            const actualElectrodeWidth = electrodeWidth * scaleFactor;
+            const actualElectrodeHeight = electrodeHeight * scaleFactor;
+
+            const electrodeX = x + beakerWidth / 2 - actualElectrodeWidth / 2;
+            const electrodeY = y + beakerHeight - solutionHeight - actualElectrodeHeight;
+            ctx.fillStyle = '#616161'; // Dark grey
+            ctx.fillRect(electrodeX, electrodeY, actualElectrodeWidth, actualElectrodeHeight);
+            ctx.strokeStyle = '#424242';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(electrodeX, electrodeY, actualElectrodeWidth, actualElectrodeHeight);
+
+            // Electrode Label
+            ctx.fillStyle = '#333';
+            ctx.font = 'bold 16px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText(materialInfo.symbol, electrodeX + actualElectrodeWidth / 2, electrodeY - 5);
+
+            // Anode/Cathode Label
+            ctx.font = 'bold 18px Arial';
+            ctx.fillStyle = isActualAnode ? '#FF0000' : '#0000FF'; // Red for Anode, Blue for Cathode
+            ctx.fillText(isActualAnode ? 'Anode (-)' : 'Cathode (+)', x + beakerWidth / 2, y + beakerHeight + 25);
+
+
+            // Concentration Label
+            ctx.font = '14px Arial';
+            ctx.fillStyle = '#333';
+            ctx.fillText(`${materialInfo.ionSymbol}: ${currentConc.toFixed(2)} M`, x + beakerWidth / 2, y + beakerHeight + 45);
+
+            // Ion movement animation (simplified, within solution)
+            if (simState.saltBridgeStatus && simState.current > 0) {
+                const ionRadius = 3;
+                const ionSpeed = simState.current * 0.3; // Speed proportional to current
+
+                const actualAnodeIsThisBeaker = (isLeftBeaker && simState.leftBeakerIsAnode) || (!isLeftBeaker && !simState.leftBeakerIsAnode);
+
+                for (let i = 0; i < 5; i++) {
+                    const offset = (simState.timeElapsed * ionSpeed + i * 20) % (beakerWidth * 0.6); // Simplified path length in solution
+                    const startX = x + beakerWidth * 0.2;
+                    const ionY = y + beakerHeight - solutionHeight / 2;
+
+                    // Cations (Blue): Move towards cathode / away from anode
+                    ctx.beginPath();
+                    let cationMoveX;
+                    if (actualAnodeIsThisBeaker) { // Anode side: cations move away from electrode, towards salt bridge
+                        cationMoveX = isLeftBeaker ? (startX + offset) : (startX + (beakerWidth * 0.6 - offset));
+                    } else { // Cathode side: cations move towards electrode
+                        cationMoveX = isLeftBeaker ? (startX + (beakerWidth * 0.6 - offset)) : (startX + offset);
+                    }
+                    ctx.arc(cationMoveX, ionY - 15, ionRadius, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(0, 0, 255, 0.6)';
+                    ctx.fill();
+
+                    // Anions (Red): Move towards anode / away from cathode
+                    ctx.beginPath();
+                    let anionMoveX;
+                    if (actualAnodeIsThisBeaker) { // Anode side: anions move towards electrode
+                        anionMoveX = isLeftBeaker ? (startX + (beakerWidth * 0.6 - offset)) : (startX + offset);
+                    } else { // Cathode side: anions move away from electrode, towards salt bridge
+                        anionMoveX = isLeftBeaker ? (startX + offset) : (startX + (beakerWidth * 0.6 - offset));
+                    }
+                    ctx.arc(anionMoveX, ionY + 15, ionRadius, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(255, 0, 0, 0.6)';
+                    ctx.fill();
+                }
+            }
+        }
+
+        function drawSaltBridge(x1, y1, x2, y2) {
+            ctx.strokeStyle = '#607D8B';
+            ctx.lineWidth = 2;
+            ctx.fillStyle = '#E0F7FA'; // Light cyan
+
+            // Salt bridge structure (U-tube)
+            const midX = (x1 + x2) / 2;
+            const topY = y1 - saltBridgeHeight;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x1, topY);
+            ctx.quadraticCurveTo(x1, topY - 20, midX, topY - 20); // Top left curve
+            ctx.quadraticCurveTo(x2, topY - 20, x2, topY); // Top right curve
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+            ctx.fill();
+
+            // Inner fill (for the solution inside salt bridge)
+            ctx.beginPath();
+            ctx.moveTo(x1 + 4, y1 - 4);
+            ctx.lineTo(x1 + 4, topY + 4);
+            ctx.quadraticCurveTo(x1 + 4, topY - 16, midX, topY - 16);
+            ctx.quadraticCurveTo(x2 - 4, topY - 16, x2 - 4, topY + 4);
+            ctx.lineTo(x2 - 4, y2 - 4);
+            ctx.fillStyle = 'rgba(173, 216, 230, 0.6)'; // Lighter blue for inner solution
+            ctx.fill();
+
+
+            // Ion movement in salt bridge
+            if (simState.saltBridgeStatus && simState.current > 0) {
+                const ionRadius = 3;
+                const ionSpeed = simState.current * 0.5; // Speed proportional to current
+
+                const pathLengthStraight = x2 - x1;
+                const pathLengthBend = saltBridgeHeight; // Height of the vertical arms
+                const totalPathLength = pathLengthStraight + 2 * pathLengthBend; // Simplified total path
+
+                for (let i = 0; i < 5; i++) {
+                    // Anions move towards the ANODE compartment
+                    // If left beaker is anode, anions move from right-arm-up -> across-left -> left-arm-down
+                    // If right beaker is anode, anions move from left-arm-up -> across-right -> right-arm-down
+                    const anionOffset = (simState.timeElapsed * ionSpeed * 5 + i * 50) % totalPathLength;
+                    let anionX, anionY;
+
+                    if (simState.leftBeakerIsAnode) { // Anode is left, anions move from right to left in bridge
+                        if (anionOffset < pathLengthBend) { // Up right arm
+                            anionX = x2 + saltBridgeWidth / 2;
+                            anionY = y2 - anionOffset;
+                        } else if (anionOffset < pathLengthBend + pathLengthStraight) { // Across top (right to left)
+                            anionX = x2 + saltBridgeWidth / 2 - (anionOffset - pathLengthBend);
+                            anionY = topY;
+                        } else { // Down left arm
+                            anionX = x1 + saltBridgeWidth / 2;
+                            anionY = topY + (anionOffset - (pathLengthBend + pathLengthStraight));
+                        }
+                    } else { // Anode is right, anions move from left to right in bridge
+                        if (anionOffset < pathLengthBend) { // Up left arm
+                            anionX = x1 + saltBridgeWidth / 2;
+                            anionY = y1 - anionOffset;
+                        } else if (anionOffset < pathLengthBend + pathLengthStraight) { // Across top (left to right)
+                            anionX = x1 + saltBridgeWidth / 2 + (anionOffset - pathLengthBend);
+                            anionY = topY;
+                        } else { // Down right arm
+                            anionX = x2 + saltBridgeWidth / 2;
+                            anionY = topY + (anionOffset - (pathLengthBend + pathLengthStraight));
+                        }
+                    }
+                    ctx.beginPath();
+                    ctx.arc(anionX, anionY, ionRadius, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(255, 0, 0, 0.8)'; // Red for anions
+                    ctx.fill();
+
+                    // Cations move towards the CATHODE compartment (opposite of anions)
+                    // If left beaker is anode, cations move from left-arm-up -> across-right -> right-arm-down
+                    // If right beaker is anode, cations move from right-arm-up -> across-left -> left-arm-down
+                    const cationOffset = (simState.timeElapsed * ionSpeed * 5 + i * 50 + totalPathLength / 2) % totalPathLength; // Offset by half path length
+                    let cationX, cationY;
+
+                    if (simState.leftBeakerIsAnode) { // Anode is left, cations move from left to right in bridge (towards cathode)
+                        if (cationOffset < pathLengthBend) { // Up left arm
+                            cationX = x1 + saltBridgeWidth / 2;
+                            cationY = y1 - cationOffset;
+                        } else if (cationOffset < pathLengthBend + pathLengthStraight) { // Across top (left to right)
+                            cationX = x1 + saltBridgeWidth / 2 + (cationOffset - pathLengthBend);
+                            cationY = topY;
+                        } else { // Down right arm
+                            cationX = x2 + saltBridgeWidth / 2;
+                            cationY = topY + (cationOffset - (pathLengthBend + pathLengthStraight));
+                        }
+                    } else { // Anode is right, cations move from right to left in bridge (towards cathode)
+                        if (cationOffset < pathLengthBend) { // Up right arm
+                            cationX = x2 + saltBridgeWidth / 2;
+                            cationY = y2 - cationOffset;
+                        } else if (cationOffset < pathLengthBend + pathLengthStraight) { // Across top (right to left)
+                            cationX = x2 + saltBridgeWidth / 2 - (cationOffset - pathLengthBend);
+                            cationY = topY;
+                        } else { // Down left arm
+                            cationX = x1 + saltBridgeWidth / 2;
+                            cationY = topY + (cationOffset - (pathLengthBend + pathLengthStraight));
+                        }
+                    }
+                    ctx.beginPath();
+                    ctx.arc(cationX, cationY, ionRadius, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(0, 0, 255, 0.8)'; // Blue for cations
+                    ctx.fill();
+                }
+            }
+        }
+
+        // Electron animation particles
+        let electronParticles = [];
+        const maxParticles = 20;
+
+        function drawWireAndElectrons(x1, y1, x2, y2, flowDirection) {
+            ctx.strokeStyle = '#808080'; // Grey wire
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x1, y1 - wireHeight);
+            ctx.lineTo(x2, y1 - wireHeight);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+
+            // Electron flow
+            if (simState.current > 0 && flowDirection !== 'none') {
+                const electronRadius = 3;
+                const electronSpeed = simState.current * 100; // Speed scaled by current
+
+                // Create new particles
+                if (electronParticles.length < maxParticles) {
+                    electronParticles.push({
+                        progress: (Math.random() * (2 * wireHeight + (x2 - x1))), // Random start along the path
+                    });
+                }
+
+                const pathLength = 2 * wireHeight + (x2 - x1); // Total length of the wire path
+
+                electronParticles.forEach(p => {
+                    p.progress += electronSpeed * (flowDirection === 'left_to_right' ? 1 : -1) * 0.01; // Scale speed by deltaTime
+
+                    // Wrap around
+                    if (p.progress > pathLength) p.progress -= pathLength;
+                    if (p.progress < 0) p.progress += pathLength;
+
+                    let currentX, currentY;
+                    if (flowDirection === 'left_to_right') { // Anode (left) to Cathode (right)
+                        if (p.progress < wireHeight) { // Up left wire
+                            currentX = x1;
+                            currentY = y1 - p.progress;
+                        } else if (p.progress < wireHeight + (x2 - x1)) { // Across top wire
+                            currentX = x1 + (p.progress - wireHeight);
+                            currentY = y1 - wireHeight;
+                        } else { // Down right wire
+                            currentX = x2;
+                            currentY = y1 - wireHeight + (p.progress - (wireHeight + (x2 - x1)));
+                        }
+                    } else { // Anode (right) to Cathode (left)
+                        if (p.progress < wireHeight) { // Up right wire
+                            currentX = x2;
+                            currentY = y2 - p.progress;
+                        } else if (p.progress < wireHeight + (x2 - x1)) { // Across top wire
+                            currentX = x2 - (p.progress - wireHeight);
+                            currentY = y1 - wireHeight;
+                        } else { // Down left wire
+                            currentX = x1;
+                            currentY = y1 - wireHeight + (p.progress - (wireHeight + (x2 - x1)));
+                        }
+                    }
+
+                    ctx.beginPath();
+                    ctx.arc(currentX, currentY, electronRadius, 0, Math.PI * 2);
+                    ctx.fillStyle = '#FFFF00'; // Yellow for electrons
+                    ctx.fill();
+                });
+            }
+        }
+
+        function drawSimulation() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height); // Clear canvas
+
+            // Calculate positions
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            const beakerSpacing = 200; // Distance between beakers
+            const leftBeakerX = centerX - beakerWidth - beakerSpacing / 2;
+            const rightBeakerX = centerX + beakerSpacing / 2;
+            const beakerY = centerY - beakerHeight / 2;
+
+            // Draw left beaker
+            drawBeaker(
+                leftBeakerX, beakerY,
+                simState.leftBeakerMaterial,
+                simState.leftBeakerIsAnode ? simState.actualAnodeConc : simState.actualCathodeConc, // Display actual conc for ions in this beaker
+                simState.leftBeakerIsAnode, true,
+                simState.leftElectrodeMass, simState.leftElectrodeInitialMass
+            );
+
+            // Draw right beaker
+            drawBeaker(
+                rightBeakerX, beakerY,
+                simState.rightBeakerMaterial,
+                simState.leftBeakerIsAnode ? simState.actualCathodeConc : simState.actualAnodeConc, // Display actual conc for ions in this beaker
+                !simState.leftBeakerIsAnode, false,
+                simState.rightElectrodeMass, simState.rightElectrodeInitialMass
+            );
+
+            // Draw Salt Bridge
+            if (simState.saltBridgeStatus) {
+                const saltBridgeLeftX = leftBeakerX + beakerWidth / 2 - saltBridgeWidth / 2;
+                const saltBridgeRightX = rightBeakerX + beakerWidth / 2 - saltBridgeWidth / 2;
+                const saltBridgeY = beakerY + beakerHeight - solutionHeight; // Top of solution level
+                drawSaltBridge(saltBridgeLeftX, saltBridgeY, saltBridgeRightX, saltBridgeY);
+            }
+
+            // Draw Wire and Electrons
+            const wireLeftX = leftBeakerX + beakerWidth / 2;
+            const wireRightX = rightBeakerX + beakerWidth / 2;
+            const wireY = beakerY - 5; // Top of electrodes
+            drawWireAndElectrons(wireLeftX, wireY, wireRightX, wireY, simState.electronFlowDirection);
+        }
+
+        // --- Event Listeners ---
+
+        function setupEventListeners() {
+            anodeMaterialSelect.addEventListener('change', (e) => {
+                simState.leftBeakerMaterial = e.target.value;
+                setupCellConfiguration();
+                updateReactionDisplays();
+                resetChartData(); // Reset chart when materials change
+            });
+
+            cathodeMaterialSelect.addEventListener('change', (e) => {
+                simState.rightBeakerMaterial = e.target.value;
+                setupCellConfiguration();
+                updateReactionDisplays();
+                resetChartData(); // Reset chart when materials change
+            });
+
+            anodeConcSlider.addEventListener('input', (e) => {
+                simState.leftBeakerConc = parseFloat(e.target.value);
+                anodeConcValueDisplay.textContent = simState.leftBeakerConc.toFixed(2);
+                setupCellConfiguration(); // Recalculate cell configuration if concentrations affect spontaneity
+            });
+
+            cathodeConcSlider.addEventListener('input', (e) => {
+                simState.rightBeakerConc = parseFloat(e.target.value);
+                cathodeConcValueDisplay.textContent = simState.rightBeakerConc.toFixed(2);
+                setupCellConfiguration(); // Recalculate cell configuration if concentrations affect spontaneity
+            });
+
+            temperatureSlider.addEventListener('input', (e) => {
+                simState.temperature = parseFloat(e.target.value);
+                temperatureValueDisplay.textContent = simState.temperature.toFixed(2);
+            });
+
+            externalResistanceSlider.addEventListener('input', (e) => {
+                simState.externalResistance = parseFloat(e.target.value);
+                externalResistanceValueDisplay.textContent = simState.externalResistance.toFixed(0);
+            });
+
+            saltBridgeStatusToggle.addEventListener('change', (e) => {
+                simState.saltBridgeStatus = e.target.checked;
+            });
+
+            resetButton.addEventListener('click', resetSimulation);
+
+            // Initial updates for slider values
+            anodeConcValueDisplay.textContent = simState.leftBeakerConc.toFixed(2);
+            cathodeConcValueDisplay.textContent = simState.rightBeakerConc.toFixed(2);
+            temperatureValueDisplay.textContent = simState.temperature.toFixed(2);
+            externalResistanceValueDisplay.textContent = simState.externalResistance.toFixed(0);
+        }
+
+        // --- Chart Initialization ---
+        function initConcentrationChart() {
+            const ctxChart = document.getElementById('concentrationChart').getContext('2d');
+            if (concentrationChart) { // Destroy existing chart if it exists
+                concentrationChart.destroy();
+            }
+            concentrationChart = new Chart(ctxChart, {
+                type: 'line',
+                data: {
+                    labels: simState.concentrationChartLabels,
+                    datasets: [
+                        {
+                            label: 'Left Beaker Ion Conc. (M)',
+                            data: simState.anodeConcData,
+                            borderColor: 'rgb(75, 192, 192)',
+                            tension: 0.1,
+                            fill: false
+                        },
+                        {
+                            label: 'Right Beaker Ion Conc. (M)',
+                            data: simState.cathodeConcData,
+                            borderColor: 'rgb(255, 99, 132)',
+                            tension: 0.1,
+                            fill: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            title: {
+                                display: true,
+                                text: 'Concentration (M)'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Time (s)'
+                            }
+                        }
+                    },
+                    animation: false, // Turn off Chart.js animations for real-time updates
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        title: {
+                            display: false,
+                            text: 'Ion Concentration Over Time'
+                        }
+                    }
+                }
+            });
+        }
+
+        function resetChartData() {
+            simState.concentrationChartLabels = [];
+            simState.anodeConcData = [];
+            simState.cathodeConcData = [];
+            simState.timeElapsed = 0;
+            simState.lastChartUpdateTime = 0;
+            if (concentrationChart) {
+                concentrationChart.data.labels = simState.concentrationChartLabels;
+                concentrationChart.data.datasets[0].data = simState.anodeConcData;
+                concentrationChart.data.datasets[1].data = simState.cathodeConcData;
+                concentrationChart.update();
+            }
+        }
+
+
+        // --- Initialization and Reset ---
+
+        function initSimulation() {
+            // Set canvas size dynamically
+            const mainStage = document.querySelector('.main-stage');
+            canvas.width = mainStage.clientWidth * 0.9;
+            canvas.height = mainStage.clientHeight * 0.7; // Adjust as needed
+
+            populatePotentialTable();
+            setupCellConfiguration(); // Determine initial anode/cathode based on defaults
+            updateReactionDisplays();
+            setupEventListeners();
+            initConcentrationChart();
+            resetChartData(); // Clear any previous chart data
+            lastTimestamp = 0; // Reset animation time for new simulation
+            electronParticles = []; // Clear electron particles
+
+            // Start animation loop
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+            }
+            animationFrameId = requestAnimationFrame(animate);
+        }
+
+        function resetSimulation() {
+            cancelAnimationFrame(animationFrameId); // Stop current animation
+
+            // Reset simState to default values
+            simState = {
+                leftBeakerMaterial: 'Zn',
+                rightBeakerMaterial: 'Cu',
+                leftBeakerConc: 1.0,
+                rightBeakerConc: 1.0,
+                temperature: 298.15,
+                externalResistance: 1000,
+                saltBridgeStatus: true,
+
+                actualAnodeMaterial: null,
+                actualCathodeMaterial: null,
+                actualAnodeConc: null,
+                actualCathodeConc: null,
+                anodeCharge: null,
+                cathodeCharge: null,
+                n_electrons: null,
+                anodeStoichCoeff: null,
+                cathodeStoichCoeff: null,
+
+                E_cell: 0.0,
+                current: 0.0,
+                leftElectrodeMass: 100,
+                rightElectrodeMass: 100,
+                leftElectrodeInitialMass: 100,
+                rightElectrodeInitialMass: 100,
+                electronFlowDirection: 'none',
+                leftBeakerIsAnode: true,
+                concentrationChartLabels: [],
+                anodeConcData: [],
+                cathodeConcData: [],
+                timeElapsed: 0,
+                chartUpdateInterval: 5,
+                lastChartUpdateTime: 0,
+            };
+
+            // Reset UI elements to default values
+            anodeMaterialSelect.value = simState.leftBeakerMaterial;
+            cathodeMaterialSelect.value = simState.rightBeakerMaterial;
+            anodeConcSlider.value = simState.leftBeakerConc;
+            cathodeConcSlider.value = simState.rightBeakerConc;
+            temperatureSlider.value = simState.temperature;
+            externalResistanceSlider.value = simState.externalResistance;
+            saltBridgeStatusToggle.checked = simState.saltBridgeStatus;
+
+            // Update display values
+            anodeConcValueDisplay.textContent = simState.leftBeakerConc.toFixed(2);
+            cathodeConcValueDisplay.textContent = simState.rightBeakerConc.toFixed(2);
+            temperatureValueDisplay.textContent = simState.temperature.toFixed(2);
+            externalResistanceValueDisplay.textContent = simState.externalResistance.toFixed(0);
+            eCellDisplay.textContent = '0.00 V'; // Immediately reset voltmeter
+
+            // Re-initialize the simulation with new defaults
+            initSimulation();
+        }
+
+        // Run on page load
+        window.onload = initSimulation;
+        window.onresize = () => {
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            initSimulation(); // Re-init on resize to adjust canvas
+        };
+    </script>
+</body>
+</html>

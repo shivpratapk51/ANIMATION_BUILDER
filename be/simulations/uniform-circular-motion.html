@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UCM Simulation</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Open+Sans:wght@400;600&display=swap');
+
+        :root {
+            --phet-blue: #007bff;
+            --phet-light-blue: #e0f2ff;
+            --phet-green: #28a745;
+            --phet-red: #dc3545;
+            --phet-yellow: #ffc107;
+            --phet-dark-gray: #343a40;
+            --phet-medium-gray: #6c757d;
+            --phet-light-gray: #f8f9fa;
+            --phet-white: #ffffff;
+            --control-panel-bg: #e9ecef;
+            --border-radius-sm: 5px;
+            --border-radius-md: 8px;
+            --font-family-primary: 'Open Sans', sans-serif;
+            --font-family-secondary: 'Lato', sans-serif;
+        }
+
+        body {
+            font-family: var(--font-family-primary);
+            margin: 0;
+            padding: 0;
+            background-color: var(--phet-light-gray);
+            color: var(--phet-dark-gray);
+            display: flex;
+            justify-content: center;
+            align-items: flex-start; /* Align at the top for wider screens */
+            min-height: 100vh;
+            overflow-y: auto; /* Allow scrolling for smaller screens */
+        }
+
+        .container {
+            display: flex;
+            flex-direction: row; /* Default for larger screens */
+            width: 95%;
+            max-width: 1400px;
+            margin: 20px;
+            background-color: var(--phet-white);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            border-radius: var(--border-radius-md);
+            overflow: hidden;
+        }
+
+        @media (max-width: 1024px) {
+            .container {
+                flex-direction: column; /* Stack for smaller screens */
+            }
+        }
+
+        .main-stage {
+            flex: 3;
+            background-color: var(--phet-white);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            min-width: 600px; /* Ensure canvas has space */
+            box-sizing: border-box;
+        }
+
+        canvas {
+            border: 1px solid var(--phet-medium-gray);
+            background-color: var(--phet-white);
+            border-radius: var(--border-radius-sm);
+            width: 100%; /* Make canvas responsive within its container */
+            max-width: 800px; /* Max width for consistency */
+            aspect-ratio: 1/1; /* Maintain square aspect ratio */
+        }
+
+        .control-panel {
+            flex: 1;
+            background-color: var(--control-panel-bg);
+            padding: 20px;
+            border-left: 1px solid rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            min-width: 300px;
+            box-sizing: border-box;
+        }
+
+        .control-group {
+            background-color: var(--phet-white);
+            padding: 15px;
+            border-radius: var(--border-radius-sm);
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+        }
+
+        h2, h3 {
+            color: var(--phet-blue);
+            font-family: var(--font-family-secondary);
+            margin-top: 0;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: var(--phet-dark-gray);
+            font-size: 0.95em;
+        }
+
+        input[type="range"] {
+            width: calc(100% - 10px);
+            height: 8px;
+            -webkit-appearance: none;
+            background: var(--phet-light-blue);
+            outline: none;
+            border-radius: var(--border-radius-sm);
+            margin-top: 5px;
+            margin-bottom: 10px;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--phet-blue);
+            cursor: pointer;
+            border: 2px solid var(--phet-white);
+            box-shadow: 0 0 3px rgba(0, 0, 0, 0.3);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--phet-blue);
+            cursor: pointer;
+            border: 2px solid var(--phet-white);
+            box-shadow: 0 0 3px rgba(0, 0, 0, 0.3);
+        }
+
+        .slider-output {
+            font-family: monospace;
+            display: inline-block;
+            min-width: 60px;
+            text-align: right;
+            margin-left: 10px;
+            color: var(--phet-medium-gray);
+        }
+
+        .radio-group label, .checkbox-group label {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+            cursor: pointer;
+        }
+
+        .radio-group input[type="radio"], .checkbox-group input[type="checkbox"] {
+            margin-right: 8px;
+            width: 18px;
+            height: 18px;
+            accent-color: var(--phet-blue);
+        }
+
+        button {
+            background-color: var(--phet-blue);
+            color: var(--phet-white);
+            border: none;
+            padding: 10px 15px;
+            border-radius: var(--border-radius-sm);
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: 600;
+            transition: background-color 0.2s ease, transform 0.1s ease;
+            width: 100%;
+            box-sizing: border-box;
+            margin-bottom: 10px;
+        }
+
+        button:hover {
+            background-color: #0056b3;
+            transform: translateY(-1px);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button.reset {
+            background-color: var(--phet-red);
+        }
+        button.reset:hover {
+            background-color: #c82333;
+        }
+
+        button.play-pause {
+            background-color: var(--phet-green);
+        }
+        button.play-pause:hover {
+            background-color: #218838;
+        }
+
+        .readouts p {
+            margin: 5px 0;
+            font-size: 0.9em;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .readouts span {
+            font-family: monospace;
+            font-weight: bold;
+            color: var(--phet-dark-gray);
+        }
+        .readouts .label {
+            color: var(--phet-medium-gray);
+        }
+
+        .warning {
+            color: var(--phet-red);
+            font-weight: bold;
+            margin-top: 10px;
+            font-size: 0.85em;
+        }
+
+        #graphContainer {
+            min-height: 200px;
+            background-color: var(--phet-light-gray);
+            border-radius: var(--border-radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--phet-medium-gray);
+            font-style: italic;
+            font-size: 0.9em;
+            text-align: center;
+            padding: 10px;
+            border: 1px dashed #ccc;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="main-stage">
+            <canvas id="simulationCanvas" width="800" height="800"></canvas>
+        </div>
+        <div class="control-panel">
+            <h2>UCM Simulation Controls</h2>
+
+            <div class="control-group">
+                <h3>Object Properties</h3>
+                <label for="massSlider">Mass (m): <span id="massOutput" class="slider-output">1.0</span> kg</label>
+                <input type="range" id="massSlider" min="0.1" max="10" value="1.0" step="0.1">
+
+                <label for="radiusSlider">Radius (r): <span id="radiusOutput" class="slider-output">2.0</span> m</label>
+                <input type="range" id="radiusSlider" min="0.5" max="5.0" value="2.0" step="0.1">
+
+                <label for="speedSlider">Tangential Speed (v): <span id="speedOutput" class="slider-output">3.0</span> m/s</label>
+                <input type="range" id="speedSlider" min="0" max="10.0" value="3.0" step="0.1">
+            </div>
+
+            <div class="control-group">
+                <h3>Force Source</h3>
+                <div class="radio-group" id="forceSourceGroup">
+                    <label><input type="radio" name="forceSource" value="string" checked> String Tension</label>
+                    <label><input type="radio" name="forceSource" value="friction"> Friction on a Track</label>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <h3>Simulation Actions</h3>
+                <button id="playPauseButton" class="play-pause">Pause</button>
+                <button id="releaseObjectButton">Release Object</button>
+                <button id="resetButton" class="reset">Reset All</button>
+            </div>
+
+            <div class="control-group">
+                <h3>Vector Overlays</h3>
+                <div class="checkbox-group">
+                    <label><input type="checkbox" id="toggleVelocityVector" checked> Show Velocity Vector</label>
+                    <label><input type="checkbox" id="toggleAccelerationVector" checked> Show Acceleration Vector</label>
+                    <label><input type="checkbox" id="toggleForceVector" checked> Show Centripetal Force Vector</label>
+                    <label><input type="checkbox" id="toggleTracePath"> Show Trace Path</label>
+                </div>
+            </div>
+
+            <div class="control-group readouts">
+                <h3>Real-time Values</h3>
+                <p><span class="label">Centripetal Accel. (a<sub>c</sub>):</span> <span id="accelOutput">0.00</span> m/s²</p>
+                <p><span class="label">Centripetal Force (F<sub>c</sub>):</span> <span id="forceOutput">0.00</span> N</p>
+                <p><span class="label">Period (T):</span> <span id="periodOutput">0.00</span> s</p>
+                <p><span class="label">Frequency (f):</span> <span id="frequencyOutput">0.00</span> Hz</p>
+                <p><span class="label">Angular Speed (ω):</span> <span id="angularSpeedOutput">0.00</span> rad/s</p>
+            </div>
+
+            <div class="control-group">
+                <h3>Graph</h3>
+                <label><input type="checkbox" id="toggleGraph" disabled> Show Centripetal Force vs. Velocity² (placeholder)</label>
+                <div id="graphContainer">
+                    Graph integration (e.g., Chart.js/Plotly.js) would go here.
+                    (Disabled in this basic implementation for conciseness)
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('simulationCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // --- Configuration Constants ---
+        const CANVAS_WIDTH = canvas.width;
+        const CANVAS_HEIGHT = canvas.height;
+        const CANVAS_CENTER_X = CANVAS_WIDTH / 2;
+        const CANVAS_CENTER_Y = CANVAS_HEIGHT / 2;
+        const CANVAS_SCALE = 80; // Pixels per meter
+        const TIME_SCALE = 1; // Factor to speed up/slow down simulation time (1 = real time relative to deltaTime)
+        const OBJECT_SIZE_PX = 15;
+        const VECTOR_SCALE_VELOCITY = 15; // Pixels per m/s
+        const VECTOR_SCALE_ACCELERATION = 8; // Pixels per m/s^2
+        const VECTOR_SCALE_FORCE = 0.5; // Pixels per Newton
+        const PATH_HISTORY_MAX = 500; // Max number of points for the trace path
+
+        // --- Simulation State ---
+        let simState = {
+            mass: 1.0,          // kg
+            radius: 2.0,        // m
+            tangentialSpeed: 3.0, // m/s
+            currentAngle: 0,    // radians, initial angle
+            isPlaying: true,
+            isReleased: false,
+            releasePosition: { x: 0, y: 0 },
+            releaseVelocity: { x: 0, y: 0 }, // m/s components
+            forceSource: 'string', // 'string' or 'friction'
+
+            // Toggle options
+            showVelocityVector: true,
+            showAccelerationVector: true,
+            showForceVector: true,
+            tracePath: false,
+            pathHistory: [],
+            lastTime: 0
+        };
+
+        // --- DOM Elements ---
+        const massSlider = document.getElementById('massSlider');
+        const radiusSlider = document.getElementById('radiusSlider');
+        const speedSlider = document.getElementById('speedSlider');
+        const massOutput = document.getElementById('massOutput');
+        const radiusOutput = document.getElementById('radiusOutput');
+        const speedOutput = document.getElementById('speedOutput');
+
+        const forceSourceGroup = document.getElementById('forceSourceGroup');
+        const playPauseButton = document.getElementById('playPauseButton');
+        const releaseObjectButton = document.getElementById('releaseObjectButton');
+        const resetButton = document.getElementById('resetButton');
+
+        const toggleVelocityVector = document.getElementById('toggleVelocityVector');
+        const toggleAccelerationVector = document.getElementById('toggleAccelerationVector');
+        const toggleForceVector = document.getElementById('toggleForceVector');
+        const toggleTracePath = document.getElementById('toggleTracePath');
+
+        const accelOutput = document.getElementById('accelOutput');
+        const forceOutput = document.getElementById('forceOutput');
+        const periodOutput = document.getElementById('periodOutput');
+        const frequencyOutput = document.getElementById('frequencyOutput');
+        const angularSpeedOutput = document.getElementById('angularSpeedOutput');
+
+        // --- Helper Functions ---
+
+        /** Converts meters to canvas pixels */
+        function mToPx(meters) {
+            return meters * CANVAS_SCALE;
+        }
+
+        /** Converts canvas pixels to meters */
+        function pxToM(pixels) {
+            return pixels / CANVAS_SCALE;
+        }
+
+        /** Draws an arrow on the canvas */
+        function drawArrow(ctx, startX, startY, endX, endY, color, arrowHeadSize = 10) {
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(startX, startY);
+            ctx.lineTo(endX, endY);
+            ctx.stroke();
+
+            // Draw arrow head
+            const angle = Math.atan2(endY - startY, endX - startX);
+            ctx.beginPath();
+            ctx.moveTo(endX, endY);
+            ctx.lineTo(endX - arrowHeadSize * Math.cos(angle - Math.PI / 6), endY - arrowHeadSize * Math.sin(angle - Math.PI / 6));
+            ctx.lineTo(endX - arrowHeadSize * Math.cos(angle + Math.PI / 6), endY - arrowHeadSize * Math.sin(angle + Math.PI / 6));
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // --- Physics Calculations ---
+
+        function calculateCentripetalAcceleration() {
+            const { tangentialSpeed: v, radius: r } = simState;
+            if (r === 0 || v === 0) return 0;
+            return (v * v) / r;
+        }
+
+        function calculateCentripetalForce() {
+            const { mass: m } = simState;
+            const ac = calculateCentripetalAcceleration();
+            return m * ac;
+        }
+
+        function calculatePeriod() {
+            const { tangentialSpeed: v, radius: r } = simState;
+            if (v === 0) return Infinity;
+            return (2 * Math.PI * r) / v;
+        }
+
+        function calculateFrequency() {
+            const T = calculatePeriod();
+            if (T === Infinity) return 0;
+            return 1 / T;
+        }
+
+        function calculateAngularSpeed() {
+            const { tangentialSpeed: v, radius: r } = simState;
+            if (r === 0) return Infinity; // Or handle as NaN
+            return v / r;
+        }
+
+        // --- Drawing Functions ---
+
+        function draw() {
+            ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            ctx.save();
+            ctx.translate(CANVAS_CENTER_X, CANVAS_CENTER_Y); // Set origin to center
+
+            // Draw circular path
+            ctx.beginPath();
+            ctx.arc(0, 0, mToPx(simState.radius), 0, 2 * Math.PI);
+            ctx.strokeStyle = '#ccc';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([5, 5]); // Dashed line for path
+            ctx.stroke();
+            ctx.setLineDash([]); // Reset line dash
+
+            // Get object's current position (relative to center)
+            let objX, objY;
+            let currentObjectAngle;
+
+            if (simState.isReleased) {
+                // If released, use the release position
+                objX = mToPx(simState.releasePosition.x);
+                objY = mToPx(simState.releasePosition.y);
+                currentObjectAngle = Math.atan2(simState.releasePosition.y, simState.releasePosition.x);
+            } else {
+                // If in UCM, use currentAngle
+                objX = mToPx(simState.radius * Math.cos(simState.currentAngle));
+                objY = mToPx(simState.radius * Math.sin(simState.currentAngle));
+                currentObjectAngle = simState.currentAngle;
+            }
+
+            // Draw trace path
+            if (simState.tracePath && simState.pathHistory.length > 1) {
+                ctx.beginPath();
+                ctx.moveTo(mToPx(simState.pathHistory[0].x), mToPx(simState.pathHistory[0].y));
+                for (let i = 1; i < simState.pathHistory.length; i++) {
+                    ctx.lineTo(mToPx(simState.pathHistory[i].x), mToPx(simState.pathHistory[i].y));
+                }
+                ctx.strokeStyle = '#888';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+            }
+
+            // Draw the object
+            ctx.beginPath();
+            ctx.arc(objX, objY, OBJECT_SIZE_PX, 0, 2 * Math.PI);
+            ctx.fillStyle = '#007bff';
+            ctx.fill();
+            ctx.strokeStyle = '#0056b3';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Draw force source (string) if applicable and not released
+            if (simState.forceSource === 'string' && !simState.isReleased) {
+                ctx.beginPath();
+                ctx.moveTo(0, 0); // Center of circle
+                ctx.lineTo(objX, objY);
+                ctx.strokeStyle = '#6c757d';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+
+            // --- Draw Vectors (if toggled) ---
+
+            // Tangential Velocity Vector
+            if (simState.showVelocityVector) {
+                if (!simState.isReleased && simState.tangentialSpeed > 0) {
+                    const vMag = simState.tangentialSpeed;
+                    const vx = -vMag * Math.sin(currentObjectAngle);
+                    const vy = vMag * Math.cos(currentObjectAngle);
+
+                    drawArrow(ctx, objX, objY,
+                        objX + mToPx(vx * VECTOR_SCALE_VELOCITY / CANVAS_SCALE),
+                        objY + mToPx(vy * VECTOR_SCALE_VELOCITY / CANVAS_SCALE),
+                        '#28a745'); // Green
+                } else if (simState.isReleased && simState.tangentialSpeed > 0) {
+                     // For released object, draw constant velocity vector
+                    const { x: relVx, y: relVy } = simState.releaseVelocity;
+                    drawArrow(ctx, objX, objY,
+                        objX + mToPx(relVx * VECTOR_SCALE_VELOCITY / CANVAS_SCALE),
+                        objY + mToPx(relVy * VECTOR_SCALE_VELOCITY / CANVAS_SCALE),
+                        '#28a745'); // Green
+                }
+            }
+
+            // Centripetal Acceleration Vector
+            if (simState.showAccelerationVector && !simState.isReleased && simState.tangentialSpeed > 0) {
+                const ac = calculateCentripetalAcceleration();
+                const ax = -ac * Math.cos(currentObjectAngle);
+                const ay = -ac * Math.sin(currentObjectAngle);
+
+                drawArrow(ctx, objX, objY,
+                    objX + mToPx(ax * VECTOR_SCALE_ACCELERATION / CANVAS_SCALE),
+                    objY + mToPx(ay * VECTOR_SCALE_ACCELERATION / CANVAS_SCALE),
+                    '#ffc107'); // Yellow (Centripetal Acceleration)
+            }
+
+            // Centripetal Force Vector
+            if (simState.showForceVector && !simState.isReleased && simState.tangentialSpeed > 0) {
+                const Fc = calculateCentripetalForce();
+                const Fx = -Fc * Math.cos(currentObjectAngle);
+                const Fy = -Fc * Math.sin(currentObjectAngle);
+
+                drawArrow(ctx, objX, objY,
+                    objX + mToPx(Fx * VECTOR_SCALE_FORCE / CANVAS_SCALE),
+                    objY + mToPx(Fy * VECTOR_SCALE_FORCE / CANVAS_SCALE),
+                    '#dc3545'); // Red (Centripetal Force)
+            }
+
+            ctx.restore();
+        }
+
+        // --- Update UI Readouts ---
+
+        function updateReadouts() {
+            massOutput.textContent = simState.mass.toFixed(1);
+            radiusOutput.textContent = simState.radius.toFixed(1);
+            speedOutput.textContent = simState.tangentialSpeed.toFixed(1);
+
+            const ac = calculateCentripetalAcceleration();
+            const Fc = calculateCentripetalForce();
+            const T = calculatePeriod();
+            const f = calculateFrequency();
+            const omega = calculateAngularSpeed();
+
+            accelOutput.textContent = isFinite(ac) ? ac.toFixed(2) : 'N/A';
+            forceOutput.textContent = isFinite(Fc) ? Fc.toFixed(2) : 'N/A';
+            periodOutput.textContent = isFinite(T) ? T.toFixed(2) : '∞';
+            frequencyOutput.textContent = isFinite(f) ? f.toFixed(2) : '0.00';
+            angularSpeedOutput.textContent = isFinite(omega) ? omega.toFixed(2) : 'N/A';
+
+            playPauseButton.textContent = simState.isPlaying ? 'Pause' : 'Play';
+            releaseObjectButton.disabled = simState.isReleased;
+            massSlider.disabled = simState.isReleased;
+            radiusSlider.disabled = simState.isReleased;
+            speedSlider.disabled = simState.isReleased;
+            forceSourceGroup.querySelectorAll('input').forEach(input => input.disabled = simState.isReleased);
+
+            // Hide/show vectors for a released object or zero speed
+            const showVectors = !simState.isReleased && simState.tangentialSpeed > 0;
+            toggleAccelerationVector.disabled = !showVectors;
+            toggleForceVector.disabled = !showVectors;
+        }
+
+        // --- Animation Loop ---
+
+        function animate(currentTime) {
+            if (!simState.lastTime) simState.lastTime = currentTime;
+            const deltaTime = (currentTime - simState.lastTime) / 1000; // seconds
+            simState.lastTime = currentTime;
+
+            if (simState.isPlaying) {
+                if (simState.isReleased) {
+                    // Update position for released object (straight line motion)
+                    simState.releasePosition.x += simState.releaseVelocity.x * deltaTime * TIME_SCALE;
+                    simState.releasePosition.y += simState.releaseVelocity.y * deltaTime * TIME_SCALE;
+                } else {
+                    // Update angle for UCM
+                    if (simState.tangentialSpeed > 0 && simState.radius > 0) {
+                        const angularSpeed = simState.tangentialSpeed / simState.radius; // rad/s
+                        simState.currentAngle += angularSpeed * deltaTime * TIME_SCALE;
+                        simState.currentAngle %= (2 * Math.PI); // Keep angle within 0 to 2*PI
+                    }
+                }
+                // Add current position to history
+                let currentHistoryX, currentHistoryY;
+                if (simState.isReleased) {
+                    currentHistoryX = simState.releasePosition.x;
+                    currentHistoryY = simState.releasePosition.y;
+                } else {
+                    currentHistoryX = simState.radius * Math.cos(simState.currentAngle);
+                    currentHistoryY = simState.radius * Math.sin(simState.currentAngle);
+                }
+                simState.pathHistory.push({ x: currentHistoryX, y: currentHistoryY });
+                while (simState.pathHistory.length > PATH_HISTORY_MAX) {
+                    simState.pathHistory.shift();
+                }
+            }
+
+            draw();
+            updateReadouts();
+
+            requestAnimationFrame(animate);
+        }
+
+        // --- Event Listeners ---
+
+        function setupEventListeners() {
+            massSlider.addEventListener('input', (e) => {
+                simState.mass = parseFloat(e.target.value);
+            });
+            radiusSlider.addEventListener('input', (e) => {
+                simState.radius = parseFloat(e.target.value);
+                // If radius changes, reset angle to prevent visual jump
+                if (!simState.isReleased) simState.currentAngle = 0;
+            });
+            speedSlider.addEventListener('input', (e) => {
+                simState.tangentialSpeed = parseFloat(e.target.value);
+            });
+
+            forceSourceGroup.addEventListener('change', (e) => {
+                if (e.target.name === 'forceSource') {
+                    simState.forceSource = e.target.value;
+                }
+            });
+
+            playPauseButton.addEventListener('click', () => {
+                simState.isPlaying = !simState.isPlaying;
+                if (simState.isPlaying) {
+                    simState.lastTime = 0; // Reset lastTime to avoid huge deltaTime after pause
+                }
+            });
+
+            releaseObjectButton.addEventListener('click', () => {
+                if (!simState.isReleased && simState.tangentialSpeed > 0) {
+                    simState.isReleased = true;
+                    // Capture current position and tangential velocity at release
+                    const currentX = simState.radius * Math.cos(simState.currentAngle);
+                    const currentY = simState.radius * Math.sin(simState.currentAngle);
+                    simState.releasePosition = { x: currentX, y: currentY };
+
+                    const tangentialVx = -simState.tangentialSpeed * Math.sin(simState.currentAngle);
+                    const tangentialVy = simState.tangentialSpeed * Math.cos(simState.currentAngle);
+                    simState.releaseVelocity = { x: tangentialVx, y: tangentialVy };
+                }
+            });
+
+            resetButton.addEventListener('click', resetSimulation);
+
+            toggleVelocityVector.addEventListener('change', (e) => simState.showVelocityVector = e.target.checked);
+            toggleAccelerationVector.addEventListener('change', (e) => simState.showAccelerationVector = e.target.checked);
+            toggleForceVector.addEventListener('change', (e) => simState.showForceVector = e.target.checked);
+            toggleTracePath.addEventListener('change', (e) => {
+                simState.tracePath = e.target.checked;
+                if (!simState.tracePath) simState.pathHistory = []; // Clear history if trace is turned off
+            });
+        }
+
+        // --- Initialization ---
+
+        function resetSimulation() {
+            simState = {
+                mass: 1.0,
+                radius: 2.0,
+                tangentialSpeed: 3.0,
+                currentAngle: 0,
+                isPlaying: true,
+                isReleased: false,
+                releasePosition: { x: 0, y: 0 },
+                releaseVelocity: { x: 0, y: 0 },
+                forceSource: 'string',
+                showVelocityVector: true,
+                showAccelerationVector: true,
+                showForceVector: true,
+                tracePath: false,
+                pathHistory: [],
+                lastTime: 0
+            };
+
+            // Update UI to match simState
+            massSlider.value = simState.mass;
+            radiusSlider.value = simState.radius;
+            speedSlider.value = simState.tangentialSpeed;
+            forceSourceGroup.querySelector(`input[value="${simState.forceSource}"]`).checked = true;
+            toggleVelocityVector.checked = simState.showVelocityVector;
+            toggleAccelerationVector.checked = simState.showAccelerationVector;
+            toggleForceVector.checked = simState.showForceVector;
+            toggleTracePath.checked = simState.tracePath;
+
+            updateReadouts(); // Initial update of all displayed values
+            draw(); // Initial draw
+        }
+
+        function init() {
+            setupEventListeners();
+            resetSimulation();
+            requestAnimationFrame(animate); // Start the animation loop
+        }
+
+        // Run initialization when the DOM is ready
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
